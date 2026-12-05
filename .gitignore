@@ -1,0 +1,24 @@
+# Godot 4+ specific ignores
+.godot/
+/android/
+
+# Godot-specific ignores (exports / builds)
+*.translation
+export.cfg
+export_credentials.cfg
+/build/
+/export/
+
+# Mono / C# specific ignores
+.mono/
+data_*/
+mono_crash.*.json
+*.csproj.old
+
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.tmp
