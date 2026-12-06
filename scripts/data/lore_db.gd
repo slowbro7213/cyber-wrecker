@@ -8,7 +8,7 @@ extends RefCounted
 const ENTRIES := [
 	{
 		"id": "note_eviction_notice",
-		"floor": 5,
+		"floor": 34,  # 최상층
 		"pos": Vector2(-4.5, -3.3),  # 침실3
 		"type": "note",
 		"title": "구겨진 고지서",
@@ -16,7 +16,7 @@ const ENTRIES := [
 	},
 	{
 		"id": "tablet_board_minutes",
-		"floor": 4,
+		"floor": 24,
 		"pos": Vector2(4.5, 3.3),  # 침실2
 		"type": "tablet",
 		"title": "업무용 태블릿 — 투자 심의 요약",
@@ -24,7 +24,7 @@ const ENTRIES := [
 	},
 	{
 		"id": "note_child_drawing",
-		"floor": 2,
+		"floor": 12,
 		"pos": Vector2(-1.5, 3.5),  # 거실
 		"type": "note",
 		"title": "크레파스 그림",

@@ -31,6 +31,8 @@ func after_all() -> void:
 func test_01_starts_in_camp_free_roam() -> void:
 	await wait_process_frames(3)
 	assert_eq(_main.state, _main.State.CAMP, "시작 상태 = 캠프")
+	assert_eq(_main.building.built_floors(), [_top - 1, _top], "조각은 현재 층 + 아래층만 생성")
+	assert_almost_eq(_main.building.shell_height(), Building.floor_surface_y(_top - 1), 0.001, "그 아래는 외피")
 	assert_true(_main.player.controls_enabled, "시작 시 자유 이동")
 	assert_false(_main.camp_menu.is_open(), "시작 시 메뉴 없음")
 
@@ -125,6 +127,8 @@ func test_10_clearing_floor_descends() -> void:
 	assert_eq(_main.building.alive_count(_top), 0, "잔여 조각 붕괴")
 	assert_gt(GameState.demolition_total, 0.0, "철거량 누적")
 	assert_true(GameState.destroyed_ids.is_empty(), "새 층 파괴 기록 초기화")
+	assert_has(_main.building.built_floors(), _top - 2, "한 층 내려가면 다음 아래층을 조각으로 생성")
+	assert_almost_eq(_main.building.shell_height(), Building.floor_surface_y(_top - 2), 0.001, "외피가 한 층 낮아짐")
 
 
 func test_11_inspiration_card_pick_unpauses() -> void:

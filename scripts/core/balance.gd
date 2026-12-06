@@ -10,7 +10,9 @@ const BASE_STATS := {
 	"crit_chance": 0.01,       # 치명타 확률 1.0%
 	"crit_mult": 2.0,          # 치명타 배수
 	"attack_speed": 1.2,       # 초당 공격 횟수
-	"attack_radius": 1.5,      # 공격 반경(반지름, m)
+	# 공격 반경(반지름, m). 기획서 원안 1.5 → 0.4 로 축소 (오함마 기준 1타에 벽이 한꺼번에 깨지지 않도록).
+	# 실측(1타당 함께 맞는 조각 평균): 1.5=13.2, 1.0=7.3, 0.75=5.3, 0.5=4.0, 0.4=3.2, 0.3=2.6
+	"attack_radius": 0.4,
 	"attack_range": 5.0,       # 사거리(m)
 	"energy_per_attack": 3.0,  # 공격 1회당 에너지 소모
 	"energy_max": 100.0,       # 최대 에너지
@@ -57,7 +59,7 @@ const STAT_MIN := {
 const PERCENT_STATS := ["crit_chance"]
 
 # ---------------------------------------------------------------- 건물
-const FLOOR_COUNT := 6            # 프로토타입 층수 (본편 목표 15층 내외)
+const FLOOR_COUNT := 35           # 층수 (현재 층 + 아래층만 조각으로 생성, 그 아래는 외피)
 ## 평면은 UnitPlanDB (서울 32평형 1세대/층). 여기에는 단면 치수와 분할 규칙만 둔다.
 const CEILING_HEIGHT := 2.3       # 바닥 → 천장 (천장고)
 const SLAB_THICKNESS := 0.2
@@ -116,11 +118,29 @@ const DRONE_ENERGY_PER_HIT := 0.5
 const TABLET_POWER_COST := 15.0   # 아이패드 열람 시 에너지 공급량
 const LOW_ENERGY_RATIO := 0.25
 
+# ---------------------------------------------------------------- 영감 카드
+## 목표: 약 3일마다 1장. 하루 철거량은 초반엔 하루 약 1.7배씩, 성장이 포화되는 후반엔 약 1.2배씩 늘어난다.
+## 그래서 카드 간 필요 철거량의 배율을 GROWTH 에서 시작해 장마다 GROWTH_DECAY 씩 줄인다 (하한 GROWTH_MIN).
+## 카드 간 필요량 = 30, 135, 473, 1181, 2008, 3414 … → 누적 임계치 30, 165, 638, 1819, 3827, 7241 …
+## ProgressionSim(35층, 시드 12개) 기준 약 3일 간격, 모든 간격 2~4일 (tests/unit/test_card_pacing.gd 가 검증).
+const CARD_THRESHOLD_BASE := 30.0
+const CARD_THRESHOLD_GROWTH := 4.5
+const CARD_THRESHOLD_GROWTH_DECAY := 1.0
+const CARD_THRESHOLD_GROWTH_MIN := 1.7
+
 ## n번째(0부터) 영감 카드가 지급되는 누적 철거량
 static func card_threshold(index: int) -> float:
+	return card_threshold_with(index, CARD_THRESHOLD_BASE, CARD_THRESHOLD_GROWTH,
+		CARD_THRESHOLD_GROWTH_DECAY, CARD_THRESHOLD_GROWTH_MIN)
+
+
+## 임계치 공식 본체. 밸런스 시뮬레이터가 후보값을 비교할 때도 이 함수를 쓴다.
+static func card_threshold_with(index: int, base: float, growth: float, decay: float, growth_min: float) -> float:
 	var total := 0.0
+	var step := base
 	for k in index + 1:
-		total += 15.0 * pow(1.5, k)
+		total += step
+		step *= maxf(growth_min, growth - decay * k)
 	return total
 
 ## 같은 제안에서 n번째 리롤 비용

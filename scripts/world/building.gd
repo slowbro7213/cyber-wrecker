@@ -4,8 +4,14 @@ extends Node3D
 ## - 층 f 의 바닥면 y = f * FLOOR_HEIGHT, 천장 슬래브 하단 = 바닥 + CEILING_HEIGHT.
 ## - 층 f 의 천장 = 층 f+1 의 바닥. 플레이어는 위층부터 천장 → 벽 → 아래층 순으로 철거.
 ## - 이미 철거 완료된 층(> current_floor)은 생성하지 않는다.
+## - 조각(Destructible)으로 만드는 층은 현재 층과 바로 아래층(발밑 슬래브)뿐이다 (LIVE_FLOORS).
+##   그 아래는 외피 덩어리(_shell, 충돌 있는 외벽 상자) 하나로 대신하고, 한 층 내려갈 때마다 다음 층을 조각으로 바꾼다.
+##   35층 × 183조각을 한꺼번에 만들지 않기 위한 처리다.
 
 signal floor_cleared(floor_index: int)
+
+## 조각으로 생성해 두는 층 수 (현재 층 + 아래층)
+const LIVE_FLOORS := 2
 
 const MAT_COLORS := {
 	"ceiling": Color(0.72, 0.71, 0.68),
@@ -25,15 +31,31 @@ var _flash_material: StandardMaterial3D
 var _weak_material: StandardMaterial3D
 var _weak_mesh: SphereMesh
 var _collapsing := false
+var _shell: StaticBody3D
+var _shell_material: StandardMaterial3D
 ## 파편/자원 등 일회성 노드를 붙일 부모. 조립하는 쪽(main)에서 주입. 미지정 시 자기 자신.
 var fx_root: Node
 
 
 func build() -> void:
 	_init_shared_resources()
-	for f in range(0, GameState.current_floor + 1):
-		_build_floor(f)
-	_spawn_lore()
+	_shell = StaticBody3D.new()
+	_shell.name = "Shell"
+	_shell.collision_layer = Layers.WORLD
+	add_child(_shell)
+	_stream_floors()
+
+
+## 조각으로 생성된 층 목록 (오름차순)
+func built_floors() -> Array:
+	var out := _alive.keys()
+	out.sort()
+	return out
+
+
+## 외피가 덮는 높이 (0 이면 외피 없음)
+func shell_height() -> float:
+	return floor_surface_y(_lowest_live_floor())
 
 
 # ---------------------------------------------------------------- 좌표 헬퍼
@@ -76,6 +98,9 @@ func _init_shared_resources() -> void:
 		d.albedo_color = (MAT_COLORS[mat_id] as Color).darkened(0.35)
 		d.roughness = 1.0
 		_damaged_materials[mat_id] = d
+	_shell_material = StandardMaterial3D.new()
+	_shell_material.albedo_color = (MAT_COLORS["wall"] as Color).darkened(0.1)
+	_shell_material.roughness = 1.0
 	_flash_material = StandardMaterial3D.new()
 	_flash_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_flash_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -90,9 +115,48 @@ func _init_shared_resources() -> void:
 	_weak_mesh.rings = 6
 
 
+## 현재 층 기준으로 필요한 층을 조각으로 만들고, 그 아래를 외피로 갱신
+func _stream_floors() -> void:
+	for f in range(_lowest_live_floor(), GameState.current_floor + 1):
+		if not _alive.has(f):
+			_build_floor(f)
+	_rebuild_shell()
+
+
+func _lowest_live_floor() -> int:
+	return maxi(0, GameState.current_floor - LIVE_FLOORS + 1)
+
+
+## 외피: 평면 직사각형마다 [지면 ~ 조각 층 아래] 높이의 상자. 외벽 바깥면에 맞춰 두께만큼 키운다.
+func _rebuild_shell() -> void:
+	for c in _shell.get_children():
+		c.queue_free()
+	var h := shell_height()
+	if h <= 0.0:
+		return
+	var t := Balance.WALL_THICKNESS
+	for r: Rect2 in UnitPlanDB.FOOTPRINT:
+		var box := Vector3(r.size.x + t, h, r.size.y + t)
+		var c := r.get_center()
+		var col := CollisionShape3D.new()
+		var shape := BoxShape3D.new()
+		shape.size = box
+		col.shape = shape
+		col.position = Vector3(c.x, h * 0.5, c.y)
+		_shell.add_child(col)
+		var mi := MeshInstance3D.new()
+		var mesh := BoxMesh.new()
+		mesh.size = box
+		mesh.material = _shell_material
+		mi.mesh = mesh
+		mi.position = col.position
+		_shell.add_child(mi)
+
+
 func _build_floor(f: int) -> void:
 	_alive[f] = []
 	_totals[f] = 0
+	_spawn_lore(f)
 	var y0 := floor_surface_y(f)
 	var slab_y := y0 + Balance.CEILING_HEIGHT + Balance.SLAB_THICKNESS * 0.5
 	for piece in ceiling_layout():
@@ -221,10 +285,9 @@ func _get_shape(box_size: Vector3) -> Shape3D:
 	return _shapes[box_size]
 
 
-func _spawn_lore() -> void:
+func _spawn_lore(f: int) -> void:
 	for entry in LoreDB.ENTRIES:
-		var f := int(entry["floor"])
-		if f > GameState.current_floor:
+		if int(entry["floor"]) != f:
 			continue
 		var item := LoreItem.new()
 		var p: Vector2 = entry["pos"]
@@ -279,5 +342,7 @@ func _check_floor_clear(f: int) -> void:
 		item.queue_free()
 	_lore.erase(f)
 	GameState.advance_floor()
+	# 붕괴(물리 콜백 안일 수 있음)가 끝난 뒤 다음 아래층을 조각으로 만든다
+	_stream_floors.call_deferred()
 	floor_cleared.emit(f)
 	EventBus.floor_cleared.emit(f)

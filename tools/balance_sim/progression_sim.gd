@@ -1,0 +1,337 @@
+class_name ProgressionSim
+extends RefCounted
+## 밸런스 시뮬레이터 — 한 판(캠페인) 진행 모델. 순수 로직, 노드 비의존.
+## 실제 게임 규칙(StatBlock, *DB 비용·모디파이어, Balance 임계치, EndingResolver)을 그대로 쓰고,
+## "플레이"만 평균값 모델로 근사한다. 여러 시드/플레이어 유형 비교는 SimSuite, 실행은 run_sim.gd.
+##
+## 하루 모델 (WORKING):
+## - 에너지를 다 쓸 때까지 작업. 작업 시간 T = 에너지 / (상시 소모 + 공격 속도 × 공격당 소모 + 드론 소모).
+## - 그중 profile.work_efficiency 비율만 실제 타격 (이동, 조준, 층 이동 손실).
+## - 1타당 함께 맞는 조각 수 = PIECES_PER_HIT (반경별 실측 표, HitCalibrator 로 재측정).
+## - 조각 파괴 수 = 총 기대 피해 / 조각 HP. 층의 FLOOR_CLEAR_RATIO 를 넘으면 나머지는 붕괴.
+## - 조각 수, 재질 구성비, 기대 드랍, 조각당 철거량은 실제 평면(Building 레이아웃)과 Balance 에서 계산한다.
+## 캠프 모델: profile 의 스킬/구매/카드 선택 정책 (SimProfiles 참고).
+##
+## 이 모델이 모르는 것: 약점 치명타(실력), 기록물 아이패드 에너지, 카드 리롤, 자원 줍기 실패.
+## 새 시스템이 진행 속도에 영향을 주면 이 모델에 반영해야 시뮬레이션 결과를 믿을 수 있다.
+
+## 공격 반경(m) → 1타당 함께 맞는 조각 수 평균 (벽 조준). HitCalibrator 실측값.
+## 평면(UnitPlanDB)이나 조각 분할 규칙을 바꾸면 `run_sim.gd -- --mode=calibrate` 로 다시 재서 갱신한다.
+const PIECES_PER_HIT := [
+	[0.3, 2.6], [0.4, 3.2], [0.5, 3.7], [0.75, 5.2], [1.0, 7.3], [1.5, 13.2],
+]
+
+## 카드 임계치 기본 파라미터 (Balance 값). params 로 덮어써 후보값을 비교한다.
+static var default_params := {
+	"card_base": Balance.CARD_THRESHOLD_BASE,
+	"card_growth": Balance.CARD_THRESHOLD_GROWTH,
+	"card_decay": Balance.CARD_THRESHOLD_GROWTH_DECAY,
+	"card_min": Balance.CARD_THRESHOLD_GROWTH_MIN,
+}
+
+static var _floor_model := {}
+
+var profile: Dictionary
+var params: Dictionary
+
+var day := 0
+var current_floor := Balance.FLOOR_COUNT - 1
+var floor_broken := 0.0
+var done := false
+var demolition_total := 0.0
+var demolition_xp := 0.0
+var resources := {}
+var cards_claimed := 0
+var weapon := WeaponDB.DEFAULT_WEAPON
+var skills: Array[String] = []
+var cards: Array[String] = []
+var items := {}
+var stats := StatBlock.new()
+## 일자별 기록: {day, demolition, total, cards, floor, work_seconds}
+var days_log: Array[Dictionary] = []
+## 무기 id -> 획득한 날
+var weapon_days := {}
+var ending := ""
+
+var _rng := RandomNumberGenerator.new()
+
+
+func _init(seed_value := 1, profile_data: Dictionary = {}, param_overrides: Dictionary = {}) -> void:
+	_rng.seed = seed_value
+	profile = SimProfiles.get_profile("standard").duplicate()
+	profile.merge(profile_data, true)
+	params = default_params.duplicate()
+	params.merge(param_overrides, true)
+	for id in Res.ALL:
+		resources[id] = 0.0
+	_recalc()
+
+
+## 건물이 끝나거나 max_days 가 될 때까지 진행
+func run(max_days: int) -> ProgressionSim:
+	while day < max_days and not done:
+		simulate_day()
+	return self
+
+
+func card_threshold(index: int) -> float:
+	return Balance.card_threshold_with(index, params["card_base"], params["card_growth"],
+		params["card_decay"], params["card_min"])
+
+
+## 카드를 받은 날 목록 (같은 날 2장이면 두 번 들어간다)
+func card_days() -> Array[int]:
+	var out: Array[int] = []
+	for rec in days_log:
+		for i in int(rec["cards"]):
+			out.append(int(rec["day"]))
+	return out
+
+
+func simulate_day() -> void:
+	day += 1
+	var seconds := _work_seconds()
+	var gained := _work(seconds)
+	var cards_today := 0
+	while demolition_total >= card_threshold(cards_claimed):
+		cards.append(_pick_card(CardDB.roll_offer(_rng, 3)))
+		cards_claimed += 1
+		cards_today += 1
+	_recalc()
+	_camp()
+	days_log.append({"day": day, "demolition": gained, "total": demolition_total,
+		"cards": cards_today, "floor": current_floor, "work_seconds": seconds})
+	if done:
+		ending = EndingResolver.resolve(EndingResolver.automation_ratio(items),
+			EndingResolver.weapon_ratio(weapon, items), 1.0 if profile["reads_lore"] else 0.0)
+
+
+static func pieces_per_hit(radius: float) -> float:
+	var t: Array = PIECES_PER_HIT
+	if radius <= t[0][0]:
+		return t[0][1]
+	for i in range(1, t.size()):
+		if radius <= t[i][0]:
+			var w: float = (radius - t[i - 1][0]) / (t[i][0] - t[i - 1][0])
+			return lerpf(t[i - 1][1], t[i][1], w)
+	return t[-1][1]
+
+
+## 실제 평면에서 계산한 층 모델: 조각 수, 조각당 평균 철거량, 재질별 조각 수
+static func floor_model() -> Dictionary:
+	if _floor_model.is_empty():
+		var mats := {}
+		for _p in Building.ceiling_layout():
+			mats["ceiling"] = int(mats.get("ceiling", 0)) + 1
+		for p in Building.wall_layout():
+			mats[p["mat"]] = int(mats.get(p["mat"], 0)) + 1
+		var n := 0
+		var demo := 0.0
+		for m in mats:
+			n += int(mats[m])
+			demo += float(Balance.DEMOLITION_PER_PIECE.get(m, 1.0)) * int(mats[m])
+		_floor_model = {"pieces": n, "demo_per_piece": demo / n, "materials": mats}
+	return _floor_model
+
+
+## 조각 1개당 기대 드랍 (자원 id -> 수량). 채취 가능 목록과 획득 배율 반영.
+static func expected_drops_per_piece(harvest: Array, yield_mult: float) -> Dictionary:
+	var fm := floor_model()
+	var out := {}
+	for m in fm["materials"]:
+		var share := float(fm["materials"][m]) / int(fm["pieces"])
+		for e in Balance.DROP_TABLES.get(m, []):
+			if not harvest.has(e["res"]):
+				continue
+			var avg := float(e["chance"]) * (int(e["min"]) + int(e["max"])) * 0.5 * yield_mult
+			out[e["res"]] = float(out.get(e["res"], 0.0)) + avg * share
+	return out
+
+
+func _work_seconds() -> float:
+	var s := stats
+	var drain := s.get_value("energy_drain") + s.get_value("attack_speed") * s.get_value("energy_per_attack") \
+		+ s.get_value("drone_count") * Balance.DRONE_ENERGY_PER_HIT / Balance.DRONE_INTERVAL
+	return s.get_value("energy_max") / maxf(0.01, drain)
+
+
+## 하루 작업 → 오늘 얻은 철거량
+func _work(seconds: float) -> float:
+	var s := stats
+	var attacks := seconds * float(profile["work_efficiency"]) * s.get_value("attack_speed")
+	var damage := attacks * pieces_per_hit(s.get_value("attack_radius")) * _expected_hit(1.0)
+	damage += seconds * s.get_value("drone_count") / Balance.DRONE_INTERVAL * _expected_hit(s.get_value("drone_damage_ratio"))
+	var broken := damage / Balance.PIECE_HP
+	var fm := floor_model()
+	var per_floor := float(fm["pieces"])
+	var clear_at := per_floor * Balance.FLOOR_CLEAR_RATIO
+	var drops := expected_drops_per_piece(WeaponDB.get_weapon(weapon)["harvest"], s.get_value("resource_yield"))
+	var gained := 0.0
+	while broken > 0.0 and not done:
+		var take := minf(broken, clear_at - floor_broken)
+		floor_broken += take
+		broken -= take
+		gained += take * float(fm["demo_per_piece"])
+		for r in drops:
+			resources[r] = float(resources[r]) + take * float(drops[r])
+		if floor_broken >= clear_at - 0.0001:
+			gained += (per_floor - clear_at) * float(fm["demo_per_piece"]) * Balance.COLLAPSE_DEMOLITION_RATIO
+			current_floor -= 1
+			floor_broken = 0.0
+			done = current_floor < 0
+	demolition_total += gained
+	demolition_xp += gained
+	return gained
+
+
+## 1타당 기대 피해 (Combat.roll_hit 와 같은 반올림 규칙)
+func _expected_hit(ratio: float) -> float:
+	var base := stats.get_value("damage") * ratio
+	if base <= 0.0:
+		return 0.0
+	var normal := maxf(1.0, roundf(base))
+	var crit := maxf(1.0, roundf(base * stats.get_value("crit_mult")))
+	var cc := clampf(stats.get_value("crit_chance"), 0.0, 1.0)
+	return normal * (1.0 - cc) + crit * cc
+
+
+func _pick_card(offer: Array[String]) -> String:
+	if profile["cards"] == "priority":
+		for id in profile["card_order"]:
+			if offer.has(id):
+				return id
+	return offer[0]
+
+
+# ---------------------------------------------------------------- 캠프 (구매 정책)
+func _camp() -> void:
+	if profile["skills"] == "cheapest":
+		_buy_skills_cheapest()
+	match profile["shop"]:
+		"cheapest":
+			_shop_cheapest()
+		"ordered":
+			_shop_ordered(false)
+		"strict":
+			_shop_ordered(true)
+	_recalc()
+
+
+func _buy_skills_cheapest() -> void:
+	while true:
+		var best := ""
+		var best_cost := INF
+		for ti in SkillTreeDB.TIERS.size():
+			if ti > 0 and not _tier_has_skill(ti - 1):
+				break
+			for node in SkillTreeDB.TIERS[ti]["nodes"]:
+				var c := float(node["cost"])
+				if not skills.has(node["id"]) and c <= demolition_xp and c < best_cost:
+					best = node["id"]
+					best_cost = c
+		if best.is_empty():
+			return
+		demolition_xp -= best_cost
+		skills.append(best)
+
+
+## 살 수 있는 후보 중 골재 환산 비용이 가장 싼 것부터
+func _shop_cheapest() -> void:
+	while true:
+		var best := ""
+		var best_value := INF
+		for target in _all_targets():
+			var cost := _target_cost(target)
+			var v := _cost_value(cost)
+			if v < best_value and _can_afford(cost):
+				best = target
+				best_value = v
+		if best.is_empty():
+			return
+		_buy(best)
+
+
+## shop_order 순서대로. strict 면 앞 항목을 살 수 없을 때 멈추고 모은다.
+func _shop_ordered(strict: bool) -> void:
+	var bought := true
+	while bought:
+		bought = false
+		for target: String in profile["shop_order"]:
+			if not _target_available(target):
+				continue
+			if _can_afford(_target_cost(target)):
+				_buy(target)
+				bought = true
+				break
+			if strict:
+				return
+
+
+func _all_targets() -> Array:
+	var out := ["weapon"] if not _next_weapon().is_empty() else []
+	for id in ShopDB.ORDER:
+		if _target_available(id):
+			out.append(id)
+	return out
+
+
+func _target_available(target: String) -> bool:
+	if target == "weapon":
+		return not _next_weapon().is_empty()
+	return int(items.get(target, 0)) < int(ShopDB.get_item(target)["max_level"])
+
+
+func _target_cost(target: String) -> Dictionary:
+	if target == "weapon":
+		return WeaponDB.get_weapon(_next_weapon())["cost"]
+	return ShopDB.cost_for(target, int(items.get(target, 0)))
+
+
+func _buy(target: String) -> void:
+	var cost := _target_cost(target)
+	for r in cost:
+		resources[r] = float(resources[r]) - float(cost[r])
+	if target == "weapon":
+		weapon = _next_weapon()
+		weapon_days[weapon] = day
+	else:
+		items[target] = int(items.get(target, 0)) + 1
+	_recalc()
+
+
+func _can_afford(cost: Dictionary) -> bool:
+	for r in cost:
+		if float(resources.get(r, 0.0)) < float(cost[r]):
+			return false
+	return true
+
+
+static func _cost_value(cost: Dictionary) -> float:
+	var v := 0.0
+	for r in cost:
+		v += float(cost[r]) * float(Res.VALUE.get(r, 1))
+	return v
+
+
+func _tier_has_skill(ti: int) -> bool:
+	for node in SkillTreeDB.TIERS[ti]["nodes"]:
+		if skills.has(node["id"]):
+			return true
+	return false
+
+
+func _next_weapon() -> String:
+	var i := WeaponDB.ORDER.find(weapon)
+	return WeaponDB.ORDER[i + 1] if i + 1 < WeaponDB.ORDER.size() else ""
+
+
+func _recalc() -> void:
+	stats.clear_modifiers()
+	stats.add_modifiers(WeaponDB.get_weapon(weapon)["mods"])
+	for id in skills:
+		stats.add_modifiers(SkillTreeDB.get_node_def(id).get("mods", {}))
+	for id in cards:
+		stats.add_modifiers(CardDB.get_card(id).get("mods", {}))
+	for id in items:
+		stats.add_modifiers(ShopDB.get_item(id).get("mods", {}), int(items[id]))
+	stats.recompute()

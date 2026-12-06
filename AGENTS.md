@@ -55,7 +55,7 @@
 - 하루가 끝나면 캠프에서 스킬트리(철거 경험치 소모)와 AI 부관 청구(자원 소모)를 한다.
 - 누적 철거량이 일정 값을 넘으면 영감 카드 3장이 나오고, 반드시 1장을 고른다. 자원을 써서 다시 뽑을 수 있다.
 - 스킬트리는 노드 그래프가 아니라 **아파트처럼 층(높이)으로** 구성한다.
-- 공격 속성 기본값: 피해량 0(정수), 치명타 1.0%, 치명타 배수 2.0, 공격 속도 1.2/s, 반경 1.5, 사거리 5.0, 공격당 에너지 3.0
+- 공격 속성 기본값: 피해량 0(정수), 치명타 1.0%, 치명타 배수 2.0, 공격 속도 1.2/s, 반경 1.5 → **0.4로 조정**(사용자 결정, 오함마로 벽이 한꺼번에 깨지지 않게), 사거리 5.0, 공격당 에너지 3.0
 - 자원 가치(골재 환산): 철근 5, 목재 10, 구리 100, 유리 500, 고무 1000
   - 골재·철근(일반): 아이템, 에너지 충전/확장, 무기 강화
   - 유리·목재·구리·고무(특수): 아이템, 무기 특수 강화, 무기 특수 조합
@@ -79,6 +79,7 @@ scripts/player/Player, AttackController, DroneController
 scripts/ui/    Hud, Crosshair, CampMenu, CardPicker, TextPopup, UiKit
 scripts/main.gd 하루 사이클 상태 머신 + 씬 조립
 tests/         GUT 테스트 — unit/(순수 로직), integration/(하루 사이클 흐름), hooks/(세이브·설정 경로 격리)
+tools/balance_sim/  밸런스 시뮬레이터 (개발 도구, 게임 빌드에 포함하지 않음) — §8
 ```
 
 데이터 흐름: **입력 → 컨트롤러 → GameState API(상태 변경) → EventBus 시그널 → 월드/UI 반영**
@@ -239,7 +240,8 @@ _private 메서드
 게임 규칙 관련 불변식:
 - 공격과 드론은 **`GameState.current_floor`에 속한 조각만** 대상으로 한다. 발밑 슬래브는 아래층 천장이다.
 - `destroyed_ids`에는 현재 층 것만 저장한다. 철거가 끝난 윗층은 아예 생성하지 않는다.
-- 조각 id(`f{층}_c_{사각형}_{x}_{z}`, `f{층}_w_{벽}_{열}_{행}`)는 평면이 결정론적이라는 전제로 저장된다. **`UnitPlanDB.FOOTPRINT`/`WALLS`의 순서나 개구부, `Building`의 분할 규칙(`CEILING_TILE_MAX`, `WALL_SEG_MAX`, 세로 구성)을 바꾸면 기존 세이브와 호환되지 않으므로** `SAVE_VERSION`을 올리고 `GameState.from_dict`에 마이그레이션을 넣는다 (v1→v2: 파괴 기록만 버리고 층 진행은 유지).
+- 35층 전체를 조각으로 만들지 않는다. 조각은 현재 층과 아래층만 만들고(`Building.LIVE_FLOORS`), 그 아래는 외피(`_shell`)다. 층을 내려갈 때 `_stream_floors()`가 다음 층을 만든다. 모든 층의 조각이 있다고 가정하는 코드(`_alive[f]` 직접 접근 등)를 쓰지 않는다. `built_floors()`로 확인한다.
+- 조각 id(`f{층}_c_{사각형}_{x}_{z}`, `f{층}_w_{벽}_{열}_{행}`)는 평면이 결정론적이라는 전제로 저장된다. **`UnitPlanDB.FOOTPRINT`/`WALLS`의 순서나 개구부, `Building`의 분할 규칙(`CEILING_TILE_MAX`, `WALL_SEG_MAX`, 세로 구성)을 바꾸면 기존 세이브와 호환되지 않으므로** `SAVE_VERSION`을 올리고 `GameState.from_dict`에 마이그레이션을 넣는다 (v1→v2: 파괴 기록만 버리고 층 진행은 유지, v2→v3: 6층 → 35층으로 철거한 층 수를 유지한 채 층 번호와 조각 id를 옮김).
 - 세대 평면(32평형, ㄴ자, 천장고 2.3m)은 `UnitPlanDB`에 데이터로 둔다. 벽은 축 정렬 중심선 `a→b`(a<b)이고, 개구부는 `at`(축 좌표)·`w`·`type`(door/window/sliding)으로 적는다. 실(ROOMS)과 기록물 위치는 평면 안이어야 한다 (`tests/unit/test_unit_plan.gd`가 검증).
 - 피해량은 정수다 (`Combat.roll_hit`). 기본 피해가 0보다 크면 최소 1이다.
 - 충돌 레이어(`Layers`): 1 = `WORLD`, 2 = `DESTRUCTIBLE`, 3(값 4) = `PLAYER`, 4(값 8) = `CLICKABLE`. 좌클릭 대상의 규약은 `CLICKABLE` 레이어 + `click()` + `click_prompt()`이다 (예: `AdjutantNpc`).
@@ -256,9 +258,58 @@ _private 메서드
    "C:/Program Files/Godot/Godot.exe" --headless --path . --quit-after 120  # 런타임 에러 확인
    "C:/Program Files/Godot/Godot.exe" --headless --path . -s addons/gut/gut_cmdln.gd   # GUT, 종료 코드 0 = 통과
    ```
-3. 새 규칙이나 시스템에는 **GUT** 테스트를 추가한다 (`extends GutTest`, 파일·함수 모두 `test_` 접두사, `assert_*` 사용). 순수 로직은 `tests/unit/`, 흐름은 `tests/integration/`에 둔다. 설정은 `.gutconfig.json`이고, 에디터 하단 GUT 패널에서도 실행할 수 있다. 테스트 결과 확인에 `print()`를 쓰지 않는다.
-4. 시각적인 변경은 `--write-movie <scratch>/shot.png --fixed-fps 30 --quit-after N`으로 프레임을 캡처해서 확인한다. 임시 스크립트는 작업 후 삭제한다.
-5. 구조가 바뀌면 이 문서와 `docs/DESIGN.md`를 같이 갱신한다.
-6. 커밋과 푸시는 사용자가 요청할 때만 한다.
+3. 밸런스에 영향을 주는 변경은 §8 절차를 따른다.
+4. 새 규칙이나 시스템에는 **GUT** 테스트를 추가한다 (`extends GutTest`, 파일·함수 모두 `test_` 접두사, `assert_*` 사용). 순수 로직은 `tests/unit/`, 흐름은 `tests/integration/`에 둔다. 설정은 `.gutconfig.json`이고, 에디터 하단 GUT 패널에서도 실행할 수 있다. 테스트 결과 확인에 `print()`를 쓰지 않는다.
+5. 시각적인 변경은 `--write-movie <scratch>/shot.png --fixed-fps 30 --quit-after N`으로 프레임을 캡처해서 확인한다. 임시 스크립트는 작업 후 삭제한다.
+6. 구조가 바뀌면 이 문서와 `docs/DESIGN.md`를 같이 갱신한다.
+7. 커밋과 푸시는 사용자가 요청할 때만 한다.
+
+
+---
+
+## 8. 밸런스 작업 지침 (밸런스 시뮬레이터 필수)
+
+밸런스 작업에는 임시 스크립트를 새로 만들지 않는다. **`tools/balance_sim/` 시뮬레이터를 쓰고, 필요한 기능은 시뮬레이터에 추가한다.**
+
+### 8.1 대상
+다음을 바꾸는 작업은 모두 밸런스 작업이다.
+- `Balance`의 수치: 스탯 기본값·하한, 층수, 조각 HP, 철거량, 드랍 표, 카드 임계치, 드론 수치
+- 수치 DB(`WeaponDB`, `SkillTreeDB`, `CardDB`, `ShopDB`)의 비용·모디파이어
+- 평면(`UnitPlanDB`)이나 조각 분할 규칙, 공격 판정(`AttackController.query_pieces`)
+- 진행 속도에 영향을 주는 새 시스템
+
+### 8.2 절차
+1. **변경 전 기준선**: `--mode=summary`를 돌려 결과를 기록한다.
+2. 수치를 바꾼다.
+3. **변경 후 비교**: `--mode=summary`를 다시 돌린다. 사용자에게 보고할 때는 유형별 완료 일수, 카드 등장일·간격, 무기 획득일, 엔딩의 전/후를 표로 보여 준다.
+4. 목표(`SimSuite.TARGETS`)를 어기면 해당 수치를 다시 맞춘다. 카드 주기라면 `--mode=sweep`으로 후보를 찾는다. 시드 1개만 보고 정하지 않는다. 기본 12개 시드를 쓰고, 운(카드 선택)에 따른 편차까지 확인한다.
+5. 평면, 조각 분할, 공격 판정을 바꿨다면 `--mode=calibrate`로 1타당 조각 수를 다시 재서 `ProgressionSim.PIECES_PER_HIT`를 갱신한다. `test_hit_calibration.gd`가 표와 실측이 ±20%를 넘게 어긋나면 실패한다.
+6. GUT 전체(`test_balance_targets.gd` 포함)를 통과시킨다.
+
+### 8.3 명령
+```bash
+G="C:/Program Files/Godot/Godot.exe"
+"$G" --headless --path . -s res://tools/balance_sim/run_sim.gd                      # 전체 유형 요약 + 목표 점검 (위반 시 종료 코드 1)
+"$G" --headless --path . -s res://tools/balance_sim/run_sim.gd -- --profiles=standard --card_base=25   # 후보값 가정 실행
+"$G" --headless --path . -s res://tools/balance_sim/run_sim.gd -- --mode=days --profile=casual --seed=3
+"$G" --headless --path . -s res://tools/balance_sim/run_sim.gd -- --mode=sweep --card_base=25,30,35 --card_min=1.5,1.7
+"$G" --headless --path . -s res://tools/balance_sim/run_sim.gd -- --mode=calibrate
+"$G" --headless --path . -s res://tools/balance_sim/run_sim.gd -- --set=work_efficiency=0.6   # 유형 필드 덮어쓰기
+```
+
+### 8.4 구성과 확장 규칙
+| 파일 | 역할 |
+|---|---|
+| `progression_sim.gd` (`ProgressionSim`) | 한 판 진행 모델. 실제 규칙(StatBlock, DB, Balance, EndingResolver)을 그대로 쓰고 플레이만 평균으로 근사한다. 조각 수·재질 구성·기대 드랍은 실제 평면에서 계산한다 |
+| `sim_profiles.gd` (`SimProfiles`) | 플레이어 유형 데이터(성실형=기준, 캐주얼, 최적화형, 자동화, 무기 위주, 청구 안 함). 새 유형은 항목만 추가한다 |
+| `sim_suite.gd` (`SimSuite`) | 여러 시드 실행·요약, **밸런스 목표 `TARGETS`**, 카드 임계치 탐색, 출력 |
+| `hit_calibrator.gd` (`HitCalibrator`) | 실제 건물에서 1타당 조각 수 실측 |
+| `run_sim.gd` → `sim_cli.gd` | CLI. `run_sim.gd`는 오토로드보다 먼저 컴파일되므로 프로젝트 클래스를 참조하지 않는 진입점으로만 쓴다 |
+
+- **시뮬레이터와 게임의 규칙을 이중으로 구현하지 않는다.** 공식이 필요하면 게임 쪽 정적 함수(`Balance.card_threshold_with`, `EndingResolver.automation_ratio` 등)로 빼서 둘이 함께 쓴다.
+- 진행 속도에 영향을 주는 시스템(새 스탯, 자원 소비처, 자동화 등)을 추가하면 **같은 작업에서 `ProgressionSim`에도 반영한다.** 반영하지 않으면 시뮬레이션 결과가 틀린다. 지금 모델에 없는 것은 `progression_sim.gd` 상단 주석에 적어 둔다 (약점 치명타, 아이패드 에너지, 리롤, 자원 줍기 실패).
+- **밸런스 목표(`TARGETS`)는 사용자와 합의한 값이다.** 임의로 바꾸지 않는다. 바꾸면 `docs/DESIGN.md` §9도 같이 고친다.
+- 시뮬레이터는 경향을 보는 도구다. 결론을 보고할 때 "모델 기준"임을 밝히고, 체감 확인이 필요한 부분은 사용자에게 실제 플레이 확인을 요청한다.
+- `tools/`는 개발 도구다. 내보내기 프리셋을 만들 때 내보내기 대상에서 제외한다.
 
 조작: WASD 또는 화살표 키, 마우스, Space, 좌클릭(AI 부관 등), E(기록물), Esc(일시정지 메뉴: 이어하기 / 설정 / 게임 종료, 열린 메뉴나 설정은 닫기). 디버그 키: F1 자원, F2 철거량, F3 하루 종료.

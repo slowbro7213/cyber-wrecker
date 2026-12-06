@@ -3,7 +3,8 @@ extends Node
 ## 월드(씬)는 이 상태를 읽어 구성되고, 변경은 반드시 이 API를 통한다.
 
 const DEFAULT_SAVE_PATH := "user://save.json"
-const SAVE_VERSION := 2  # 2: 32평형 평면(UnitPlanDB)으로 조각 id 체계 변경
+const SAVE_VERSION := 3  # 2: 32평형 평면(UnitPlanDB)으로 조각 id 체계 변경, 3: 6층 → 35층
+const LEGACY_FLOOR_COUNT := 6  # v2 이하 세이브의 층수
 
 var save_path := DEFAULT_SAVE_PATH  # 테스트에서 교체 가능
 
@@ -254,22 +255,11 @@ func buy_item(id: String) -> bool:
 
 # ================================================================ 엔딩 축
 func automation_ratio() -> float:
-	var total := 0
-	for id in item_levels:
-		if ShopDB.get_item(id).get("category", "") == "automation":
-			total += int(item_levels[id])
-	var max_total := ShopDB.max_level_sum("automation")
-	return float(total) / max_total if max_total > 0 else 0.0
+	return EndingResolver.automation_ratio(item_levels)
 
 
 func weapon_ratio() -> float:
-	var power := int(WeaponDB.get_weapon(equipped_weapon)["tier"])
-	var max_power := WeaponDB.max_tier()
-	for id in ShopDB.ITEMS:
-		if ShopDB.ITEMS[id]["category"] == "weapon":
-			power += item_level(id)
-			max_power += int(ShopDB.ITEMS[id]["max_level"])
-	return float(power) / max_power if max_power > 0 else 0.0
+	return EndingResolver.weapon_ratio(equipped_weapon, item_levels)
 
 
 func lore_ratio() -> float:
@@ -352,12 +342,21 @@ func from_dict(d: Dictionary) -> void:
 	var items_in: Dictionary = d.get("item_levels", {})
 	for id in items_in:
 		item_levels[id] = int(items_in[id])
+	var version := int(d.get("version", 1))
 	current_floor = int(d.get("current_floor", Balance.FLOOR_COUNT - 1))
 	destroyed_ids = {}
 	# v1 은 옛 격자 평면의 조각 id → 현재 층을 온전한 상태로 다시 시작 (층 진행은 유지)
-	if int(d.get("version", 1)) >= 2:
+	if version >= 2:
 		for id in d.get("destroyed_ids", []):
 			destroyed_ids[str(id)] = true
+	# v2 이하는 6층 건물 → 철거한 층 수를 유지한 채 35층 기준으로 옮기고 조각 id 의 층 번호도 바꾼다
+	if version < 3 and current_floor >= 0:
+		var old_floor := current_floor
+		current_floor = old_floor + Balance.FLOOR_COUNT - LEGACY_FLOOR_COUNT
+		var remapped := {}
+		for id: String in destroyed_ids:
+			remapped[id.replace("f%d_" % old_floor, "f%d_" % current_floor)] = true
+		destroyed_ids = remapped
 	lore_read.assign(d.get("lore_read", []))
 	building_done = bool(d.get("building_done", false))
 	recalc_stats()

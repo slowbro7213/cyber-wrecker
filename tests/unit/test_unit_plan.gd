@@ -88,5 +88,17 @@ func test_v1_save_drops_old_piece_ids() -> void:
 	d["current_floor"] = 4
 	GameState.from_dict(d)
 	assert_true(GameState.destroyed_ids.is_empty(), "옛 평면의 파괴 기록 폐기")
-	assert_eq(GameState.current_floor, 4, "층 진행은 유지")
+	assert_eq(GameState.current_floor, 4 + Balance.FLOOR_COUNT - GameState.LEGACY_FLOOR_COUNT, "철거한 층 수는 유지 (35층 기준으로 이동)")
+	GameState.reset_new_game()
+
+
+func test_v2_save_maps_six_floors_to_thirty_five() -> void:
+	var d := GameState.to_dict()
+	d["version"] = 2
+	d["current_floor"] = 3  # 6층 건물에서 2개 층 철거
+	d["destroyed_ids"] = ["f3_w_0_0_0", "f3_c_0_1_1"]
+	GameState.from_dict(d)
+	assert_eq(GameState.current_floor, Balance.FLOOR_COUNT - 3, "철거한 층 수(2) 유지")
+	assert_has(GameState.destroyed_ids, "f%d_w_0_0_0" % (Balance.FLOOR_COUNT - 3), "조각 id 층 번호 변경")
+	assert_eq(GameState.destroyed_ids.size(), 2)
 	GameState.reset_new_game()

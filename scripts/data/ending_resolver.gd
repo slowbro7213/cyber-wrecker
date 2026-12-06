@@ -29,6 +29,27 @@ const ENDINGS := {
 }
 
 
+## 자동화 축: automation 카테고리 아이템 레벨 합 / 최대 레벨 합 (GameState 와 ProgressionSim 이 공유)
+static func automation_ratio(item_levels: Dictionary) -> float:
+	var total := 0
+	for id in item_levels:
+		if ShopDB.get_item(id).get("category", "") == "automation":
+			total += int(item_levels[id])
+	var max_total := ShopDB.max_level_sum("automation")
+	return float(total) / max_total if max_total > 0 else 0.0
+
+
+## 무기 축: (장착 무기 티어 + weapon 카테고리 아이템 레벨) / 최대
+static func weapon_ratio(weapon_id: String, item_levels: Dictionary) -> float:
+	var power := int(WeaponDB.get_weapon(weapon_id)["tier"])
+	var max_power := WeaponDB.max_tier()
+	for id in ShopDB.ITEMS:
+		if ShopDB.ITEMS[id]["category"] == "weapon":
+			power += int(item_levels.get(id, 0))
+			max_power += int(ShopDB.ITEMS[id]["max_level"])
+	return float(power) / max_power if max_power > 0 else 0.0
+
+
 static func resolve(automation_ratio: float, weapon_ratio: float, lore_ratio: float) -> String:
 	var auto_max := automation_ratio >= 0.999
 	var weapon_max := weapon_ratio >= 0.999
