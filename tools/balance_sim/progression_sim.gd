@@ -13,12 +13,13 @@ extends RefCounted
 ## 캠프 모델: profile 의 스킬/구매/카드 선택 정책 (SimProfiles 참고).
 ##
 ## 이 모델이 모르는 것: 약점 치명타(실력), 기록물 아이패드 에너지, 카드 리롤, 자원 줍기 실패.
+## 출근(로비 → 계단/엘리베이터 → 작업층)은 에너지를 쓰지 않으므로 모델에 없다. 두 세대 사이 이동 손실은 work_efficiency 에 포함된다.
 ## 새 시스템이 진행 속도에 영향을 주면 이 모델에 반영해야 시뮬레이션 결과를 믿을 수 있다.
 
 ## 공격 반경(m) → 1타당 함께 맞는 조각 수 평균 (벽 조준). HitCalibrator 실측값.
-## 평면(UnitPlanDB)이나 조각 분할 규칙을 바꾸면 `run_sim.gd -- --mode=calibrate` 로 다시 재서 갱신한다.
+## 평면(BuildingPlanDB/UnitPlanDB)이나 조각 분할 규칙을 바꾸면 `run_sim.gd -- --mode=calibrate` 로 다시 재서 갱신한다.
 const PIECES_PER_HIT := [
-	[0.3, 2.6], [0.4, 3.2], [0.5, 3.7], [0.75, 5.2], [1.0, 7.3], [1.5, 13.2],
+	[0.3, 2.6], [0.4, 3.2], [0.5, 3.6], [0.75, 5.4], [1.0, 7.3], [1.5, 12.8],
 ]
 
 ## 카드 임계치 기본 파라미터 (Balance 값). params 로 덮어써 후보값을 비교한다.
@@ -117,7 +118,7 @@ static func pieces_per_hit(radius: float) -> float:
 	return t[-1][1]
 
 
-## 실제 평면에서 계산한 층 모델: 조각 수, 조각당 평균 철거량, 재질별 조각 수
+## 실제 평면에서 계산한 층 모델: 조각 수, 조각당 평균 철거량·HP, 재질별 조각 수
 static func floor_model() -> Dictionary:
 	if _floor_model.is_empty():
 		var mats := {}
@@ -127,10 +128,12 @@ static func floor_model() -> Dictionary:
 			mats[p["mat"]] = int(mats.get(p["mat"], 0)) + 1
 		var n := 0
 		var demo := 0.0
+		var hp := 0.0
 		for m in mats:
 			n += int(mats[m])
 			demo += float(Balance.DEMOLITION_PER_PIECE.get(m, 1.0)) * int(mats[m])
-		_floor_model = {"pieces": n, "demo_per_piece": demo / n, "materials": mats}
+			hp += Balance.piece_hp(m) * int(mats[m])
+		_floor_model = {"pieces": n, "demo_per_piece": demo / n, "hp_per_piece": hp / n, "materials": mats}
 	return _floor_model
 
 
@@ -161,8 +164,8 @@ func _work(seconds: float) -> float:
 	var attacks := seconds * float(profile["work_efficiency"]) * s.get_value("attack_speed")
 	var damage := attacks * pieces_per_hit(s.get_value("attack_radius")) * _expected_hit(1.0)
 	damage += seconds * s.get_value("drone_count") / Balance.DRONE_INTERVAL * _expected_hit(s.get_value("drone_damage_ratio"))
-	var broken := damage / Balance.PIECE_HP
 	var fm := floor_model()
+	var broken := damage / float(fm["hp_per_piece"])   # 피해가 조각에 고르게 간다고 보고 재질별 HP 평균을 쓴다
 	var per_floor := float(fm["pieces"])
 	var clear_at := per_floor * Balance.FLOOR_CLEAR_RATIO
 	var drops := expected_drops_per_piece(WeaponDB.get_weapon(weapon)["harvest"], s.get_value("resource_yield"))

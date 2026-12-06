@@ -1,0 +1,231 @@
+class_name BuildingCore
+extends Node3D
+## 계단식 아파트의 코어 (계단홀 + 계단실 + 엘리베이터). 파괴되지 않는 정적 구조(WORLD)다.
+## - 1층부터 작업층(GameState.current_floor)까지 층마다 홀 슬래브·코어 벽을 만들고, 작업층 아래 층에는 계단을 놓는다.
+## - 작업층에는 지붕(임시 덮개)을 씌운다. 하루 시작 시 플레이어는 작업층 엘리베이터 앞(HALL_SPAWN)으로 바로 온다.
+## - 작업층 외곽선을 따라 보이지 않는 벽(Boundary)을 둔다: 벽·창이 뚫려도 건물 밖으로 나가거나 떨어질 수 없다.
+## - 계단은 반 층마다 꺾이는 2단 경사로(충돌) + 계단 모양(시각, MultiMesh). CharacterBody3D 는 단차를 못 오르기 때문이다.
+## 평면 데이터는 BuildingPlanDB. 노드 원점 = 건물 로컬 원점.
+
+const STEP_COLOR := Color(0.6, 0.6, 0.58)
+## 작업층 외곽 보이지 않는 벽 높이 (바닥 아래 0.5m 부터)
+const BOUNDARY_HEIGHT := 6.0
+
+var elevator: Elevator
+
+var _top := -1
+var _floors := {}          # 층 -> StaticBody3D (그 층의 슬래브·벽·계단)
+var _steps: MultiMeshInstance3D
+var _boundary: StaticBody3D
+var _mat_wall: StandardMaterial3D
+var _mat_floor: StandardMaterial3D
+
+
+func build(top_floor: int) -> void:
+	_mat_wall = StaticGeo.material(Color(0.66, 0.66, 0.63))
+	_mat_floor = StaticGeo.material(Color(0.5, 0.5, 0.48))
+	_steps = MultiMeshInstance3D.new()
+	_steps.name = "StairSteps"
+	add_child(_steps)
+
+	_build_boundary()
+
+	elevator = Elevator.new()
+	elevator.name = "Elevator"
+	add_child(elevator)
+	var door := _elevator_door()
+	elevator.setup(BuildingPlanDB.SHAFT, door[0], door[1], BuildingPlanDB.ELEVATOR_CALL_PANEL, self)
+	set_top_floor(top_floor)
+
+
+## 작업층이 바뀌면(층 철거) 위층 코어를 걷어내고 새 작업층을 다시 만든다. -1 = 전부 철거.
+func set_top_floor(top_floor: int) -> void:
+	for f: int in _floors.keys():
+		if f >= top_floor:
+			(_floors[f] as Node).queue_free()
+			_floors.erase(f)
+	_top = top_floor
+	if _top < 0:
+		_boundary.collision_layer = 0
+		elevator.visible = false
+		return
+	for f in range(0, _top + 1):
+		if not _floors.has(f):
+			_build_floor(f)
+	_boundary.position.y = floor_y(_top)
+	var stops: Array[int] = [0]
+	if _top > 0:
+		stops.append(_top)
+	elevator.set_stops(stops)
+	_rebuild_steps()
+
+
+func top_floor() -> int:
+	return _top
+
+
+## 층 f 의 계단홀 위 한 점 (건물 로컬, 바닥 위 0.2m)
+func hall_point(f: int, p: Vector2 = BuildingPlanDB.HALL_SPAWN) -> Vector3:
+	return Vector3(p.x, floor_y(f) + 0.2, p.y)
+
+
+static func floor_y(f: int) -> float:
+	return f * Balance.FLOOR_HEIGHT
+
+
+## 계단 경사로 [칸 x0, x1, 시작 z, 끝 z, 시작 높이(층 기준), 끝 높이] — 층 f 에서 f+1 로
+static func flights() -> Array:
+	var s := BuildingPlanDB.STAIR
+	var d := BuildingPlanDB.STAIR_LANDING_DEPTH
+	var split := BuildingPlanDB.STAIR_SPLIT_X
+	var z_floor := s.end.y - d          # 층 참 북쪽 끝
+	var z_mid := s.position.y + d       # 중간 참 남쪽 끝
+	var half := Balance.FLOOR_HEIGHT * 0.5
+	return [
+		[split, s.end.x, z_floor, z_mid, 0.0, half],               # 동쪽 칸: 북쪽으로 오른다
+		[s.position.x, split, z_mid, z_floor, half, Balance.FLOOR_HEIGHT],  # 서쪽 칸: 남쪽으로 오른다
+	]
+
+
+# ---------------------------------------------------------------- 생성
+func _build_floor(f: int) -> void:
+	var body := StaticBody3D.new()
+	body.name = "CoreF%d" % f
+	body.collision_layer = Layers.WORLD
+	body.collision_mask = 0
+	add_child(body)
+	_floors[f] = body
+	var y := floor_y(f)
+	var t := Balance.SLAB_THICKNESS
+	var stair := BuildingPlanDB.STAIR
+	var d := BuildingPlanDB.STAIR_LANDING_DEPTH
+	# 슬래브 (1층은 지면)
+	if f > 0:
+		for h: Rect2 in BuildingPlanDB.HALL:
+			_slab(body, h, y - t)
+		_slab(body, Rect2(stair.position.x, stair.end.y - d, stair.size.x, d), y - t)   # 층 참
+	# 벽
+	for w: Dictionary in BuildingPlanDB.CORE_WALLS:
+		_wall(body, w, f)
+	if f < _top:
+		# 중간 참 + 경사로 2개
+		_slab(body, Rect2(stair.position.x, stair.position.y, stair.size.x, d), y + Balance.FLOOR_HEIGHT * 0.5 - t)
+		for fl: Array in flights():
+			_ramp(body, fl, y)
+	if f == _top:
+		# 작업층 지붕 (위층이 철거된 자리의 임시 덮개)
+		var roof_y := y + Balance.CEILING_HEIGHT
+		for h: Rect2 in BuildingPlanDB.HALL:
+			_slab(body, h, roof_y)
+		_slab(body, stair, roof_y)
+		_slab(body, BuildingPlanDB.SHAFT, roof_y)
+
+
+func _slab(body: StaticBody3D, r: Rect2, y_bottom: float) -> void:
+	var t := Balance.SLAB_THICKNESS
+	var c := r.get_center()
+	StaticGeo.add_box(body, Transform3D(Basis.IDENTITY, Vector3(c.x, y_bottom + t * 0.5, c.y)),
+		Vector3(r.size.x, t, r.size.y), _mat_floor)
+
+
+## 코어 벽: 층 높이 전체. 개구부는 when 조건에 맞는 층에서만 뚫리고 위는 인방 벽.
+func _wall(body: StaticBody3D, w: Dictionary, f: int) -> void:
+	var a: Vector2 = w["a"]
+	var b: Vector2 = w["b"]
+	var on_x := is_equal_approx(a.y, b.y)
+	var openings := []
+	for o: Dictionary in w["openings"]:
+		if _opening_active(o["when"], f):
+			openings.append({"at": o["at"], "w": o["w"], "type": "door"})
+	var y := floor_y(f)
+	var th := Balance.WALL_THICKNESS
+	var fh := Balance.FLOOR_HEIGHT
+	for span in Building.split_spans(a.x if on_x else a.y, b.x if on_x else b.y, openings):
+		var s0: float = span["s0"]
+		var s1: float = span["s1"]
+		var y0 := y if span["type"] == "solid" else y + Balance.DOOR_HEIGHT
+		var mid := (s0 + s1) * 0.5
+		var c := Vector2(mid, a.y) if on_x else Vector2(a.x, mid)
+		var size := Vector3(s1 - s0, y + fh - y0, th) if on_x else Vector3(th, y + fh - y0, s1 - s0)
+		StaticGeo.add_box(body, Transform3D(Basis.IDENTITY, Vector3(c.x, (y0 + y + fh) * 0.5, c.y)), size, _mat_wall)
+
+
+func _opening_active(when: String, f: int) -> bool:
+	match when:
+		"ground":
+			return f == 0
+		"stops":
+			return f == 0 or f == _top
+	return true
+
+
+## 경사로: 윗면이 (z0, y0) → (z1, y1) 을 지나는 판 (계단 밑판). 단 모양은 _rebuild_steps 가 위에 얹는다.
+func _ramp(body: StaticBody3D, fl: Array, y: float) -> void:
+	var t := Balance.SLAB_THICKNESS
+	var p0 := Vector3(0, y + float(fl[4]), fl[2])
+	var p1 := Vector3(0, y + float(fl[5]), fl[3])
+	var dir := (p1 - p0).normalized()
+	var up := Vector3(0, absf(dir.z), -dir.y * signf(dir.z)).normalized()
+	var basis := Basis(up.cross(dir), up, dir)
+	var center := (p0 + p1) * 0.5 - up * t * 0.5
+	center.x = (float(fl[0]) + float(fl[1])) * 0.5
+	StaticGeo.add_box(body, Transform3D(basis, center),
+		Vector3(float(fl[1]) - float(fl[0]), t, p0.distance_to(p1)), _mat_floor)
+
+
+## 계단 단 모양: 작업층 아래 모든 층의 경사로 위에 단을 쌓는다 (MultiMesh 하나)
+func _rebuild_steps() -> void:
+	var n := BuildingPlanDB.STAIR_STEPS
+	var fls := flights()
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	var width: float = float(fls[0][1]) - float(fls[0][0])
+	var run: float = absf(float(fls[0][3]) - float(fls[0][2])) / n
+	var rise := Balance.FLOOR_HEIGHT * 0.5 / n
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(width, rise, run)
+	mesh.material = StaticGeo.material(STEP_COLOR)
+	mm.mesh = mesh
+	mm.instance_count = maxi(0, _top) * fls.size() * n
+	var i := 0
+	for f in range(0, maxi(0, _top)):
+		for fl: Array in fls:
+			var x := (float(fl[0]) + float(fl[1])) * 0.5
+			var z0: float = fl[2]
+			var dz: float = (float(fl[3]) - z0) / n
+			for k in n:
+				# k 번째 단: 윗면 높이 = 시작 + rise*(k+1), 앞뒤 길이 run
+				var top_y := floor_y(f) + float(fl[4]) + rise * (k + 1)
+				var pos := Vector3(x, top_y - rise * 0.5, z0 + dz * (k + 0.5))
+				mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, pos))
+				i += 1
+	_steps.multimesh = mm
+
+
+func _elevator_door() -> Array:
+	for w: Dictionary in BuildingPlanDB.CORE_WALLS:
+		for o: Dictionary in w["openings"]:
+			if o["when"] == "stops":
+				return [Vector2(o["at"], (w["a"] as Vector2).y), float(o["w"])]
+	push_error("BuildingPlanDB.CORE_WALLS 에 승강기 문(when=stops)이 없음")
+	return [Vector2.ZERO, 1.0]
+
+
+## 작업층 외곽 보이지 않는 벽: 외벽 바깥면 바로 밖에 얇은 판. 작업층 바닥 아래 0.5m ~ 위 BOUNDARY_HEIGHT.
+## 벽 조각보다 바깥이라 조준(레이)은 조각에 먼저 닿는다. 높이는 set_top_floor 에서 작업층에 맞춘다.
+func _build_boundary() -> void:
+	_boundary = StaticBody3D.new()
+	_boundary.name = "Boundary"
+	_boundary.collision_layer = Layers.WORLD
+	_boundary.collision_mask = 0
+	add_child(_boundary)
+	var h := BOUNDARY_HEIGHT
+	var gap := Balance.WALL_THICKNESS * 0.5 + 0.05
+	for seg: Dictionary in BuildingPlanDB.outline():
+		var a: Vector2 = seg["a"]
+		var b: Vector2 = seg["b"]
+		var n: Vector2 = seg["out"]
+		var c := (a + b) * 0.5 + n * (gap + 0.05)
+		var length := a.distance_to(b) + (gap + 0.1) * 2.0   # 모서리 틈 없이 겹치게
+		var size := Vector3(length, h, 0.1) if is_zero_approx(n.x) else Vector3(0.1, h, length)
+		StaticGeo.add_box(_boundary, Transform3D(Basis.IDENTITY, Vector3(c.x, h * 0.5 - 0.5, c.y)), size, null)

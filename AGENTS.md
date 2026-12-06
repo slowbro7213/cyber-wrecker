@@ -47,7 +47,7 @@
 | 4 | 자동화 0 + 무기강화 최대 | 기획 미정 (4.1) |
 
 ### 2.4 게임 시스템 (기획 원문 기준)
-- 캠프에서 하루를 시작한다. 게임을 시작하면 UI 없이 캠프에서 자유롭게 이동한다. 캠프 UI(스킬트리, 청구, 상태)는 **AI 부관을 조준하고 좌클릭할 때** 열린다. 현관에 들어서면 하루가 시작되고, 아직 철거하지 않은 최고층으로 자동 이동한다. 철거 순서는 **천장 → 벽 → 아래층**이다. 동 사이 경계는 울타리로 막혀 있다.
+- 캠프에서 하루를 시작한다. 게임을 시작하면 UI 없이 캠프에서 자유롭게 이동한다. 캠프 UI(스킬트리, 청구, 상태)는 **AI 부관을 조준하고 좌클릭할 때** 열린다. 로비 입구(노란 표시)에 들어서면 하루가 시작되고, 아직 철거하지 않은 최고층(작업층)의 엘리베이터 앞으로 곧바로 이동한다 (출근 이동 시간 개념은 쓰지 않는다). 건물은 계단식(홀식)으로, 한 층에 2세대(판상형 1자 + 타워형 ㄴ자, 각 32평형)가 계단·엘리베이터 코어 양옆에 있다. 건물 안에서는 외벽·창이 뚫려도 밖으로 나가거나 떨어질 수 없다. 철거 순서는 **천장 → 벽 → 아래층**이다. 동 사이 경계는 울타리로 막혀 있다.
 - 공격: 사거리 안에서 마우스 포인터(화면 중앙)를 대고 있기만 하면 자동으로 공격한다. 캐주얼하고 빠르게 진행되지만 **실력 요소도 일부 있어야 한다**.
   - 조준점은 흰 점이고 **건물 밖에서도 항상 표시**된다 (좌클릭 대상을 조준하면 하늘색). 건물 안에서 사거리에 닿으면 장비의 공격 반경을 빨간 원으로 표시한다.
 - 천장/벽 HP 10. 부수면 철거량이 쌓이고 자원이 떨어진다. 근처로 가면 자동으로 습득된다. 이후 원거리에서도 자동 습득하는 아이템이 생긴다.
@@ -73,8 +73,8 @@
 ```
 autoload/      EventBus(시그널 허브), GameState(영속 상태·규칙·저장)  ← 로드 순서: EventBus → GameState
 scripts/core/  Balance(수치), StatBlock(스탯 계산), Combat(피해/드랍)  ← 순수 로직, 노드 비의존
-scripts/data/  *DB — 정적 데이터 정의 (무기/스킬/카드/상점/기록물/대사/엔딩/세대 평면 UnitPlanDB)
-scripts/world/ Building, Destructible, Pickup, LoreItem, Fx
+scripts/data/  *DB — 정적 데이터 정의 (무기/스킬/카드/상점/기록물/대사/엔딩/동 평면 BuildingPlanDB/세대 평면 UnitPlanDB)
+scripts/world/ Building, BuildingCore, Elevator, ClickPanel, StaticGeo, Destructible, Pickup, LoreItem, Fx
 scripts/player/Player, AttackController, DroneController
 scripts/ui/    Hud, Crosshair, CampMenu, CardPicker, TextPopup, UiKit
 scripts/main.gd 하루 사이클 상태 머신 + 씬 조립
@@ -105,7 +105,7 @@ tools/balance_sim/  밸런스 시뮬레이터 (개발 도구, 게임 빌드에 �
 - 콘텐츠가 많아져 디자이너 편집이 필요해지면 `Resource`(.tres) 기반으로 옮긴다. 이때 DB의 조회 API(`get_weapon`, `get_card` 등)는 유지해서 호출부가 바뀌지 않게 한다.
 
 ### 4.4 재사용성
-- 공통 기능은 헬퍼로 뽑는다: UI 생성은 `UiKit`, 연출은 `Fx`, 범위 조각 질의는 `AttackController.query_pieces`. 비슷한 코드를 세 번째로 쓰게 되면 추출한다.
+- 공통 기능은 헬퍼로 뽑는다: UI 생성은 `UiKit`, 연출은 `Fx`, 파괴되지 않는 상자 지오메트리는 `StaticGeo`, 범위 조각 질의는 `AttackController.query_pieces`. 비슷한 코드를 세 번째로 쓰게 되면 추출한다.
 - 메시, 셰이프, 머티리얼은 **공유 캐시**를 쓴다 (`Building._get_mesh`, `Pickup._meshes`). 조각마다 리소스를 새로 만들지 않는다.
 - 범용 UI(`TextPopup` 등)는 특정 콘텐츠를 모르게 만든다. 내용은 호출부에서 넣는다.
 
@@ -241,8 +241,11 @@ _private 메서드
 - 공격과 드론은 **`GameState.current_floor`에 속한 조각만** 대상으로 한다. 발밑 슬래브는 아래층 천장이다.
 - `destroyed_ids`에는 현재 층 것만 저장한다. 철거가 끝난 윗층은 아예 생성하지 않는다.
 - 35층 전체를 조각으로 만들지 않는다. 조각은 현재 층과 아래층만 만들고(`Building.LIVE_FLOORS`), 그 아래는 외피(`_shell`)다. 층을 내려갈 때 `_stream_floors()`가 다음 층을 만든다. 모든 층의 조각이 있다고 가정하는 코드(`_alive[f]` 직접 접근 등)를 쓰지 않는다. `built_floors()`로 확인한다.
-- 조각 id(`f{층}_c_{사각형}_{x}_{z}`, `f{층}_w_{벽}_{열}_{행}`)는 평면이 결정론적이라는 전제로 저장된다. **`UnitPlanDB.FOOTPRINT`/`WALLS`의 순서나 개구부, `Building`의 분할 규칙(`CEILING_TILE_MAX`, `WALL_SEG_MAX`, 세로 구성)을 바꾸면 기존 세이브와 호환되지 않으므로** `SAVE_VERSION`을 올리고 `GameState.from_dict`에 마이그레이션을 넣는다 (v1→v2: 파괴 기록만 버리고 층 진행은 유지, v2→v3: 6층 → 35층으로 철거한 층 수를 유지한 채 층 번호와 조각 id를 옮김).
-- 세대 평면(32평형, ㄴ자, 천장고 2.3m)은 `UnitPlanDB`에 데이터로 둔다. 벽은 축 정렬 중심선 `a→b`(a<b)이고, 개구부는 `at`(축 좌표)·`w`·`type`(door/window/sliding)으로 적는다. 실(ROOMS)과 기록물 위치는 평면 안이어야 한다 (`tests/unit/test_unit_plan.gd`가 검증).
+- 조각 id(`f{층}_{세대}_c_{사각형}_{x}_{z}`, `f{층}_{세대}_w_{벽}_{열}_{행}`)는 평면이 결정론적이라는 전제로 저장된다. **`BuildingPlanDB.UNITS`(순서·offset·mirror), `UnitPlanDB` 각 유형의 footprint/walls 순서나 개구부, `Building`의 분할 규칙(`CEILING_TILE_MAX`, `WALL_SEG_MAX`, 세로 구성)을 바꾸면 기존 세이브와 호환되지 않으므로** `SAVE_VERSION`을 올리고 `GameState.from_dict`에 마이그레이션을 넣는다 (v1→v2: 파괴 기록만 버리고 층 진행은 유지, v2→v3: 6층 → 35층으로 철거한 층 수를 유지한 채 층 번호와 조각 id를 옮김, v3→v4: 1세대 → 2세대, 파괴 기록만 버림).
+- 세대 평면 유형(32평형, 판상형 `flat` / 타워형 ㄴ자 `tower_l`, 천장고 2.3m)은 `UnitPlanDB.TYPES`에 데이터로 둔다. 벽은 세대 로컬 축 정렬 중심선 `a→b`(a<b)이고, 개구부는 `at`(축 좌표)·`w`·`type`(door/window/sliding)으로 적는다. 동 배치(세대 offset/mirror_x, 코어 홀·샤프트·계단실, 코어 벽)는 `BuildingPlanDB`에 둔다. 세대 좌표 → 건물 좌표 변환은 `BuildingPlanDB.to_world`/`unit_walls`만 쓴다. 실(rooms)과 기록물(`unit` + 세대 로컬 `pos`)은 평면 안이어야 하고, 두 현관문은 계단홀로 나야 하며, 세대·코어는 겹치지 않아야 한다 (`tests/unit/test_unit_plan.gd`가 검증).
+- 코어(`BuildingCore`)는 파괴되지 않는 WORLD 구조이고 1층~작업층만 있다. 계단은 경사로 충돌(40° 미만) + 시각용 단이다. 엘리베이터 정지층은 1층과 작업층뿐이고, 승강장 문은 카가 서 있을 때만 열린다.
+- **건물 밖으로 나가는 것은 원천 차단한다.** 작업층 외곽선(`BuildingPlanDB.outline()`, 세대+코어 직사각형 합집합의 경계) 바로 바깥에 보이지 않는 벽(`BuildingCore._boundary`, WORLD)을 둔다. 외벽 조각보다 바깥이라 조준 레이는 조각에 먼저 닿는다. 평면을 바꾸면 외곽선도 자동으로 따라간다.
+- 조각 HP는 재질별이다(`Balance.piece_hp`, 문 5 / 나머지 10).
 - 피해량은 정수다 (`Combat.roll_hit`). 기본 피해가 0보다 크면 최소 1이다.
 - 충돌 레이어(`Layers`): 1 = `WORLD`, 2 = `DESTRUCTIBLE`, 3(값 4) = `PLAYER`, 4(값 8) = `CLICKABLE`. 좌클릭 대상의 규약은 `CLICKABLE` 레이어 + `click()` + `click_prompt()`이다 (예: `AdjutantNpc`).
 - 좌클릭 입력은 `Player.try_click()`에서 처리한다. 헤드리스 환경에서는 마우스를 캡처할 수 없으므로, 테스트에서는 `try_click()`을 직접 호출한다.
@@ -275,7 +278,7 @@ _private 메서드
 다음을 바꾸는 작업은 모두 밸런스 작업이다.
 - `Balance`의 수치: 스탯 기본값·하한, 층수, 조각 HP, 철거량, 드랍 표, 카드 임계치, 드론 수치
 - 수치 DB(`WeaponDB`, `SkillTreeDB`, `CardDB`, `ShopDB`)의 비용·모디파이어
-- 평면(`UnitPlanDB`)이나 조각 분할 규칙, 공격 판정(`AttackController.query_pieces`)
+- 평면(`BuildingPlanDB`, `UnitPlanDB`)이나 조각 분할 규칙, 공격 판정(`AttackController.query_pieces`)
 - 진행 속도에 영향을 주는 새 시스템
 
 ### 8.2 절차
@@ -312,4 +315,4 @@ G="C:/Program Files/Godot/Godot.exe"
 - 시뮬레이터는 경향을 보는 도구다. 결론을 보고할 때 "모델 기준"임을 밝히고, 체감 확인이 필요한 부분은 사용자에게 실제 플레이 확인을 요청한다.
 - `tools/`는 개발 도구다. 내보내기 프리셋을 만들 때 내보내기 대상에서 제외한다.
 
-조작: WASD 또는 화살표 키, 마우스, Space, 좌클릭(AI 부관 등), E(기록물), Esc(일시정지 메뉴: 이어하기 / 설정 / 게임 종료, 열린 메뉴나 설정은 닫기). 디버그 키: F1 자원, F2 철거량, F3 하루 종료.
+조작: WASD 또는 화살표 키, 마우스, Space, 좌클릭(AI 부관, 엘리베이터 버튼 등), E(기록물), Esc(일시정지 메뉴: 이어하기 / 설정 / 게임 종료, 열린 메뉴나 설정은 닫기). 디버그 키: F1 자원, F2 철거량, F3 하루 종료.

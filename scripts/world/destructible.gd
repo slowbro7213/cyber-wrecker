@@ -26,7 +26,7 @@ func setup(id: String, floor_i: int, mat_id: String, box_size: Vector3, mesh: Me
 	floor_index = floor_i
 	material_id = mat_id
 	size = box_size
-	max_hp = Balance.PIECE_HP
+	max_hp = Balance.piece_hp(mat_id)
 	hp = max_hp
 	collision_layer = Layers.DESTRUCTIBLE
 	collision_mask = 0

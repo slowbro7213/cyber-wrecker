@@ -60,7 +60,7 @@ const PERCENT_STATS := ["crit_chance"]
 
 # ---------------------------------------------------------------- 건물
 const FLOOR_COUNT := 35           # 층수 (현재 층 + 아래층만 조각으로 생성, 그 아래는 외피)
-## 평면은 UnitPlanDB (서울 32평형 1세대/층). 여기에는 단면 치수와 분할 규칙만 둔다.
+## 평면은 BuildingPlanDB(계단식 동: 코어 + 2세대/층) · UnitPlanDB(세대 유형). 여기에는 단면 치수와 분할 규칙만 둔다.
 const CEILING_HEIGHT := 2.3       # 바닥 → 천장 (천장고)
 const SLAB_THICKNESS := 0.2
 const FLOOR_HEIGHT := CEILING_HEIGHT + SLAB_THICKNESS  # 층고
@@ -70,7 +70,10 @@ const SILL_HEIGHT := 0.9          # 허리창 창대 높이
 const CEILING_TILE_MAX := 2.0     # 천장 타일 최대 한 변
 const WALL_SEG_MAX := 2.0         # 벽 조각 최대 폭
 const WALL_ROWS := 2              # 개구부 없는 벽은 높이 방향 2분할
+const ELEVATOR_SPEED := 10.0       # 엘리베이터 속도 (m/s). 1층 → 35층 약 8.5초 (작업 시작 시에는 작업층으로 바로 이동하므로 출근 이동에는 안 씀)
 const PIECE_HP := 10
+## 재질별 조각 HP (없으면 PIECE_HP). 문은 쉽게 깨지게
+const PIECE_HP_BY_MATERIAL := {"door": 5}
 ## 현재 층의 이 비율 이상을 부수면 나머지는 붕괴 처리되고 아래층으로 이동
 const FLOOR_CLEAR_RATIO := 0.9
 
@@ -146,3 +149,8 @@ static func card_threshold_with(index: int, base: float, growth: float, decay: f
 ## 같은 제안에서 n번째 리롤 비용
 static func reroll_cost(reroll_index: int) -> Dictionary:
 	return {"aggregate": 10 * (reroll_index + 1)}
+
+
+## 재질별 조각 HP
+static func piece_hp(mat_id: String) -> int:
+	return int(PIECE_HP_BY_MATERIAL.get(mat_id, PIECE_HP))

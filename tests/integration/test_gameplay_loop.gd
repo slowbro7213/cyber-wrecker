@@ -1,5 +1,6 @@
 extends GutTest
-## 하루 사이클 통합 테스트: 캠프 → 부관 클릭 → 현관 → 작업/공격 → ESC 일시정지 → 층 철거 → 에너지 0 → 저장/로드.
+## 하루 사이클 통합 테스트: 캠프 → 부관 클릭 → 계단/엘리베이터 → 로비 입구 → 작업층 엘리베이터 앞 → 작업/공격
+## → 외곽 이탈 차단 → ESC 일시정지 → 층 철거 → 에너지 0 → 저장/로드.
 ## 하나의 main 씬을 공유하는 **순서 의존** 흐름 테스트다. GUT 는 선언 순서대로 실행하므로 순서를 바꾸지 말 것.
 ## 주의: GUT 의 wait_seconds 는 _physics_process 기반이라 트리 일시정지 중에는 멈춘다.
 ##       일시정지 구간에서는 _real_seconds()(SceneTreeTimer, process_always) 를 쓴다.
@@ -33,6 +34,7 @@ func test_01_starts_in_camp_free_roam() -> void:
 	assert_eq(_main.state, _main.State.CAMP, "시작 상태 = 캠프")
 	assert_eq(_main.building.built_floors(), [_top - 1, _top], "조각은 현재 층 + 아래층만 생성")
 	assert_almost_eq(_main.building.shell_height(), Building.floor_surface_y(_top - 1), 0.001, "그 아래는 외피")
+	assert_eq(_main.building.core.elevator.stops(), [0, _top] as Array[int], "엘리베이터는 1층 ↔ 작업층")
 	assert_true(_main.player.controls_enabled, "시작 시 자유 이동")
 	assert_false(_main.camp_menu.is_open(), "시작 시 메뉴 없음")
 
@@ -63,16 +65,64 @@ func test_04_no_click_target_when_looking_away() -> void:
 	assert_null(_main.player.aim_clickable, "부관을 보지 않으면 클릭 대상 없음")
 
 
-func test_05_entrance_starts_day_on_top_floor() -> void:
-	# 현관 트리거 진입 = 하루 시작 (물리 이벤트 경로 검증)
-	_main.player.teleport(Vector3(0, 0.2, Building.depth() * 0.5 + 1.5))
+func test_05a_stairs_climb() -> void:
+	# 계단실 1층 참에서 북쪽(첫 계단)으로 걸어 올라간다 (경사로 충돌 + 실제 이동 입력)
+	var s := BuildingPlanDB.STAIR
+	var start := Vector3((BuildingPlanDB.STAIR_SPLIT_X + s.end.x) * 0.5, 0.2, s.end.y - 0.6)
+	_main.player.teleport(start)
+	_main.player.rotation = Vector3.ZERO
+	await wait_physics_frames(3)
+	Input.action_press("move_forward")
+	await wait_seconds(0.45)
+	Input.action_release("move_forward")
+	await wait_physics_frames(3)
+	assert_gt(_main.player.global_position.y, 0.6, "계단을 올라감 (y=%.2f)" % _main.player.global_position.y)
+	assert_eq(_main.state, _main.State.CAMP, "계단 이동은 작업 시작 아님")
+
+
+func test_05b_elevator_carries_player() -> void:
+	var el: Elevator = _main.building.core.elevator
+	el.speed = 40.0
+	assert_true(el.is_open_at(0), "처음엔 카가 1층에 서 있고 문이 열려 있음")
+	assert_false(el.is_open_at(_top), "작업층 승강장 문은 닫힘 (빈 샤프트)")
+	var c := BuildingPlanDB.SHAFT.get_center()
+	_main.player.teleport(Vector3(c.x, 0.2, c.y))
 	await wait_physics_frames(5)
-	assert_eq(_main.state, _main.State.WORKING, "현관 진입 → 작업 상태")
+	el.car_panel().click()
+	assert_true(el.is_moving(), "카 안 버튼 → 출발")
+	await wait_for_signal(el.arrived, 6.0)
+	await wait_physics_frames(3)
+	assert_true(el.is_open_at(_top), "작업층 도착, 문 열림")
+	assert_almost_eq(_main.player.global_position.y, Building.floor_surface_y(_top), 0.3, "플레이어가 카와 함께 작업층으로")
+	# 내려갈 때도 카에 붙어서 (떨어지지 않고) 내려온다
+	el.speed = Balance.ELEVATOR_SPEED * 2.0
+	el.car_panel().click()
+	var max_gap := 0.0
+	while el.is_moving():
+		await wait_physics_frames(1)
+		max_gap = maxf(max_gap, _main.player.global_position.y - el.global_position.y)
+	await wait_physics_frames(3)
+	assert_almost_eq(_main.player.global_position.y, 0.0, 0.3, "1층으로 내려옴")
+	assert_lt(max_gap, 1.0, "하강 중 카에서 떨어지지 않음 (최대 간격 %.2fm)" % max_gap)
+	el.speed = Balance.ELEVATOR_SPEED
+
+
+func test_05c_entrance_starts_day_at_top_floor_elevator() -> void:
+	# 로비 입구 트리거 진입 = 하루 시작 + 작업층 엘리베이터 앞으로 바로 이동 (물리 이벤트 경로 검증)
+	_main.player.teleport(Vector3(0, 0.2, Building.front_z() + 1.5))
+	await wait_physics_frames(5)
+	assert_eq(_main.state, _main.State.WORKING, "로비 입구 진입 → 작업 상태")
 	assert_eq(GameState.day, 1, "DAY 1")
-	assert_gt(_main.player.global_position.y, Building.floor_surface_y(_top) - 0.5, "최상층으로 이동")
+	var p: Vector3 = _main.player.global_position
+	assert_almost_eq(p.y, Building.floor_surface_y(_top), 0.5, "최상층으로 바로 이동")
+	var door := Vector2(-1.3, BuildingPlanDB.SHAFT.end.y)
+	assert_lt(Vector2(p.x, p.z).distance_to(door), 1.5, "엘리베이터 앞")
+	assert_true(_main.building.core.elevator.is_open_at(_top), "엘리베이터가 작업층에 서 있음")
 
 
 func test_06_aiming_ceiling_auto_attacks() -> void:
+	# 계단홀 천장은 코어(파괴 불가) → 세대 안(A호 거실)에서 천장 조준
+	_main.player.teleport(_main.building.room_point(_top, "A", "living"))
 	_main.player.head.rotation.x = deg_to_rad(85)
 	var e0: float = GameState.energy
 	await wait_physics_frames(10)
@@ -80,6 +130,28 @@ func test_06_aiming_ceiling_auto_attacks() -> void:
 	await wait_seconds(2.0)
 	assert_lt(GameState.energy, e0 - float(Balance.BASE_STATS["energy_per_attack"]), "공격/상시 에너지 소모")
 	assert_true(GameState.demolition_total > 0.0 or _any_damaged(_top), "공격이 구조물에 피해")
+
+
+func test_06b_cannot_leave_building_through_broken_wall() -> void:
+	# A호 남측 외벽(창 포함)을 모두 부수고 밖으로 걸어 나가 본다 → 보이지 않는 벽에 막힘
+	for piece: Destructible in _main.building._alive[_top].duplicate():
+		if piece.piece_id.begins_with("f%d_A_w_0_" % _top) and not piece.is_broken():
+			piece.break_piece(true)
+	_main.player.teleport(_main.building.room_point(_top, "A", "living"))
+	_main.player.rotation = Vector3(0, PI, 0)   # +z(남쪽, 바깥)을 바라봄
+	_main.player.head.rotation = Vector3.ZERO
+	await wait_physics_frames(3)
+	# 낙하 복귀 로직이 위치를 되돌릴 수 있으므로 매 프레임 최대 이탈을 기록한다
+	var max_z := -INF
+	var min_y := INF
+	Input.action_press("move_forward")
+	for i in 40:
+		await wait_physics_frames(1)
+		max_z = maxf(max_z, _main.player.global_position.z)
+		min_y = minf(min_y, _main.player.global_position.y)
+	Input.action_release("move_forward")
+	assert_lt(max_z, Building.front_z() + 0.3, "외벽선 밖으로 나가지 않음 (최대 z=%.2f)" % max_z)
+	assert_gt(min_y, Building.floor_surface_y(_top) - 0.3, "떨어지지 않음 (최저 y=%.2f)" % min_y)
 
 
 func test_07_esc_pause_freezes_game() -> void:
@@ -117,6 +189,7 @@ func test_09_lower_floor_not_targetable() -> void:
 
 
 func test_10_clearing_floor_descends() -> void:
+	_main.building.core.elevator.snap_to(_top)   # 카가 철거될 층에 서 있는 경우
 	var alive: Array = _main.building._alive[_top].duplicate()
 	var need := int(ceil(alive.size() * Balance.FLOOR_CLEAR_RATIO)) + 2
 	for i in mini(need, alive.size()):
@@ -129,6 +202,10 @@ func test_10_clearing_floor_descends() -> void:
 	assert_true(GameState.destroyed_ids.is_empty(), "새 층 파괴 기록 초기화")
 	assert_has(_main.building.built_floors(), _top - 2, "한 층 내려가면 다음 아래층을 조각으로 생성")
 	assert_almost_eq(_main.building.shell_height(), Building.floor_surface_y(_top - 2), 0.001, "외피가 한 층 낮아짐")
+	assert_almost_eq(_main.player.global_position.y, Building.floor_surface_y(_top - 1), 0.5, "새 작업층 계단홀로 이동")
+	assert_eq(_main.building.core.top_floor(), _top - 1, "코어도 한 층 낮아짐")
+	assert_eq(_main.building.core.elevator.stops(), [0, _top - 1] as Array[int], "엘리베이터 정지층 갱신")
+	assert_eq(_main.building.core.elevator.stop_floor, _top - 1, "사라진 층에 있던 카는 새 작업층으로")
 
 
 func test_11_inspiration_card_pick_unpauses() -> void:

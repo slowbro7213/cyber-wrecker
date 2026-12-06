@@ -1,12 +1,13 @@
 class_name Building
 extends Node3D
-## 철거 대상 아파트 1개 동. 층마다 UnitPlanDB 평면(32평형 1세대)을 벽식 구조로 생성한다.
+## 철거 대상 아파트 1개 동 (계단식). 층마다 BuildingPlanDB 배치대로 2세대(UnitPlanDB 평면)를 벽식 구조로 생성하고,
+## 가운데 코어(계단홀·계단·엘리베이터, 파괴 불가)는 BuildingCore 가 맡는다.
 ## - 층 f 의 바닥면 y = f * FLOOR_HEIGHT, 천장 슬래브 하단 = 바닥 + CEILING_HEIGHT.
 ## - 층 f 의 천장 = 층 f+1 의 바닥. 플레이어는 위층부터 천장 → 벽 → 아래층 순으로 철거.
 ## - 이미 철거 완료된 층(> current_floor)은 생성하지 않는다.
 ## - 조각(Destructible)으로 만드는 층은 현재 층과 바로 아래층(발밑 슬래브)뿐이다 (LIVE_FLOORS).
 ##   그 아래는 외피 덩어리(_shell, 충돌 있는 외벽 상자) 하나로 대신하고, 한 층 내려갈 때마다 다음 층을 조각으로 바꾼다.
-##   35층 × 183조각을 한꺼번에 만들지 않기 위한 처리다.
+##   35층 × 2세대 조각을 한꺼번에 만들지 않기 위한 처리다. 코어는 외피와 별개로 1층부터 작업층까지 있다.
 
 signal floor_cleared(floor_index: int)
 
@@ -33,6 +34,8 @@ var _weak_mesh: SphereMesh
 var _collapsing := false
 var _shell: StaticBody3D
 var _shell_material: StandardMaterial3D
+## 계단홀·계단·엘리베이터 (build 에서 생성)
+var core: BuildingCore
 ## 파편/자원 등 일회성 노드를 붙일 부모. 조립하는 쪽(main)에서 주입. 미지정 시 자기 자신.
 var fx_root: Node
 
@@ -43,6 +46,10 @@ func build() -> void:
 	_shell.name = "Shell"
 	_shell.collision_layer = Layers.WORLD
 	add_child(_shell)
+	core = BuildingCore.new()
+	core.name = "Core"
+	add_child(core)
+	core.build(GameState.current_floor)
 	_stream_floors()
 
 
@@ -60,19 +67,31 @@ func shell_height() -> float:
 
 # ---------------------------------------------------------------- 좌표 헬퍼
 static func width() -> float:
-	return UnitPlanDB.bounds().size.x
+	return BuildingPlanDB.bounds().size.x
 
 
 static func depth() -> float:
-	return UnitPlanDB.bounds().size.y
+	return BuildingPlanDB.bounds().size.y
+
+
+## 건물 앞면(남쪽) z — 1층 로비 입구가 여기에 있다
+static func front_z() -> float:
+	return BuildingPlanDB.bounds().end.y
 
 
 static func floor_surface_y(f: int) -> float:
 	return f * Balance.FLOOR_HEIGHT
 
 
+## 층 f 의 계단홀 도착 지점 (전역 좌표)
 func floor_spawn(f: int) -> Vector3:
-	var p := UnitPlanDB.SPAWN
+	var p := BuildingPlanDB.HALL_SPAWN
+	return global_position + Vector3(p.x, floor_surface_y(f) + 0.2, p.y)
+
+
+## 층 f, 세대 unit_id 의 실(room_id) 중앙 (전역 좌표, 바닥 위 0.2m)
+func room_point(f: int, unit_id: String, room_id: String) -> Vector3:
+	var p := BuildingPlanDB.room_center(unit_id, room_id)
 	return global_position + Vector3(p.x, floor_surface_y(f) + 0.2, p.y)
 
 
@@ -121,6 +140,8 @@ func _stream_floors() -> void:
 		if not _alive.has(f):
 			_build_floor(f)
 	_rebuild_shell()
+	if core.top_floor() != GameState.current_floor:
+		core.set_top_floor(GameState.current_floor)
 
 
 func _lowest_live_floor() -> int:
@@ -135,7 +156,7 @@ func _rebuild_shell() -> void:
 	if h <= 0.0:
 		return
 	var t := Balance.WALL_THICKNESS
-	for r: Rect2 in UnitPlanDB.FOOTPRINT:
+	for r: Rect2 in BuildingPlanDB.footprint():
 		var box := Vector3(r.size.x + t, h, r.size.y + t)
 		var c := r.get_center()
 		var col := CollisionShape3D.new()
@@ -162,7 +183,7 @@ func _build_floor(f: int) -> void:
 	for piece in ceiling_layout():
 		var r: Rect2 = piece["rect"]
 		var c := r.get_center()
-		_add_piece(f, "f%d_c_%s" % [f, piece["key"]], "ceiling", Vector3(c.x, slab_y, c.y),
+		_add_piece(f, "f%d_%s" % [f, piece["key"]], "ceiling", Vector3(c.x, slab_y, c.y),
 			Vector3(r.size.x, Balance.SLAB_THICKNESS, r.size.y))
 	for piece in wall_layout():
 		var along: float = piece["len"]
@@ -170,33 +191,42 @@ func _build_floor(f: int) -> void:
 		var h: float = piece["y1"] - piece["y0"]
 		var c: Vector2 = piece["center"]
 		var box := Vector3(along, h, Balance.WALL_THICKNESS) if on_x else Vector3(Balance.WALL_THICKNESS, h, along)
-		_add_piece(f, "f%d_w_%s" % [f, piece["key"]], piece["mat"],
+		_add_piece(f, "f%d_%s" % [f, piece["key"]], piece["mat"],
 			Vector3(c.x, y0 + (piece["y0"] + piece["y1"]) * 0.5, c.y), box)
 
 
-## 천장 슬래브 타일 목록 (층과 무관한 평면 정보). key 는 조각 id 접미사.
-## 각 직사각형을 CEILING_TILE_MAX 이하의 균등 타일로 나눈다.
+## 천장 슬래브 타일 목록 (층과 무관한 평면 정보, 건물 좌표). key = "세대_c_사각형_x_z" (조각 id 접미사).
+## 세대마다 각 직사각형을 CEILING_TILE_MAX 이하의 균등 타일로 나눈다.
 static func ceiling_layout() -> Array:
 	var out := []
-	for ri in UnitPlanDB.FOOTPRINT.size():
-		var r: Rect2 = UnitPlanDB.FOOTPRINT[ri]
-		var nx := ceili(r.size.x / Balance.CEILING_TILE_MAX - 0.001)
-		var nz := ceili(r.size.y / Balance.CEILING_TILE_MAX - 0.001)
-		var t := Vector2(r.size.x / nx, r.size.y / nz)
-		for ix in nx:
-			for iz in nz:
-				out.append({"key": "%d_%d_%d" % [ri, ix, iz],
-					"rect": Rect2(r.position + Vector2(t.x * ix, t.y * iz), t)})
+	for unit: Dictionary in BuildingPlanDB.UNITS:
+		var rects := BuildingPlanDB.unit_footprint(unit)
+		for ri in rects.size():
+			var r: Rect2 = rects[ri]
+			var nx := ceili(r.size.x / Balance.CEILING_TILE_MAX - 0.001)
+			var nz := ceili(r.size.y / Balance.CEILING_TILE_MAX - 0.001)
+			var t := Vector2(r.size.x / nx, r.size.y / nz)
+			for ix in nx:
+				for iz in nz:
+					out.append({"key": "%s_c_%d_%d_%d" % [unit["id"], ri, ix, iz], "unit": unit["id"],
+						"rect": Rect2(r.position + Vector2(t.x * ix, t.y * iz), t)})
 	return out
 
 
-## 벽 조각 목록 (층과 무관한 평면 정보).
+## 벽 조각 목록 (층과 무관한 평면 정보, 건물 좌표).
 ## 벽 선분을 [솔리드 구간 | 개구부] 로 자르고, 각 구간을 WALL_SEG_MAX 이하 폭의 열로 나눈 뒤
-## 열마다 세로 구성(_vertical_profile)으로 조각을 만든다. key = "벽_열_행".
+## 열마다 세로 구성(_vertical_profile)으로 조각을 만든다. key = "세대_w_벽_열_행".
 static func wall_layout() -> Array:
 	var out := []
-	for wi in UnitPlanDB.WALLS.size():
-		var wall: Dictionary = UnitPlanDB.WALLS[wi]
+	for unit: Dictionary in BuildingPlanDB.UNITS:
+		_append_unit_walls(out, unit)
+	return out
+
+
+static func _append_unit_walls(out: Array, unit: Dictionary) -> void:
+	var walls := BuildingPlanDB.unit_walls(unit)
+	for wi in walls.size():
+		var wall: Dictionary = walls[wi]
 		var a: Vector2 = wall["a"]
 		var b: Vector2 = wall["b"]
 		var on_x := is_equal_approx(a.y, b.y)  # z 고정 → x 방향으로 뻗은 벽
@@ -204,7 +234,7 @@ static func wall_layout() -> Array:
 		var s1 := b.x if on_x else b.y
 		var fixed := a.y if on_x else a.x
 		var col := 0
-		for span in _wall_spans(s0, s1, wall["openings"]):
+		for span in split_spans(s0, s1, wall["openings"]):
 			var span_len: float = span["s1"] - span["s0"]
 			var n := ceili(span_len / Balance.WALL_SEG_MAX - 0.001)
 			var w := span_len / n
@@ -214,14 +244,13 @@ static func wall_layout() -> Array:
 				var profile := _vertical_profile(span["type"])
 				for row in profile.size():
 					var part: Array = profile[row]
-					out.append({"key": "%d_%d_%d" % [wi, col, row], "mat": part[0],
+					out.append({"key": "%s_w_%d_%d_%d" % [unit["id"], wi, col, row], "unit": unit["id"], "mat": part[0],
 						"y0": part[1], "y1": part[2], "center": center, "len": w, "on_x": on_x})
 				col += 1
-	return out
 
 
-## 벽 선분 [s0, s1] 을 개구부 기준으로 구간 분할. type "solid" 또는 개구부 type.
-static func _wall_spans(s0: float, s1: float, openings: Array) -> Array:
+## 벽 선분 [s0, s1] 을 개구부 기준으로 구간 분할. type "solid" 또는 개구부 type. (BuildingCore 도 사용)
+static func split_spans(s0: float, s1: float, openings: Array) -> Array:
 	var sorted := openings.duplicate()
 	sorted.sort_custom(func(p: Dictionary, q: Dictionary) -> bool: return p["at"] < q["at"])
 	var spans := []
@@ -290,7 +319,7 @@ func _spawn_lore(f: int) -> void:
 		if int(entry["floor"]) != f:
 			continue
 		var item := LoreItem.new()
-		var p: Vector2 = entry["pos"]
+		var p := BuildingPlanDB.to_world(BuildingPlanDB.get_unit(entry["unit"]), entry["pos"])
 		item.position = Vector3(p.x, floor_surface_y(f) + 0.05, p.y)
 		add_child(item)
 		item.setup(entry)

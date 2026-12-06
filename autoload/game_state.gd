@@ -3,7 +3,7 @@ extends Node
 ## 월드(씬)는 이 상태를 읽어 구성되고, 변경은 반드시 이 API를 통한다.
 
 const DEFAULT_SAVE_PATH := "user://save.json"
-const SAVE_VERSION := 3  # 2: 32평형 평면(UnitPlanDB)으로 조각 id 체계 변경, 3: 6층 → 35층
+const SAVE_VERSION := 4  # 2: 32평형 평면(UnitPlanDB)으로 조각 id 체계 변경, 3: 6층 → 35층, 4: 계단식 2세대/층(조각 id 에 세대 추가)
 const LEGACY_FLOOR_COUNT := 6  # v2 이하 세이브의 층수
 
 var save_path := DEFAULT_SAVE_PATH  # 테스트에서 교체 가능
@@ -357,6 +357,9 @@ func from_dict(d: Dictionary) -> void:
 		for id: String in destroyed_ids:
 			remapped[id.replace("f%d_" % old_floor, "f%d_" % current_floor)] = true
 		destroyed_ids = remapped
+	# v3 이하는 1세대/층 평면의 조각 id → 현재 층을 온전한 상태로 다시 시작 (층 진행은 유지)
+	if version < 4:
+		destroyed_ids = {}
 	lore_read.assign(d.get("lore_read", []))
 	building_done = bool(d.get("building_done", false))
 	recalc_stats()

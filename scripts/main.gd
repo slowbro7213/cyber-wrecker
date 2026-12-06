@@ -3,7 +3,7 @@ extends Node3D
 ##
 ## CAMP(캠프/단지 안 자유 이동, 에너지 소모 없음)
 ##   ├─ AI 부관 좌클릭 → 캠프 메뉴(정비/청구) 열기/닫기
-##   └─ 현관 진입 → 하루 시작 → WORKING ──에너지 0──▶ CAMP (충전·저장)
+##   └─ 로비 입구 진입 → 작업층 엘리베이터 앞으로 이동 + 하루 시작 → WORKING ──에너지 0──▶ CAMP (충전·저장)
 ##                                    └──전 층 철거──▶ ENDING
 ## ESC(자유 이동 중) → PauseMenu: SceneTree 일시정지 (상태와 무관한 오버레이)
 
@@ -116,7 +116,7 @@ func _enter_camp(summary: String) -> void:
 	player.head.rotation = Vector3.ZERO
 	player.set_active(true, false)
 	hud.visible = true
-	hud.hint_text = "AI 부관을 조준 후 좌클릭: 정비/청구   ·   노란 현관 진입: 작업 개시"
+	hud.hint_text = "AI 부관을 조준 후 좌클릭: 정비/청구   ·   노란 로비 입구 진입: 작업 개시"
 	camp_menu.set_summary(summary)
 	hud.push_log(summary.get_slice("\n", 0))
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -137,7 +137,7 @@ func _on_camp_menu_closed() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
-## 현관 진입 = 하루 시작
+## 로비 입구 진입 = 하루 시작. 출근 이동 없이 작업층 엘리베이터 앞으로 바로 옮긴다.
 func _start_work() -> void:
 	if state != State.CAMP or camp_menu.is_open() or GameState.current_floor < 0:
 		return
@@ -145,7 +145,7 @@ func _start_work() -> void:
 	_low_energy_warned = false
 	state = State.WORKING
 	hud.hint_text = ""
-	player.teleport(building.floor_spawn(GameState.current_floor))
+	_arrive_at_work_floor()
 	player.set_active(true, true)
 	_say("day_start")
 	_say("enter_building")
@@ -164,7 +164,15 @@ func _on_floor_cleared(_f: int) -> void:
 		return
 	_say("floor_cleared")
 	if state == State.WORKING:
-		player.teleport(building.floor_spawn(GameState.current_floor))
+		_arrive_at_work_floor()
+
+
+## 작업층 엘리베이터 앞에 내린다 (카도 그 층에 세워 문이 열려 있게), 계단홀 쪽을 바라본다.
+func _arrive_at_work_floor() -> void:
+	building.core.elevator.snap_to(GameState.current_floor)
+	player.teleport(building.floor_spawn(GameState.current_floor))
+	player.rotation = Vector3(0, PI, 0)
+	player.head.rotation = Vector3.ZERO
 
 
 func _on_building_demolished() -> void:
@@ -301,8 +309,8 @@ func _build_site() -> void:
 	# 캠프 (텐트 + 충전기)
 	_static_box(Vector3(-4, 1.0, 16), Vector3(4, 2, 3), Color(0.35, 0.4, 0.3))
 	_static_box(Vector3(3, 0.8, 16), Vector3(0.8, 1.6, 0.8), Color(0.2, 0.6, 0.9))
-	# 현관 트리거 (건물 앞면 중앙)
-	var door_z := Building.depth() * 0.5 + 1.5
+	# 로비 입구 트리거 (건물 앞면 중앙, 계단홀 로비문 앞) — 들어서면 하루 시작
+	var door_z := Building.front_z() + 1.5
 	var marker := MeshInstance3D.new()
 	var marker_mesh := BoxMesh.new()
 	marker_mesh.size = Vector3(2.4, 0.05, 2.4)
@@ -315,7 +323,7 @@ func _build_site() -> void:
 	marker.position = Vector3(0, 0.03, door_z)
 	add_child(marker)
 	var label := Label3D.new()
-	label.text = "A-7동 현관"
+	label.text = "A-7동 로비"
 	label.font = UiKit.font()
 	label.font_size = 64
 	label.outline_size = 10
@@ -327,32 +335,17 @@ func _build_site() -> void:
 	area.collision_layer = 0
 	area.collision_mask = Layers.PLAYER
 	var shape := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = Vector3(2.4, 2.5, 2.4)
-	shape.shape = box
+	shape.shape = StaticGeo.box_shape(Vector3(2.4, 2.5, 2.4))
 	area.add_child(shape)
 	area.position = Vector3(0, 1.25, door_z)
 	add_child(area)
-	area.body_entered.connect(func(body: Node3D) -> void:
-		if body == player:
-			_start_work())
+	area.body_entered.connect(_on_entrance_body_entered)
+
+
+func _on_entrance_body_entered(body: Node3D) -> void:
+	if body == player:
+		_start_work()
 
 
 func _static_box(pos: Vector3, box_size: Vector3, color: Color) -> void:
-	var body := StaticBody3D.new()
-	body.collision_layer = Layers.WORLD
-	body.position = pos
-	var col := CollisionShape3D.new()
-	var shape := BoxShape3D.new()
-	shape.size = box_size
-	col.shape = shape
-	body.add_child(col)
-	var mi := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = box_size
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color
-	mesh.material = mat
-	mi.mesh = mesh
-	body.add_child(mi)
-	add_child(body)
+	StaticGeo.static_box(self, pos, box_size, StaticGeo.material(color))

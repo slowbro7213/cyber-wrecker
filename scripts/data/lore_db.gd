@@ -3,12 +3,13 @@ extends RefCounted
 ## 건물 내 남겨진 기록물.
 ## type "note"   : 종이 노트. 바로 열람.
 ## type "tablet" : 아이패드. 에너지를 공급(Balance.TABLET_POWER_COST)해야 열람.
-## floor: 0 = 1층. pos: 해당 층 바닥 위 (x, z) 로컬 좌표 — UnitPlanDB 평면 안쪽이어야 한다.
+## floor: 0 = 1층. unit: 세대 id (BuildingPlanDB.UNITS). pos: 그 세대 평면(UnitPlanDB) 로컬 (x, z) — 평면 안쪽이어야 한다.
 
 const ENTRIES := [
 	{
 		"id": "note_eviction_notice",
 		"floor": 34,  # 최상층
+		"unit": "B",
 		"pos": Vector2(-4.5, -3.3),  # 침실3
 		"type": "note",
 		"title": "구겨진 고지서",
@@ -17,6 +18,7 @@ const ENTRIES := [
 	{
 		"id": "tablet_board_minutes",
 		"floor": 24,
+		"unit": "B",
 		"pos": Vector2(4.5, 3.3),  # 침실2
 		"type": "tablet",
 		"title": "업무용 태블릿 — 투자 심의 요약",
@@ -25,6 +27,7 @@ const ENTRIES := [
 	{
 		"id": "note_child_drawing",
 		"floor": 12,
+		"unit": "A",
 		"pos": Vector2(-1.5, 3.5),  # 거실
 		"type": "note",
 		"title": "크레파스 그림",
