@@ -1,0 +1,112 @@
+class_name Destructible
+extends StaticBody3D
+## 파괴 가능한 구조물 조각 (천장 타일 / 벽 세그먼트).
+## 피해 처리와 연출만 담당. 파괴 시 broken 시그널 → Building 이 보상/진행을 처리.
+
+signal broken(piece: Destructible, with_drops: bool)
+
+const LAYER := 2
+
+var piece_id := ""
+var floor_index := 0
+var material_id := "wall"
+var max_hp := Balance.PIECE_HP
+var hp := Balance.PIECE_HP
+var size := Vector3.ONE
+
+var _mesh: MeshInstance3D
+var _damaged_material: Material
+var _flash_material: Material
+var _weak_spot: MeshInstance3D
+var _is_broken := false
+
+
+func setup(id: String, floor_i: int, mat_id: String, box_size: Vector3, mesh: Mesh, shape: Shape3D,
+		material: Material, damaged_material: Material, flash_material: Material, weak_material: Material,
+		weak_mesh: Mesh) -> void:
+	piece_id = id
+	floor_index = floor_i
+	material_id = mat_id
+	size = box_size
+	max_hp = Balance.PIECE_HP
+	hp = max_hp
+	collision_layer = LAYER
+	collision_mask = 0
+	_damaged_material = damaged_material
+	_flash_material = flash_material
+
+	var col := CollisionShape3D.new()
+	col.shape = shape
+	add_child(col)
+
+	_mesh = MeshInstance3D.new()
+	_mesh.mesh = mesh
+	_mesh.material_override = material
+	add_child(_mesh)
+
+	_weak_spot = MeshInstance3D.new()
+	_weak_spot.mesh = weak_mesh
+	_weak_spot.material_override = weak_material
+	_weak_spot.visible = false
+	add_child(_weak_spot)
+
+
+## 피해 적용. hit_point 는 primary 타격일 때 약점 생성 위치 결정에 사용.
+func take_hit(amount: int, crit: bool, hit_point: Vector3, primary: bool, from_drone := false) -> void:
+	if _is_broken or amount <= 0:
+		return
+	hp -= amount
+	EventBus.damage_dealt.emit(hit_point if primary else global_position, amount, crit, from_drone)
+	if hp <= 0:
+		break_piece(true)
+		return
+	_play_hit_feedback()
+	if hp * 2 <= max_hp:
+		_mesh.material_override = _damaged_material
+	if primary:
+		_relocate_weak_spot(hit_point)
+
+
+func is_weak_spot_hit(world_point: Vector3) -> bool:
+	return _weak_spot.visible and _weak_spot.global_position.distance_to(world_point) <= Balance.WEAK_SPOT_RADIUS
+
+
+func break_piece(with_drops: bool) -> void:
+	if _is_broken:
+		return
+	_is_broken = true
+	collision_layer = 0
+	broken.emit(self, with_drops)
+	queue_free()
+
+
+func is_broken() -> bool:
+	return _is_broken
+
+
+func _play_hit_feedback() -> void:
+	_mesh.material_overlay = _flash_material
+	get_tree().create_timer(0.07).timeout.connect(func() -> void:
+		if is_instance_valid(_mesh):
+			_mesh.material_overlay = null)
+	_mesh.scale = Vector3.ONE * 0.94
+	var tw := create_tween()
+	tw.tween_property(_mesh, "scale", Vector3.ONE, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+## 맞은 면 위 임의 지점으로 약점 이동 (실력 요소: 약점 조준 시 확정 치명타)
+func _relocate_weak_spot(world_hit: Vector3) -> void:
+	var local := to_local(world_hit)
+	var half := size * 0.5
+	# 맞은 면 = 정규화 좌표가 가장 큰 축
+	var axis := 0
+	var best := -1.0
+	for i in 3:
+		var r := absf(local[i]) / maxf(half[i], 0.001)
+		if r > best:
+			best = r
+			axis = i
+	var p := Vector3(randf_range(-half.x, half.x) * 0.75, randf_range(-half.y, half.y) * 0.75, randf_range(-half.z, half.z) * 0.75)
+	p[axis] = signf(local[axis]) * (half[axis] + 0.01)
+	_weak_spot.position = p
+	_weak_spot.visible = true

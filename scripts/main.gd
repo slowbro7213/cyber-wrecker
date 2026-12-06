@@ -1,0 +1,318 @@
+extends Node3D
+## 게임 흐름(하루 사이클) 상태 머신 + 씬 조립.
+##
+## CAMP ──작업 개시──▶ OUTSIDE ──현관 진입──▶ WORKING ──에너지 0──▶ CAMP
+##                                              └──전 층 철거──▶ ENDING
+
+enum State { CAMP, OUTSIDE, WORKING, ENDING }
+
+const CAMP_SPAWN := Vector3(0, 0.2, 13.0)
+const SITE_HALF := 22.0
+
+var state := State.CAMP
+var player: Player
+var building: Building
+var hud: Hud
+var camp_menu: CampMenu
+var card_picker: CardPicker
+var popup: TextPopup
+
+var _low_energy_warned := false
+var _last_summary := ""
+
+
+func _ready() -> void:
+	_setup_input()
+	get_window().theme = UiKit.theme()
+	_build_environment()
+	_build_site()
+
+	building = Building.new()
+	building.fx_root = self
+	add_child(building)
+	building.build()
+
+	player = Player.new()
+	add_child(player)
+	player.teleport(CAMP_SPAWN)
+
+	hud = Hud.new()
+	add_child(hud)
+	hud.bind(player, building)
+	camp_menu = CampMenu.new()
+	add_child(camp_menu)
+	card_picker = CardPicker.new()
+	add_child(card_picker)
+	popup = TextPopup.new()
+	add_child(popup)
+
+	camp_menu.start_day_requested.connect(_start_day)
+	camp_menu.reset_requested.connect(_reset_save)
+	card_picker.closed.connect(_on_modal_closed)
+	popup.closed.connect(_on_modal_closed)
+	EventBus.energy_depleted.connect(_end_day)
+	EventBus.card_offer_requested.connect(_try_show_cards)
+	EventBus.lore_opened.connect(_on_lore_opened)
+	EventBus.damage_dealt.connect(_on_damage_dealt)
+	EventBus.floor_cleared.connect(_on_floor_cleared)
+	EventBus.building_demolished.connect(_on_building_demolished)
+
+	if GameState.building_done:
+		_show_ending()
+	else:
+		_enter_camp("A-7동 철거 임무. 비용 최적화를 위해 단독 작업, 현장 자원 재활용으로 진행합니다.")
+
+
+func _process(delta: float) -> void:
+	if state != State.WORKING:
+		return
+	GameState.consume_energy(GameState.stat("energy_drain") * delta)
+	if not _low_energy_warned and GameState.energy < GameState.stat("energy_max") * Balance.LOW_ENERGY_RATIO:
+		_low_energy_warned = true
+		_say("low_energy")
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel") and state in [State.OUTSIDE, State.WORKING]:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED else Input.MOUSE_MODE_CAPTURED
+	elif event is InputEventMouseButton and event.pressed and state in [State.OUTSIDE, State.WORKING] \
+			and not get_tree().paused:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	# ---- 디버그 (프로토타입 전용)
+	elif event.is_action_pressed("debug_resources"):
+		GameState.add_resource(Res.AGGREGATE, 500)
+		GameState.add_resource(Res.REBAR, 50)
+	elif event.is_action_pressed("debug_xp"):
+		GameState.add_demolition(50.0)
+	elif event.is_action_pressed("debug_end_day"):
+		_end_day()
+
+
+# ================================================================ 상태 전이
+func _enter_camp(summary: String) -> void:
+	state = State.CAMP
+	player.set_active(false, false)
+	player.teleport(CAMP_SPAWN)
+	hud.visible = false
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_last_summary = summary
+	camp_menu.open(summary)
+
+
+func _start_day() -> void:
+	GameState.start_day()
+	_low_energy_warned = false
+	camp_menu.close()
+	hud.visible = true
+	player.teleport(CAMP_SPAWN)
+	player.rotation = Vector3.ZERO
+	player.set_active(true, false)
+	state = State.OUTSIDE
+	hud.hint_text = "노란 표지의 현관으로 이동하십시오"
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	_say("day_start")
+
+
+func _enter_building() -> void:
+	if state != State.OUTSIDE or GameState.current_floor < 0:
+		return
+	state = State.WORKING
+	hud.hint_text = ""
+	player.teleport(building.floor_spawn(GameState.current_floor))
+	player.set_active(true, true)
+	_say("enter_building")
+
+
+func _end_day() -> void:
+	if state != State.OUTSIDE and state != State.WORKING:
+		return
+	_say("day_end")
+	GameState.end_day()
+	_enter_camp(_day_summary())
+
+
+func _on_floor_cleared(_f: int) -> void:
+	if GameState.current_floor < 0:
+		return
+	_say("floor_cleared")
+	if state == State.WORKING:
+		player.teleport(building.floor_spawn(GameState.current_floor))
+
+
+func _on_building_demolished() -> void:
+	_say("building_done")
+	state = State.ENDING
+	player.set_active(false, false)
+	# 마지막 파괴 처리 콜스택이 끝난 뒤 표시
+	_show_ending.call_deferred()
+
+
+func _show_ending() -> void:
+	state = State.ENDING
+	hud.visible = false
+	camp_menu.close()
+	var e: Dictionary = EndingResolver.ENDINGS[GameState.resolve_ending()]
+	var body := "%s\n\n— 총 %d일 / 자동화 %.0f%% / 무기강화 %.0f%% / 기록물 %d/%d" % [e["body"], GameState.day,
+		GameState.automation_ratio() * 100.0, GameState.weapon_ratio() * 100.0, GameState.lore_read.size(), LoreDB.ENTRIES.size()]
+	popup.open(e["title"], body, "새 게임")
+
+
+func _reset_save() -> void:
+	GameState.delete_save()
+	get_tree().paused = false
+	get_tree().reload_current_scene()
+
+
+# ================================================================ 모달
+func _try_show_cards() -> void:
+	if state == State.ENDING or card_picker.is_open() or popup.is_open():
+		return
+	if GameState.pending_card_offers() > 0:
+		card_picker.open()
+
+
+func _on_lore_opened(entry: Dictionary) -> void:
+	_say("lore_found")
+	popup.open(entry["title"], entry["body"])
+
+
+func _on_modal_closed() -> void:
+	if state == State.ENDING:
+		_reset_save()
+		return
+	if state == State.CAMP:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	else:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	# 대기 중인 카드가 더 있으면 연속 표시
+	_try_show_cards.call_deferred()
+
+
+func _on_damage_dealt(pos: Vector3, amount: int, crit: bool, from_drone: bool) -> void:
+	Fx.damage_number(self, pos, amount, crit, from_drone)
+
+
+# ================================================================ 헬퍼
+func _say(event: String) -> void:
+	EventBus.adjutant_message.emit(AdjutantLines.pick(event, GameState.rng))
+
+
+func _day_summary() -> String:
+	var ds := GameState.day_stats
+	var parts: PackedStringArray = []
+	var gained: Dictionary = ds["resources"]
+	for id in Res.ALL:
+		if gained.has(id):
+			parts.append("%s +%d" % [Res.NAMES[id], gained[id]])
+	return "[DAY %d 보고] 파괴 조각 %d / 철거량 +%.1f / 회수 자원: %s\nAI 부관: %s" % [
+		GameState.day, ds["pieces"], ds["demolition"], ", ".join(parts) if not parts.is_empty() else "없음",
+		AdjutantLines.pick("day_end", GameState.rng)]
+
+
+func _setup_input() -> void:
+	var keys := {
+		"move_forward": KEY_W, "move_back": KEY_S, "move_left": KEY_A, "move_right": KEY_D,
+		"jump": KEY_SPACE, "interact": KEY_E,
+		"debug_resources": KEY_F1, "debug_xp": KEY_F2, "debug_end_day": KEY_F3,
+	}
+	for action in keys:
+		if InputMap.has_action(action):
+			continue
+		InputMap.add_action(action)
+		var ev := InputEventKey.new()
+		ev.physical_keycode = keys[action]
+		InputMap.action_add_event(action, ev)
+
+
+# ================================================================ 월드 조립
+func _build_environment() -> void:
+	var env := Environment.new()
+	env.background_mode = Environment.BG_SKY
+	var sky := Sky.new()
+	var sky_mat := ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = Color(0.35, 0.45, 0.6)
+	sky_mat.sky_horizon_color = Color(0.75, 0.7, 0.62)
+	sky_mat.ground_horizon_color = Color(0.5, 0.48, 0.45)
+	sky.sky_material = sky_mat
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_energy = 0.8
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-50, -35, 0)
+	sun.light_energy = 1.1
+	sun.shadow_enabled = true
+	add_child(sun)
+
+
+func _build_site() -> void:
+	# 지면
+	_static_box(Vector3(0, -0.5, 0), Vector3(SITE_HALF * 2, 1, SITE_HALF * 2), Color(0.32, 0.31, 0.29))
+	# 동간 경계 울타리 (외부 이동 불가)
+	var fence_c := Color(0.25, 0.3, 0.25)
+	_static_box(Vector3(0, 1.5, SITE_HALF), Vector3(SITE_HALF * 2, 3, 0.2), fence_c)
+	_static_box(Vector3(0, 1.5, -SITE_HALF), Vector3(SITE_HALF * 2, 3, 0.2), fence_c)
+	_static_box(Vector3(SITE_HALF, 1.5, 0), Vector3(0.2, 3, SITE_HALF * 2), fence_c)
+	_static_box(Vector3(-SITE_HALF, 1.5, 0), Vector3(0.2, 3, SITE_HALF * 2), fence_c)
+	# 캠프 (텐트 + 충전기)
+	_static_box(Vector3(-4, 1.0, 16), Vector3(4, 2, 3), Color(0.35, 0.4, 0.3))
+	_static_box(Vector3(3, 0.8, 16), Vector3(0.8, 1.6, 0.8), Color(0.2, 0.6, 0.9))
+	# 현관 트리거 (건물 앞면 중앙)
+	var door_z := Building.depth() * 0.5 + 1.5
+	var marker := MeshInstance3D.new()
+	var marker_mesh := BoxMesh.new()
+	marker_mesh.size = Vector3(2.4, 0.05, 2.4)
+	var mm := StandardMaterial3D.new()
+	mm.albedo_color = Color(1, 0.8, 0.1)
+	mm.emission_enabled = true
+	mm.emission = Color(1, 0.7, 0.0)
+	marker_mesh.material = mm
+	marker.mesh = marker_mesh
+	marker.position = Vector3(0, 0.03, door_z)
+	add_child(marker)
+	var label := Label3D.new()
+	label.text = "A-7동 현관"
+	label.font = UiKit.font()
+	label.font_size = 64
+	label.outline_size = 10
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.position = Vector3(0, 2.2, door_z)
+	add_child(label)
+
+	var area := Area3D.new()
+	area.collision_layer = 0
+	area.collision_mask = Player.LAYER
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(2.4, 2.5, 2.4)
+	shape.shape = box
+	area.add_child(shape)
+	area.position = Vector3(0, 1.25, door_z)
+	add_child(area)
+	area.body_entered.connect(func(body: Node3D) -> void:
+		if body == player:
+			_enter_building())
+
+
+func _static_box(pos: Vector3, box_size: Vector3, color: Color) -> void:
+	var body := StaticBody3D.new()
+	body.collision_layer = 1
+	body.position = pos
+	var col := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = box_size
+	col.shape = shape
+	body.add_child(col)
+	var mi := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = box_size
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mesh.material = mat
+	mi.mesh = mesh
+	body.add_child(mi)
+	add_child(body)

@@ -1,0 +1,125 @@
+class_name Balance
+extends RefCounted
+## 모든 밸런스 수치의 단일 출처. 기획 수치 조정은 이 파일과 scripts/data/*_db.gd 에서만 한다.
+
+# ---------------------------------------------------------------- 스탯
+## 플레이어(로봇) 기본 스탯. 무기/스킬/카드/아이템 모디파이어가 이 위에 쌓인다.
+## 최종값 = (base + Σadd) * (1 + Σmul)
+const BASE_STATS := {
+	"damage": 0.0,             # 피해량 (정수로 반올림되어 적용)
+	"crit_chance": 0.01,       # 치명타 확률 1.0%
+	"crit_mult": 2.0,          # 치명타 배수
+	"attack_speed": 1.2,       # 초당 공격 횟수
+	"attack_radius": 1.5,      # 공격 반경(반지름, m)
+	"attack_range": 5.0,       # 사거리(m)
+	"energy_per_attack": 3.0,  # 공격 1회당 에너지 소모
+	"energy_max": 100.0,       # 최대 에너지
+	"energy_drain": 2.0,       # 초당 상시 에너지 소모
+	"pickup_radius": 2.0,      # 자원 자동 습득 반경(m)
+	"auto_collect": 0.0,       # >0 이면 거리 무관 자동 습득
+	"drone_count": 0.0,        # 자동화: 철거 드론 수
+	"drone_damage_ratio": 0.5, # 드론 피해 = 피해량 * 비율
+	"resource_yield": 1.0,     # 자원 획득 배율
+}
+
+const STAT_LABELS := {
+	"damage": "피해량",
+	"crit_chance": "치명타 확률",
+	"crit_mult": "치명타 배수",
+	"attack_speed": "공격 속도",
+	"attack_radius": "공격 반경",
+	"attack_range": "사거리",
+	"energy_per_attack": "공격당 에너지",
+	"energy_max": "최대 에너지",
+	"energy_drain": "초당 에너지 소모",
+	"pickup_radius": "습득 반경",
+	"auto_collect": "자동 회수",
+	"drone_count": "철거 드론",
+	"drone_damage_ratio": "드론 피해 비율",
+	"resource_yield": "자원 획득 배율",
+}
+
+## 스탯 하한 (디버프 누적으로 0/음수가 되는 것 방지)
+const STAT_MIN := {
+	"damage": 0.0,
+	"crit_chance": 0.0,
+	"crit_mult": 1.0,
+	"attack_speed": 0.2,
+	"attack_radius": 0.2,
+	"attack_range": 1.0,
+	"energy_per_attack": 0.0,
+	"energy_max": 10.0,
+	"energy_drain": 0.1,
+	"pickup_radius": 0.5,
+	"resource_yield": 0.1,
+}
+
+const PERCENT_STATS := ["crit_chance"]
+
+# ---------------------------------------------------------------- 건물
+const FLOOR_COUNT := 6            # 프로토타입 층수 (본편 목표 15층 내외)
+const FLOOR_HEIGHT := 2.8
+const SLAB_THICKNESS := 0.2
+const WALL_THICKNESS := 0.2
+const CELL := 2.0                 # 천장 타일/벽 세그먼트 폭
+const BUILDING_CELLS_X := 8       # 16m
+const BUILDING_CELLS_Z := 5       # 10m
+const WALL_ROWS := 2              # 벽은 높이 방향 2분할
+const PIECE_HP := 10
+## 현재 층의 이 비율 이상을 부수면 나머지는 붕괴 처리되고 아래층으로 이동
+const FLOOR_CLEAR_RATIO := 0.9
+
+## 재질별 철거량(= 스킬 경험치 획득량)
+const DEMOLITION_PER_PIECE := {
+	"ceiling": 1.0,
+	"wall": 1.0,
+	"window": 1.2,
+	"door": 0.8,
+}
+## 층 붕괴로 자동 처리된 조각은 철거량만 이 비율로 지급 (자원 없음)
+const COLLAPSE_DEMOLITION_RATIO := 0.5
+
+## 재질별 드랍 테이블. 무기의 harvest 목록에 없는 자원은 드랍되지 않는다.
+const DROP_TABLES := {
+	"ceiling": [
+		{"res": "aggregate", "min": 2, "max": 4, "chance": 1.0},
+		{"res": "rebar", "min": 1, "max": 1, "chance": 0.5},
+	],
+	"wall": [
+		{"res": "aggregate", "min": 1, "max": 3, "chance": 1.0},
+		{"res": "rebar", "min": 1, "max": 1, "chance": 0.35},
+	],
+	"window": [
+		{"res": "aggregate", "min": 1, "max": 2, "chance": 1.0},
+		{"res": "glass", "min": 1, "max": 1, "chance": 0.3},
+		{"res": "rubber", "min": 1, "max": 1, "chance": 0.05},
+	],
+	"door": [
+		{"res": "wood", "min": 1, "max": 2, "chance": 0.8},
+		{"res": "copper", "min": 1, "max": 1, "chance": 0.1},
+	],
+}
+
+# ---------------------------------------------------------------- 전투/실력 요소
+## 약점: 조각을 처음 때리면 표면에 약점이 생기고, 조준점이 약점 반경 안이면 확정 치명타.
+const WEAK_SPOT_RADIUS := 0.35
+
+# ---------------------------------------------------------------- 자동화
+const DRONE_INTERVAL := 1.5       # 드론 1기당 타격 주기(초)
+const DRONE_RANGE := 8.0
+const DRONE_ENERGY_PER_HIT := 0.5
+
+# ---------------------------------------------------------------- 기타
+const TABLET_POWER_COST := 15.0   # 아이패드 열람 시 에너지 공급량
+const LOW_ENERGY_RATIO := 0.25
+
+## n번째(0부터) 영감 카드가 지급되는 누적 철거량
+static func card_threshold(index: int) -> float:
+	var total := 0.0
+	for k in index + 1:
+		total += 15.0 * pow(1.5, k)
+	return total
+
+## 같은 제안에서 n번째 리롤 비용
+static func reroll_cost(reroll_index: int) -> Dictionary:
+	return {"aggregate": 10 * (reroll_index + 1)}

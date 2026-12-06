@@ -1,0 +1,129 @@
+class_name Hud
+extends CanvasLayer
+## 인게임 HUD: 에너지, 자원, 층/철거 진행, 영감 카드 진행, 부관 로그, 상호작용 프롬프트.
+
+const LOG_LINES := 5
+const LOG_LIFETIME := 6.0
+
+var player: Player
+var building: Building
+var hint_text := ""
+
+var _root: Control
+var _crosshair: Crosshair
+var _energy_bar: ProgressBar
+var _energy_label: Label
+var _info_label: Label
+var _res_label: Label
+var _prompt_label: Label
+var _hint_label: Label
+var _log_box: VBoxContainer
+
+
+func _ready() -> void:
+	layer = 1
+	_root = Control.new()
+	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_root)
+
+	_crosshair = Crosshair.new()
+	_root.add_child(_crosshair)
+
+	_info_label = UiKit.label("", 16)
+	_root.add_child(_info_label)
+	_info_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, 16)
+
+	_res_label = UiKit.label("", 16)
+	_res_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_res_label.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_root.add_child(_res_label)
+	_res_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 16)
+
+	var bottom := VBoxContainer.new()
+	bottom.custom_minimum_size.x = 420
+	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bottom.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	bottom.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_prompt_label = UiKit.label("", 18, Color(1, 0.9, 0.5))
+	_prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	bottom.add_child(_prompt_label)
+	_energy_label = UiKit.label("", 14)
+	_energy_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	bottom.add_child(_energy_label)
+	_energy_bar = ProgressBar.new()
+	_energy_bar.custom_minimum_size = Vector2(420, 18)
+	_energy_bar.show_percentage = false
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = Color(0.2, 0.85, 0.45)
+	_energy_bar.add_theme_stylebox_override("fill", fill)
+	bottom.add_child(_energy_bar)
+	_root.add_child(bottom)
+	bottom.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 24)
+
+	_hint_label = UiKit.label("", 20, Color(1, 0.85, 0.3))
+	_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hint_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_root.add_child(_hint_label)
+	_hint_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 80)
+
+	_log_box = VBoxContainer.new()
+	_log_box.custom_minimum_size.x = 520
+	_log_box.alignment = BoxContainer.ALIGNMENT_END
+	_log_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_log_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_log_box)
+	_log_box.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 16)
+
+	EventBus.adjutant_message.connect(push_log)
+
+
+func bind(p: Player, b: Building) -> void:
+	player = p
+	building = b
+	_crosshair.player = p
+
+
+func push_log(text: String) -> void:
+	if text.is_empty():
+		return
+	var l := UiKit.label("[AI 부관] " + text, 15, Color(0.6, 0.9, 1.0))
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size.x = 520
+	_log_box.add_child(l)
+	while _log_box.get_child_count() > LOG_LINES:
+		_log_box.get_child(0).free()
+	var tw := l.create_tween()
+	tw.tween_interval(LOG_LIFETIME)
+	tw.tween_property(l, "modulate:a", 0.0, 1.0)
+	tw.tween_callback(l.queue_free)
+
+
+func _process(_delta: float) -> void:
+	if not visible:
+		return
+	var emax := GameState.stat("energy_max")
+	_energy_bar.max_value = emax
+	_energy_bar.value = GameState.energy
+	_energy_label.text = "에너지 %.0f / %.0f  (-%.1f/s, 공격당 -%.1f)" % [GameState.energy, emax, GameState.stat("energy_drain"), GameState.stat("energy_per_attack")]
+
+	var floor_text := "철거 완료"
+	if GameState.current_floor >= 0 and building != null:
+		floor_text = "%dF  철거 %d%% (목표 %d%%)" % [GameState.current_floor + 1,
+			int(building.floor_progress(GameState.current_floor) * 100.0), int(Balance.FLOOR_CLEAR_RATIO * 100.0)]
+	_info_label.text = "DAY %d\n%s\n누적 철거량 %.1f / 다음 영감 %.1f\n철거 경험치 %.1f\n무기: %s" % [
+		GameState.day, floor_text, GameState.demolition_total, GameState.next_card_threshold(),
+		GameState.demolition_xp, WeaponDB.get_weapon(GameState.equipped_weapon)["name"]]
+
+	var lines: PackedStringArray = []
+	for id in Res.ALL:
+		var v := GameState.get_res(id)
+		if v > 0 or Res.COMMON.has(id):
+			lines.append("%s %d" % [Res.NAMES[id], v])
+	_res_label.text = "\n".join(lines)
+
+	var prompt := ""
+	if player != null and player.nearby_interactable != null and player.nearby_interactable.has_method("prompt_text"):
+		prompt = player.nearby_interactable.prompt_text()
+	_prompt_label.text = prompt
+	_hint_label.text = hint_text

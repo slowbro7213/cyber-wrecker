@@ -1,0 +1,21 @@
+extends Node
+## 전역 시그널 허브. 시스템 간 직접 참조를 줄이기 위해 사용.
+
+# 상태 변화
+signal resources_changed
+signal stats_changed
+signal energy_changed(current: float, maximum: float)
+signal energy_depleted
+signal demolition_changed(total: float, xp: float)
+signal progression_changed  # 스킬/아이템/무기/카드 구매·획득
+
+# 월드
+signal piece_destroyed(piece: Node, with_drops: bool)
+signal floor_cleared(floor_index: int)
+signal building_demolished
+
+# 흐름/UI
+signal card_offer_requested
+signal adjutant_message(text: String)
+signal lore_opened(entry: Dictionary)
+signal damage_dealt(world_pos: Vector3, amount: int, crit: bool, from_drone: bool)

@@ -1,0 +1,161 @@
+class_name Player
+extends CharacterBody3D
+## 1인칭 철거 로봇. 이동/시점/상호작용만 담당하고 공격은 AttackController, 자동화는 DroneController.
+
+const SPEED := 5.5
+const JUMP_VELOCITY := 4.5
+const GRAVITY := 14.0
+const MOUSE_SENS := 0.0025
+const INTERACT_DIST := 2.2
+const LAYER := 4
+
+var head: Node3D
+var camera: Camera3D
+var attack: AttackController
+var drones: DroneController
+var weapon_view: MeshInstance3D
+
+var controls_enabled := false
+var working := false          # 건물 내부 작업 중
+var respawn_point := Vector3.ZERO
+var fall_limit_y := -10.0
+var nearby_interactable: Node = null
+
+var _shake := 0.0
+
+
+func _ready() -> void:
+	add_to_group("player")
+	collision_layer = LAYER
+	collision_mask = 1 | Destructible.LAYER
+
+	var col := CollisionShape3D.new()
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.35
+	capsule.height = 1.8
+	col.shape = capsule
+	col.position.y = 0.9
+	add_child(col)
+
+	head = Node3D.new()
+	head.position.y = 1.6
+	add_child(head)
+	camera = Camera3D.new()
+	camera.fov = 80.0
+	camera.near = 0.05
+	head.add_child(camera)
+	# 로봇 헤드램프 (건물 내부 조명)
+	var lamp := SpotLight3D.new()
+	lamp.spot_range = 14.0
+	lamp.spot_angle = 50.0
+	lamp.light_energy = 2.0
+	lamp.light_color = Color(1.0, 0.95, 0.85)
+	camera.add_child(lamp)
+
+	weapon_view = MeshInstance3D.new()
+	camera.add_child(weapon_view)
+	weapon_view.position = Vector3(0.38, -0.32, -0.55)
+	_refresh_weapon_view()
+
+	attack = AttackController.new()
+	add_child(attack)
+	attack.setup(self, camera)
+
+	drones = DroneController.new()
+	add_child(drones)
+	drones.setup(self)
+
+	EventBus.progression_changed.connect(_refresh_weapon_view)
+
+
+func set_active(active: bool, is_working: bool) -> void:
+	controls_enabled = active
+	working = is_working and active
+	attack.enabled = working
+	drones.enabled = working
+	velocity = Vector3.ZERO
+
+
+func teleport(pos: Vector3) -> void:
+	global_position = pos
+	velocity = Vector3.ZERO
+	respawn_point = pos
+	fall_limit_y = pos.y - 4.0
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not controls_enabled or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		return
+	if event is InputEventMouseMotion:
+		rotate_y(-event.relative.x * MOUSE_SENS)
+		head.rotate_x(-event.relative.y * MOUSE_SENS)
+		head.rotation.x = clampf(head.rotation.x, deg_to_rad(-89), deg_to_rad(89))
+	elif event.is_action_pressed("interact") and nearby_interactable != null:
+		nearby_interactable.interact()
+
+
+func _physics_process(delta: float) -> void:
+	if not is_on_floor():
+		velocity.y -= GRAVITY * delta
+	if controls_enabled:
+		if Input.is_action_just_pressed("jump") and is_on_floor():
+			velocity.y = JUMP_VELOCITY
+		var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+		var dir := (transform.basis * Vector3(input.x, 0, input.y)).normalized()
+		velocity.x = dir.x * SPEED
+		velocity.z = dir.z * SPEED
+	else:
+		velocity.x = 0.0
+		velocity.z = 0.0
+	move_and_slide()
+	# 외벽을 부수고 떨어진 경우 복귀
+	if global_position.y < fall_limit_y:
+		teleport(respawn_point)
+
+
+func _process(delta: float) -> void:
+	_update_interactable()
+	# 카메라 흔들림
+	if _shake > 0.0:
+		_shake = maxf(0.0, _shake - delta * 3.0)
+		camera.h_offset = randf_range(-1, 1) * _shake * 0.05
+		camera.v_offset = randf_range(-1, 1) * _shake * 0.05
+	else:
+		camera.h_offset = 0.0
+		camera.v_offset = 0.0
+
+
+func add_shake(amount: float) -> void:
+	_shake = minf(1.0, _shake + amount)
+
+
+func play_swing(crit: bool) -> void:
+	var tw := create_tween()
+	weapon_view.rotation = Vector3.ZERO
+	tw.tween_property(weapon_view, "rotation:x", deg_to_rad(-70), 0.05)
+	tw.tween_property(weapon_view, "rotation:x", 0.0, 0.12)
+	add_shake(0.5 if crit else 0.2)
+
+
+func _update_interactable() -> void:
+	nearby_interactable = null
+	if not controls_enabled:
+		return
+	var best := INTERACT_DIST
+	for n in get_tree().get_nodes_in_group("interactable"):
+		var d := (n as Node3D).global_position.distance_to(global_position)
+		if d < best:
+			best = d
+			nearby_interactable = n
+
+
+func _refresh_weapon_view() -> void:
+	var w := WeaponDB.get_weapon(GameState.equipped_weapon)
+	var tier := int(w["tier"])
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(0.1 + tier * 0.03, 0.12 + tier * 0.03, 0.5 + tier * 0.08)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = w["color"]
+	mat.metallic = 0.6
+	mesh.material = mat
+	weapon_view.mesh = mesh

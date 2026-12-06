@@ -1,0 +1,257 @@
+# AGENTS.md — CyberWrecker
+
+이 저장소에서 작업하는 AI 에이전트/개발자를 위한 지침입니다. 작업 전에 반드시 읽으세요.
+상세 시스템 설계는 [docs/DESIGN.md](docs/DESIGN.md)를 참고합니다. 이 문서는 **기획 의도 + 규칙 + 주의사항**을 다룹니다.
+
+---
+
+## 1. 프로젝트 개요
+
+| 항목 | 내용 |
+|---|---|
+| 가제 | CyberWrecker — SF 세계관의 철거용역 |
+| 엔진 | Godot 4.7 (GDScript, GL Compatibility, Jolt Physics) |
+| 장르 | 1인칭 클릭커 / 증분(incremental) |
+| 핵심 재미 | ① 건물을 빠르고 액션감 있게 부수는 스트레스 해소 ② 성장 + 자동화가 결합된 기하급수적 파괴력 |
+| 현재 단계 | 프로토타입 뼈대 (전체 루프 동작, 수치·연출·콘텐츠는 임시) |
+
+---
+
+## 2. 기획 요약
+
+### 2.1 세계관
+- 서기 2100년 안팎. 카르다쇼프 척도로 0유형 극후반(0.9~)에 해당한다. 초기 핵융합, 일부 자연재해 제어, 태양계 개발 초중기, 노화 역전, 사이보그화, 마인드 업로딩, 인공 자궁이 존재한다.
+- 기술 혜택은 자본과 권력 순으로 돌아간다. 이 기술적 불평등이 생물학적 계급화로 이어졌다.
+- 인구가 폭증했지만 지구의 **공간**은 한정되어 있다. 그래서 부동산이 최상위 자산이다. 하층민은 지하나 닭장 아파트에 살면서 가상 세계에서 주로 활동한다.
+- 초지능(ASI)은 최상위 전략만 맡고, 실제 실행은 '멍청하지만 예측 가능한' 하위 AI가 맡는다. 하위 AI도 목적 바깥에서는 자율적으로 판단한다.
+- 무대 사회: **자유주의 블록**에 속하지만 빈부격차가 극심하다. 슬럼화된 아파트 단지에 남아 있던 무단 점유민들은 초대형 부동산 기업에 의해 쫓겨났다.
+- 전체 분위기는 음울한 디스토피아가 아니다. 극단적으로 나쁜 것은 최하층의 삶뿐이다.
+
+### 2.2 컨셉 / 스토리
+- 사람은 모두 떠났고 폐가전과 가구만 남은 대규모 아파트 단지다. 구조는 2026년의 철근콘크리트 벽식 아파트와 거의 같다.
+- 플레이어는 **완전한 로봇**이고 향상된 AI를 탑재했다. 임무는 단지 내 아파트 **1개 동** 철거다. 상부는 비용 최적화를 이유로 단독 작업, 외부 지원 최소화, 현장 자원 재활용을 결정했다.
+- **AI 부관**: 상부(기업)에 충실하게 프로그래밍되어 있다. 효율과 최적화만 말한다. 플레이어는 부관에게 무기와 아이템을 청구한다.
+- **기록물**(노트, 아이패드)로 세계관과 이야기를 짐작할 수 있다. 아이패드는 전력을 공급해야 볼 수 있다.
+- 전달하려는 주제:
+  - 수익성만 좇느라 미감, 도시의 미래 설계, 주거민의 삶의 질과 거주권이 무시되는 한국 사회의 부동산 인식
+  - 극도로 자본화·기업화된 시장에 의해 원주민이 쫓겨나는 유럽의 실상
+- 톤 가이드: 부관과 상부는 수익성과 효율 이야기만 한다. 주민의 목소리는 기록물로만 남는다. **설교하지 말고 대비로 보여준다.**
+
+### 2.3 엔딩 (세력 친밀도 + 클리어 방식)
+| 엔딩 | 조건 | 내용 |
+|---|---|---|
+| 1 | 일반 클리어 | 로봇의 지능이 지침에 길들여졌음이 확인되고, 다른 지역으로 재배치되어 다음 철거를 이어간다. (AI는 목표와 윤리 사이에서 선택한다는 테마) |
+| 2 | 자동화 최대 | 기획 미정 |
+| 3.1 | 자동화 + 무기강화 최대 | 인간에게 위협 요인으로 판정되어 제거된다 |
+| 3.2 | 자동화 + 무기강화 최대 | 로봇 단체가 스카우트해 간다 |
+| 4 | 자동화 0 + 무기강화 최대 | 기획 미정 (4.1) |
+
+### 2.4 게임 시스템 (기획 원문 기준)
+- 캠프에서 하루를 시작한다. 현관에 들어서면 아직 철거하지 않은 최고층으로 자동 이동한다. 철거 순서는 **천장 → 벽 → 아래층**이다. 동 사이 경계는 울타리로 막혀 있다.
+- 공격: 사거리 안에서 마우스 포인터(화면 중앙)를 대고 있기만 하면 자동으로 공격한다. 캐주얼하고 빠르게 진행되지만 **실력 요소도 일부 있어야 한다**.
+  - 조준점은 흰 점이다. 사거리 안이면 장비의 공격 반경을 빨간 원으로 표시한다.
+- 천장/벽 HP 10. 부수면 철거량이 쌓이고 자원이 떨어진다. 근처로 가면 자동으로 습득된다. 이후 원거리에서도 자동 습득하는 아이템이 생긴다.
+- 에너지: 기본 100. 초당 2.0씩 상시 소모되고, 공격할 때마다 추가로 소모된다. **0이 되면 하루가 끝난다.** 게임오버는 없다.
+- 하루가 끝나면 캠프에서 스킬트리(철거 경험치 소모)와 AI 부관 청구(자원 소모)를 한다.
+- 누적 철거량이 일정 값을 넘으면 영감 카드 3장이 나오고, 반드시 1장을 고른다. 자원을 써서 다시 뽑을 수 있다.
+- 스킬트리는 노드 그래프가 아니라 **아파트처럼 층(높이)으로** 구성한다.
+- 공격 속성 기본값: 피해량 0(정수), 치명타 1.0%, 치명타 배수 2.0, 공격 속도 1.2/s, 반경 1.5, 사거리 5.0, 공격당 에너지 3.0
+- 자원 가치(골재 환산): 철근 5, 목재 10, 구리 100, 유리 500, 고무 1000
+  - 골재·철근(일반): 아이템, 에너지 충전/확장, 무기 강화
+  - 유리·목재·구리·고무(특수): 아이템, 무기 특수 강화, 무기 특수 조합
+- 무기: 오함마(기본, 피해 +1) → 모닝스타(+4) → 워해머(+8) → 해머드릴(+20, 철근 채취). 상세 수치는 `scripts/data/weapon_db.gd`
+
+### 2.5 기획 미정 → 임시 구현 (확정 시 교체)
+`[TODO(기획)]` 주석으로 표시되어 있습니다. 목록은 [docs/DESIGN.md §9](docs/DESIGN.md)에 있습니다.
+- 무기 요구자원, 엔딩 2·4 내용, 세력 친밀도 시스템(지금은 기록물 열람 비율로 대체), 조준 대상이 없을 때의 원 표시, 특수 자원 획득 수단, 특수 강화/조합
+- 약점(확정 치명타)은 '실력 요소' 요구에 대한 **임시 제안**이다.
+
+---
+
+## 3. 아키텍처
+
+```
+autoload/      EventBus(시그널 허브), GameState(영속 상태·규칙·저장)  ← 로드 순서: EventBus → GameState
+scripts/core/  Balance(수치), StatBlock(스탯 계산), Combat(피해/드랍)  ← 순수 로직, 노드 비의존
+scripts/data/  *DB — 정적 데이터 정의 (무기/스킬/카드/상점/기록물/대사/엔딩)
+scripts/world/ Building, Destructible, Pickup, LoreItem, Fx
+scripts/player/Player, AttackController, DroneController
+scripts/ui/    Hud, Crosshair, CampMenu, CardPicker, TextPopup, UiKit
+scripts/main.gd 하루 사이클 상태 머신 + 씬 조립
+tests/         test_runner.tscn (헤드리스 단위 + 통합 테스트)
+```
+
+데이터 흐름: **입력 → 컨트롤러 → GameState API(상태 변경) → EventBus 시그널 → 월드/UI 반영**
+
+---
+
+## 4. 코딩 지침 (객체지향 · 확장성 · 재사용성)
+
+### 4.1 책임 분리 (단일 책임)
+- 클래스 하나는 책임 하나만 진다. 예: `Player`는 이동/시점/상호작용, `AttackController`는 조준/타격, `DroneController`는 자동화. 기능을 추가할 때 기존 클래스를 키우지 말고 **컴포넌트(자식 노드)를 새로 만든다**.
+- **규칙(로직)과 표현(노드/연출)을 분리한다.** 계산은 `StatBlock`, `Combat`, `EndingResolver`처럼 노드에 의존하지 않는 클래스(정적 함수 또는 RefCounted)에 둔다. 그래야 테스트할 수 있다.
+- `main.gd`는 흐름 제어와 조립만 한다. 게임 규칙을 여기 넣지 않는다.
+
+### 4.2 상태와 통신
+- 영속 상태는 **`GameState`만 소유**한다. 다른 곳에서 `GameState`의 필드를 직접 바꾸지 말고 공개 메서드(`spend`, `buy_item`, `add_demolition` 등)를 쓴다. 새 상태를 추가할 때는 `reset_new_game` / `to_dict` / `from_dict`에도 함께 반영한다.
+- 시스템 간 통신은 `EventBus` 시그널을 우선한다. 부모-자식처럼 소유 관계가 분명할 때만 직접 참조나 로컬 시그널(예: `Destructible.broken`)을 쓴다.
+- **아래로는 호출, 위로는 시그널**: 부모는 자식 메서드를 호출하고, 자식은 부모에게 시그널로 알린다. 자식이 `get_parent()`에 의존하지 않게 한다.
+
+### 4.3 데이터 주도 설계 (확장성)
+- 기획 수치와 콘텐츠는 코드에 하드코딩하지 않는다. 수치는 `Balance`에, 콘텐츠는 `scripts/data/*_db.gd`에 둔다.
+- 새 무기, 카드, 스킬, 아이템, 기록물은 **DB에 항목만 추가해서** 동작해야 한다. 코드 분기(`if id == "..."`)가 필요하다면 데이터 스키마를 확장한다 (예: `category`, `harvest`, `type` 필드).
+- 스탯 효과는 공통 모디파이어 형식 `{"add": {...}, "mul": {...}}`으로 표현한다. 새 스탯은 `Balance.BASE_STATS`, `STAT_LABELS`(필요하면 `STAT_MIN`)에 등록한다. 데이터 무결성 테스트가 미등록 키를 잡아낸다.
+- 콘텐츠가 많아져 디자이너 편집이 필요해지면 `Resource`(.tres) 기반으로 옮긴다. 이때 DB의 조회 API(`get_weapon`, `get_card` 등)는 유지해서 호출부가 바뀌지 않게 한다.
+
+### 4.4 재사용성
+- 공통 기능은 헬퍼로 뽑는다: UI 생성은 `UiKit`, 연출은 `Fx`, 범위 조각 질의는 `AttackController.query_pieces`. 비슷한 코드를 세 번째로 쓰게 되면 추출한다.
+- 메시, 셰이프, 머티리얼은 **공유 캐시**를 쓴다 (`Building._get_mesh`, `Pickup._meshes`). 조각마다 리소스를 새로 만들지 않는다.
+- 범용 UI(`TextPopup` 등)는 특정 콘텐츠를 모르게 만든다. 내용은 호출부에서 넣는다.
+
+### 4.5 GDScript 스타일
+- `class_name`을 선언하고 **정적 타입을 명시**한다. Variant를 반환하는 식(`dict.get()`, `Dictionary[...]`, 동적 `get()`)에는 `:=`를 쓰지 말고 `var x: T =`처럼 타입을 직접 쓴다.
+- 이름 규칙: 클래스는 PascalCase, 함수와 변수는 snake_case, 상수는 UPPER_SNAKE, 비공개 멤버는 `_` 접두사.
+- 데이터 id는 문자열 상수로 쓴다 (저장 JSON과 호환). 표시용 문자열(한국어)은 DB나 라벨 테이블에 두고, 로직 비교에 쓰지 않는다.
+- 공개 함수와 클래스에는 `##` 문서 주석으로 의도를 적는다. 기획 미정 사항은 `TODO(기획):`로 표시한다.
+- 과설계하지 않는다. 지금 필요한 확장점만 만들고, 추측성 추상화는 하지 않는다.
+
+---
+
+## 5. Godot 표준 개발 지침
+
+Godot 공식 문서의 *GDScript style guide*, *Best practices*, *Static typing*을 기준으로 합니다. 이 프로젝트 고유의 규칙(§4)과 충돌하면 §4를 따릅니다.
+
+### 5.1 파일 / 이름 규칙
+| 대상 | 규칙 | 예 |
+|---|---|---|
+| 파일, 폴더 | snake_case | `attack_controller.gd`, `main.tscn` |
+| 클래스(`class_name`), 노드 이름 | PascalCase | `AttackController`, `Player` |
+| 함수, 변수, 시그널 | snake_case | `take_hit()`, `aim_valid` |
+| 상수, enum 값 | UPPER_SNAKE | `FLOOR_HEIGHT`, `State.WORKING` |
+| enum 이름 | PascalCase | `enum State { ... }` |
+| 비공개 멤버, 내부 함수 | `_` 접두사 | `_cooldown`, `_update_aim()` |
+| 시그널 | **과거형 동사** | `broken`, `floor_cleared`, `energy_depleted` |
+| 시그널 핸들러 | `_on_<발신자>_<시그널>` | `_on_piece_broken` |
+| 불리언 | `is_`, `has_`, `can_` 접두사 | `is_broken()`, `can_afford()` |
+
+- 들여쓰기는 **탭**이고, 문자열은 큰따옴표를 쓴다. 최상위 함수 사이는 빈 줄 2개로 띄운다.
+- 한 줄은 100자 안팎으로 맞추고, 길어지면 괄호 안에서 줄을 바꾼다.
+
+### 5.2 스크립트 내 선언 순서
+```
+@tool / @icon
+class_name / extends
+## 클래스 문서 주석
+signal
+enum
+const
+static var
+@export var
+var (public → _private)
+@onready var
+_static_init() / _init() / _enter_tree() / _ready()
+_process() / _physics_process() / 기타 내장 가상 함수(_input, _unhandled_input ...)
+public 메서드
+_private 메서드
+내부 클래스
+```
+
+### 5.3 정적 타입
+- 변수, 매개변수, 반환형에 타입을 붙인다: `func take_hit(amount: int) -> void:`
+- 우변 타입이 명확하면 `:=`로 추론한다 (`var v := Vector3.ZERO`). Variant를 돌려주는 식에는 타입을 명시한다.
+- 타입 있는 컬렉션을 쓴다: `Array[String]`, `Array[Destructible]`. JSON에서 받은 값은 `.assign()`으로 넣는다.
+- 형변환은 `as`를 쓴다. `as`는 실패하면 null을 돌려주므로 null 검사를 함께 한다.
+- 프로젝트 설정 `debug/gdscript/warnings/untyped_declaration`을 경고로 켜는 것을 권장한다.
+
+### 5.4 노드 / 씬 구성
+- **상속보다 조합**을 우선한다. 기능은 자식 노드(컴포넌트)로 붙인다.
+- 씬은 **자기 완결적**이어야 한다. 외부 의존은 `@export`, 시그널, 주입 메서드(`setup()`, `bind()`)로 받는다. 부모나 형제를 경로로 찾지 않는다.
+- 노드 참조:
+  - 같은 씬 내부는 `@onready var x: T = %UniqueName` (씬 고유 이름)으로 참조한다. 긴 `$A/B/C` 경로는 쓰지 않는다.
+  - 씬 바깥 여러 대상에 접근할 때는 그룹(`add_to_group`, `get_nodes_in_group`)을 쓴다.
+  - `get_parent()`, `get_node("../..")`, `get_tree().root.get_node(...)`는 쓰지 않는다.
+- **오토로드는 최소한으로 둔다.** 진짜 전역인 상태와 서비스만 넣는다 (현재 EventBus, GameState). 편의 때문에 늘리지 않는다.
+- 프로토타입 단계에서는 노드를 코드로 조립한다. 아트와 레벨 디자인이 들어가면 해당 부분을 `.tscn`으로 옮기고, 스크립트는 `@export`와 `%이름` 참조 방식으로 바꾼다.
+
+### 5.5 시그널
+- 연결은 Callable 문법을 쓴다: `sig.connect(_on_x)`, 인자 추가는 `.bind(...)`. 문자열 기반 `connect("sig", obj, "method")`는 쓰지 않는다.
+- 시그널은 "일어난 일"을 알리는 용도다. 명령을 내리는 용도로 쓰지 않는다. 명령은 메서드 호출로 한다.
+- 수명이 짧은 객체가 오토로드 시그널에 연결하면, 객체가 해제될 때 연결도 자동으로 끊긴다. 람다를 연결했다면 직접 끊거나, 캡처한 대상을 `is_instance_valid()`로 확인한다.
+
+### 5.6 리소스
+- `Resource`는 **기본적으로 공유**된다. 인스턴스마다 다른 값이 필요하면 `duplicate()`하거나 `resource_local_to_scene`을 쓴다. 공유 머티리얼을 직접 수정하면 모든 인스턴스가 바뀌므로, 인스턴스별 연출에는 `material_overlay`, `material_override` 교체, 인스턴스 셰이더 파라미터를 쓴다.
+- 데이터 정의가 커지면 커스텀 `Resource`(`class_name WeaponData extends Resource` + `@export`)와 `.tres` 파일로 옮겨 에디터에서 편집할 수 있게 한다.
+- 무거운 리소스는 `preload`(컴파일 시점, 상수 경로)로 불러온다. 동적 경로나 큰 에셋은 `load`나 `ResourceLoader.load_threaded_request`를 쓴다.
+
+### 5.7 프레임 처리 / 입력
+- 물리 질의, 이동, `move_and_slide`는 `_physics_process`에서 한다. 시각적 보간과 UI 갱신은 `_process`에서 한다.
+- 매 프레임 할 일이 없는 노드는 `set_process(false)`로 꺼 둔다. 주기 작업은 `Timer`나 누적 타이머를 쓴다.
+- 입력 처리:
+  - 게임플레이 입력은 `_unhandled_input`에서 받는다. UI가 먼저 소비할 수 있도록 하기 위해서다.
+  - UI 입력은 Control의 `_gui_input`이나 시그널로 받는다.
+  - 키를 하드코딩하지 않는다. InputMap 액션 이름(`is_action_pressed("interact")`)을 쓴다.
+- 일시정지 대응: 노드마다 `process_mode`를 명시적으로 정한다 (모달 UI는 ALWAYS).
+
+### 5.8 메모리 / 수명
+- 노드 삭제는 `queue_free()`로 한다. `free()`는 즉시 해제가 꼭 필요한 경우에만 쓴다.
+- 해제됐을 수 있는 참조는 `is_instance_valid()`로 확인한다. `await` 뒤에도 마찬가지다.
+- `RefCounted`는 자동으로 해제된다. `Object`를 직접 상속했다면 수동으로 해제해야 한다. 데이터와 로직 클래스는 `RefCounted`를 상속한다.
+- 자주 생기고 사라지는 객체(피해 숫자, 파편, 자원 등)가 성능 병목이 되면 오브젝트 풀링을 적용한다.
+
+### 5.9 성능 가이드
+- 같은 메시를 대량으로 그리면 `MultiMeshInstance3D`를 검토한다. 머티리얼과 메시는 공유해서 드로우콜과 메모리를 줄인다.
+- 물리 질의(`intersect_ray`, `intersect_shape`)를 쓸 때는 `collision_mask`로 범위를 좁힌다.
+- 문자열로 노드를 찾거나 `get_nodes_in_group`을 매 프레임 많이 호출하는 것은 피하고, 결과를 캐시한다.
+- 최적화는 프로파일러(디버거 > 프로파일러/모니터)로 측정한 다음에 한다.
+
+### 5.10 프로젝트 / 버전 관리
+- 버전 관리 대상:
+  - **커밋한다:** `project.godot`, `.tscn`, `.tres`, `.gd`, **`*.uid`**(Godot 4.4+ 리소스 UID), `*.import`
+  - **커밋하지 않는다:** `.godot/` 폴더
+- 리소스 파일은 텍스트 포맷(`.tscn`, `.tres`)을 쓴다. 바이너리(`.scn`, `.res`)는 diff가 불가능하므로 쓰지 않는다.
+- 파일 이동이나 이름 변경은 **Godot 에디터의 FileSystem 독에서** 한다. 탐색기에서 옮기면 참조가 깨질 수 있다. 부득이하게 바깥에서 옮겼다면 `.uid` 파일도 함께 옮긴다.
+- `project.godot`은 가능하면 에디터에서 편집한다. 직접 편집할 때는 섹션 형식을 지킨다.
+- 충돌 레이어에는 프로젝트 설정의 `layer_names/3d_physics`로 이름을 붙이고, 코드에서는 상수(`Destructible.LAYER`)로 참조한다.
+- 표시 문자열은 이후 현지화를 고려해 `tr()` 키로 옮길 수 있게 DB나 테이블에 모아 둔다.
+
+---
+
+## 6. 구현 주의사항 (Godot 4.7 함정 — 실제로 겪은 것)
+
+| 증상 | 원인 / 해결 |
+|---|---|
+| `Cannot infer the type of "x"` 파싱 에러 | Variant 반환값에 `:=`를 썼다. 타입을 명시한다. |
+| `String formatting error: unsupported format character` | GDScript `%` 포맷은 `%g`를 지원하지 않는다. `UiKit.signed_num()` 등을 쓴다. |
+| 코드로 만든 Control의 크기가 0이거나 위치가 이상함 | `set_anchors_preset()`는 오프셋을 다시 계산하지 않는다. **`add_child` 후에 `set_anchors_and_offsets_preset(preset, PRESET_MODE_MINSIZE, margin)`** 을 호출한다. 앵커를 쓰는 노드에 `position`을 직접 대입하지 않는다. |
+| 한글이 깨질 수 있음 | `UiKit.theme()`(SystemFont: 맑은 고딕 등)을 `get_window().theme`에 적용한다. `Label3D`는 `font = UiKit.font()`를 직접 지정한다. |
+| VSCode가 `GameState`/클래스명을 "not declared"로 표시 | LSP가 Godot 에디터와 연결되지 않아서 생기는 **오탐**이다. 판단은 Godot CLI 결과로 한다. |
+| 새 `class_name`이 인식되지 않음 | `Godot --headless --path . --import`로 클래스 캐시를 갱신한다. |
+| 일시정지 중 UI가 반응하지 않음 | 모달 UI는 `process_mode = PROCESS_MODE_ALWAYS`로 둔다. `main`은 PAUSABLE이어야 에너지가 멈춘다. |
+| 파괴 처리 중 재귀/중복 | `Destructible.break_piece`는 `_is_broken` 가드가 있다. 층 붕괴 중에는 `Building._collapsing` 가드로 재진입을 막는다. |
+| 시그널 콜스택 안에서 씬 전환이나 모달을 열 때 문제 | `call_deferred`로 미룬다 (`_show_ending`, `_try_show_cards`). |
+| 테스트가 실제 세이브를 덮어씀 | 테스트에서는 `GameState.save_path`를 테스트 경로로 바꾼다. |
+
+게임 규칙 관련 불변식:
+- 공격과 드론은 **`GameState.current_floor`에 속한 조각만** 대상으로 한다. 발밑 슬래브는 아래층 천장이다.
+- `destroyed_ids`에는 현재 층 것만 저장한다. 철거가 끝난 윗층은 아예 생성하지 않는다.
+- 조각 id(`f{층}_{c|w}_...`)는 레이아웃이 결정론적이라는 전제로 저장된다. **`_wall_layout()`의 순서를 바꾸면 기존 세이브와 호환되지 않으므로** `SAVE_VERSION`을 올리고 마이그레이션한다.
+- 피해량은 정수다 (`Combat.roll_hit`). 기본 피해가 0보다 크면 최소 1이다.
+- 충돌 레이어: 1 = 월드 정적, 2 = 파괴 가능 조각(`Destructible.LAYER`), 3(값 4) = 플레이어(`Player.LAYER`).
+
+---
+
+## 7. 작업 절차
+
+1. 변경 전에 이 문서와 관련 DB/클래스를 읽는다. 기획 미정 사항은 임의로 확정하지 말고 `TODO(기획)`로 남긴 뒤 사용자에게 보고한다.
+2. 구현 후 반드시 검증한다:
+   ```bash
+   "C:/Program Files/Godot/Godot.exe" --headless --path . --import          # 클래스 캐시
+   "C:/Program Files/Godot/Godot.exe" --headless --path . --quit-after 120  # 런타임 에러 확인
+   "C:/Program Files/Godot/Godot.exe" --headless --path . res://tests/test_runner.tscn  # 종료 코드 0 = 통과
+   ```
+3. 새 규칙이나 시스템에는 `tests/test_runner.gd`에 테스트를 추가한다. 순수 로직은 단위 테스트, 흐름은 통합 테스트로 확인한다.
+4. 시각적인 변경은 `--write-movie <scratch>/shot.png --fixed-fps 30 --quit-after N`으로 프레임을 캡처해서 확인한다. 임시 스크립트는 작업 후 삭제한다.
+5. 구조가 바뀌면 이 문서와 `docs/DESIGN.md`를 같이 갱신한다.
+6. 커밋과 푸시는 사용자가 요청할 때만 한다.
+
+조작: WASD, 마우스, Space, E(상호작용), Esc(마우스 해제). 디버그 키: F1 자원, F2 철거량, F3 하루 종료.

@@ -1,0 +1,60 @@
+class_name Fx
+extends RefCounted
+## 일회성 연출 헬퍼 (피해 숫자, 파편).
+
+static var _debris_mesh: BoxMesh
+
+
+static func damage_number(parent: Node, pos: Vector3, amount: int, crit: bool, from_drone := false) -> void:
+	var label := Label3D.new()
+	label.text = ("%d!" % amount) if crit else str(amount)
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.no_depth_test = true
+	label.fixed_size = true
+	label.pixel_size = 0.0025
+	label.font_size = 40 if crit else 28
+	label.outline_size = 4
+	label.outline_modulate = Color(0, 0, 0, 0.8)
+	label.shaded = false
+	if from_drone:
+		label.modulate = Color(0.4, 0.9, 1.0)
+	elif crit:
+		label.modulate = Color(1.0, 0.35, 0.2)
+	else:
+		label.modulate = Color(1, 1, 1)
+	parent.add_child(label)
+	label.global_position = pos + Vector3(randf_range(-0.2, 0.2), 0.2, randf_range(-0.2, 0.2))
+	var tw := label.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(label, "global_position", label.global_position + Vector3(0, 0.8, 0), 0.6)
+	tw.tween_property(label, "modulate:a", 0.0, 0.6).set_delay(0.2)
+	tw.chain().tween_callback(label.queue_free)
+
+
+static func debris(parent: Node, pos: Vector3, color: Color, amount := 14) -> void:
+	if _debris_mesh == null:
+		_debris_mesh = BoxMesh.new()
+		_debris_mesh.size = Vector3(0.12, 0.12, 0.12)
+	var p := CPUParticles3D.new()
+	p.mesh = _debris_mesh
+	p.one_shot = true
+	p.emitting = false
+	p.amount = amount
+	p.lifetime = 0.9
+	p.explosiveness = 0.95
+	p.direction = Vector3.UP
+	p.spread = 70.0
+	p.initial_velocity_min = 2.0
+	p.initial_velocity_max = 5.0
+	p.gravity = Vector3(0, -14, 0)
+	p.scale_amount_min = 0.5
+	p.scale_amount_max = 1.6
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	p.emission_box_extents = Vector3(0.5, 0.3, 0.5)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	p.material_override = mat
+	parent.add_child(p)
+	p.global_position = pos
+	p.emitting = true
+	p.finished.connect(p.queue_free)
