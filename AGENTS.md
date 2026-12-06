@@ -78,7 +78,7 @@ scripts/world/ Building, Destructible, Pickup, LoreItem, Fx
 scripts/player/Player, AttackController, DroneController
 scripts/ui/    Hud, Crosshair, CampMenu, CardPicker, TextPopup, UiKit
 scripts/main.gd 하루 사이클 상태 머신 + 씬 조립
-tests/         test_runner.tscn (헤드리스 단위 + 통합 테스트)
+tests/         GUT 테스트 — unit/(순수 로직), integration/(하루 사이클 흐름), hooks/(세이브·설정 경로 격리)
 ```
 
 데이터 흐름: **입력 → 컨트롤러 → GameState API(상태 변경) → EventBus 시그널 → 월드/UI 반영**
@@ -232,7 +232,9 @@ _private 메서드
 | 일시정지 중 UI가 반응하지 않음 | 모달 UI는 `process_mode = PROCESS_MODE_ALWAYS`로 둔다. `main`은 PAUSABLE이어야 에너지가 멈춘다. |
 | 파괴 처리 중 재귀/중복 | `Destructible.break_piece`는 `_is_broken` 가드가 있다. 층 붕괴 중에는 `Building._collapsing` 가드로 재진입을 막는다. |
 | 시그널 콜스택 안에서 씬 전환이나 모달을 열 때 문제 | `call_deferred`로 미룬다 (`_show_ending`, `_try_show_cards`). |
-| 테스트가 실제 세이브를 덮어씀 | 테스트에서는 `GameState.save_path`를 테스트 경로로 바꾼다. |
+| 테스트가 실제 세이브/설정을 덮어씀 | GUT pre-run 훅(`tests/hooks/pre_run.gd`)이 `GameState.save_path`와 `GameSettings.path`를 테스트 경로로 바꾸고, post-run 훅이 지운다. 훅을 거치지 않는 실행 경로를 만들지 않는다. |
+| GUT 테스트가 일시정지 중 멈춤 | GUT의 `wait_seconds()`는 `_physics_process` 기반이라 `get_tree().paused` 동안 진행되지 않는다. 일시정지 구간에서는 `get_tree().create_timer(t).timeout`(process_always)으로 기다린다. `wait_process_frames`/`wait_physics_frames`는 트리 시그널 기반이라 괜찮다. |
+| 통합 테스트 순서 | `tests/integration/test_gameplay_loop.gd`는 main 씬 하나를 공유하는 순서 의존 흐름이다 (GUT는 선언 순서대로 실행). 단계를 추가할 때 번호 순서를 지키고, `after_each`에서 일시정지를 해제한다. |
 
 게임 규칙 관련 불변식:
 - 공격과 드론은 **`GameState.current_floor`에 속한 조각만** 대상으로 한다. 발밑 슬래브는 아래층 천장이다.
@@ -251,9 +253,9 @@ _private 메서드
    ```bash
    "C:/Program Files/Godot/Godot.exe" --headless --path . --import          # 클래스 캐시
    "C:/Program Files/Godot/Godot.exe" --headless --path . --quit-after 120  # 런타임 에러 확인
-   "C:/Program Files/Godot/Godot.exe" --headless --path . res://tests/test_runner.tscn  # 종료 코드 0 = 통과
+   "C:/Program Files/Godot/Godot.exe" --headless --path . -s addons/gut/gut_cmdln.gd   # GUT, 종료 코드 0 = 통과
    ```
-3. 새 규칙이나 시스템에는 `tests/test_runner.gd`에 테스트를 추가한다. 순수 로직은 단위 테스트, 흐름은 통합 테스트로 확인한다.
+3. 새 규칙이나 시스템에는 **GUT** 테스트를 추가한다 (`extends GutTest`, 파일·함수 모두 `test_` 접두사, `assert_*` 사용). 순수 로직은 `tests/unit/`, 흐름은 `tests/integration/`에 둔다. 설정은 `.gutconfig.json`이고, 에디터 하단 GUT 패널에서도 실행할 수 있다. 테스트 결과 확인에 `print()`를 쓰지 않는다.
 4. 시각적인 변경은 `--write-movie <scratch>/shot.png --fixed-fps 30 --quit-after N`으로 프레임을 캡처해서 확인한다. 임시 스크립트는 작업 후 삭제한다.
 5. 구조가 바뀌면 이 문서와 `docs/DESIGN.md`를 같이 갱신한다.
 6. 커밋과 푸시는 사용자가 요청할 때만 한다.

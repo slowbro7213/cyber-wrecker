@@ -15,7 +15,7 @@ scripts/
   player/           player(이동/시점/상호작용), attack_controller(조준 자동공격), drone_controller(자동화)
   ui/               hud, crosshair, camp_menu, card_picker, text_popup, ui_kit
   main.gd           하루 사이클 상태 머신 + 씬 조립
-tests/              test_runner.tscn — 헤드리스 단위+통합 테스트
+tests/              GUT 테스트 — unit/ 단위, integration/ 하루 사이클 흐름, hooks/ 세이브·설정 경로 격리 (.gutconfig.json)
 ```
 
 ## 2. 핵심 원칙
@@ -101,5 +101,5 @@ CAMP(캠프 자유 이동) ─[현관 진입 = 하루 시작]→ WORKING ─[에
 - 실행: 에디터에서 F5
 - 조작: WASD 또는 화살표 키 이동, 마우스 시점, Space 점프, 좌클릭(AI 부관), E(기록물), Esc 일시정지 메뉴 / 메뉴 닫기
 - 디버그 키: F1 자원 +500/+50, F2 철거량 +50, F3 하루 종료
-- 테스트: `Godot --headless --path . res://tests/test_runner.tscn` (종료 코드 0 = 통과)
+- 테스트(GUT 9.7): `Godot --headless --path . -s addons/gut/gut_cmdln.gd` (종료 코드 0 = 통과) 또는 에디터 하단 GUT 패널
 - 세이브: `user://save.json` (캠프 화면의 "세이브 초기화" 버튼으로 삭제)
