@@ -226,6 +226,9 @@ _private 메서드
 | 한글이 깨질 수 있음 | `UiKit.theme()`(SystemFont: 맑은 고딕 등)을 `get_window().theme`에 적용한다. `Label3D`는 `font = UiKit.font()`를 직접 지정한다. |
 | VSCode가 `GameState`/클래스명을 "not declared"로 표시 | LSP가 Godot 에디터와 연결되지 않아서 생기는 **오탐**이다. 판단은 Godot CLI 결과로 한다. |
 | 새 `class_name`이 인식되지 않음 | `Godot --headless --path . --import`로 클래스 캐시를 갱신한다. |
+| 화면 설정이 적용되지 않음 / `Embedded window can't be moved.` 로그 | 에디터 Game 탭에 **내장 실행**되면 OS 창을 이동, 리사이즈, 전체 화면으로 바꿀 수 없다. 창 조작 전에는 `GameSettings.can_change_window()`(`Engine.is_embedded_in_editor()` 확인)를 거친다. 창 동작은 단독 창 실행(`Godot --path .` 또는 에디터의 내장 실행 해제)으로 확인한다. |
+| 화면 설정 | `GameSettings`(정적 클래스, `user://settings.cfg`)에서 관리한다. 헤드리스와 내장 실행에서는 `apply()`가 아무것도 하지 않으므로, 창 동작은 단독 GUI 실행으로 확인한다. 테스트에서는 `GameSettings.path`를 바꿔 사용자 설정을 덮어쓰지 않게 한다. |
+| ESC 처리 순서 | 열린 UI(캠프 메뉴, 일시정지 메뉴)가 자식이므로 `_unhandled_input`을 먼저 받아 닫고 `set_input_as_handled()`한다. 자유 이동 중일 때만 `main`이 일시정지 메뉴를 연다. 게임 종료 시에는 저장 후 종료한다. |
 | 일시정지 중 UI가 반응하지 않음 | 모달 UI는 `process_mode = PROCESS_MODE_ALWAYS`로 둔다. `main`은 PAUSABLE이어야 에너지가 멈춘다. |
 | 파괴 처리 중 재귀/중복 | `Destructible.break_piece`는 `_is_broken` 가드가 있다. 층 붕괴 중에는 `Building._collapsing` 가드로 재진입을 막는다. |
 | 시그널 콜스택 안에서 씬 전환이나 모달을 열 때 문제 | `call_deferred`로 미룬다 (`_show_ending`, `_try_show_cards`). |
@@ -255,4 +258,4 @@ _private 메서드
 5. 구조가 바뀌면 이 문서와 `docs/DESIGN.md`를 같이 갱신한다.
 6. 커밋과 푸시는 사용자가 요청할 때만 한다.
 
-조작: WASD, 마우스, Space, 좌클릭(AI 부관 등), E(기록물), Esc(마우스 해제 / 메뉴 닫기). 디버그 키: F1 자원, F2 철거량, F3 하루 종료.
+조작: WASD 또는 화살표 키, 마우스, Space, 좌클릭(AI 부관 등), E(기록물), Esc(일시정지 메뉴: 이어하기 / 설정 / 게임 종료, 열린 메뉴나 설정은 닫기). 디버그 키: F1 자원, F2 철거량, F3 하루 종료.

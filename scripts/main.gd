@@ -5,6 +5,7 @@ extends Node3D
 ##   ├─ AI 부관 좌클릭 → 캠프 메뉴(정비/청구) 열기/닫기
 ##   └─ 현관 진입 → 하루 시작 → WORKING ──에너지 0──▶ CAMP (충전·저장)
 ##                                    └──전 층 철거──▶ ENDING
+## ESC(자유 이동 중) → PauseMenu: SceneTree 일시정지 (상태와 무관한 오버레이)
 
 enum State { CAMP, WORKING, ENDING }
 
@@ -21,12 +22,15 @@ var hud: Hud
 var camp_menu: CampMenu
 var card_picker: CardPicker
 var popup: TextPopup
+var pause_menu: PauseMenu
 
 var _low_energy_warned := false
 
 
 func _ready() -> void:
 	_setup_input()
+	GameSettings.load_settings()
+	GameSettings.apply(get_window())
 	get_window().theme = UiKit.theme()
 	_build_environment()
 	_build_site()
@@ -53,12 +57,16 @@ func _ready() -> void:
 	add_child(card_picker)
 	popup = TextPopup.new()
 	add_child(popup)
+	pause_menu = PauseMenu.new()
+	add_child(pause_menu)
 
 	adjutant.clicked.connect(_open_camp_menu)
 	camp_menu.closed.connect(_on_camp_menu_closed)
 	camp_menu.reset_requested.connect(_reset_save)
 	card_picker.closed.connect(_on_modal_closed)
 	popup.closed.connect(_on_modal_closed)
+	pause_menu.resumed.connect(_on_modal_closed)
+	pause_menu.quit_requested.connect(_quit_game)
 	EventBus.energy_depleted.connect(_end_day)
 	EventBus.card_offer_requested.connect(_try_show_cards)
 	EventBus.lore_opened.connect(_on_lore_opened)
@@ -84,7 +92,8 @@ func _process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	var free_roam := state != State.ENDING and not camp_menu.is_open() and not get_tree().paused
 	if event.is_action_pressed("ui_cancel") and free_roam:
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED else Input.MOUSE_MODE_CAPTURED
+		get_viewport().set_input_as_handled()
+		pause_menu.open()
 	elif event is InputEventMouseButton and event.pressed and free_roam:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	# ---- 디버그 (프로토타입 전용)
@@ -177,6 +186,12 @@ func _show_ending() -> void:
 	popup.open(e["title"], body, "새 게임")
 
 
+## 게임 종료: 진행 상황 저장 후 종료 (작업 중이었다면 당일 진행분까지 저장되고, 다음 실행은 캠프에서 시작)
+func _quit_game() -> void:
+	GameState.save_game()
+	get_tree().quit()
+
+
 func _reset_save() -> void:
 	GameState.delete_save()
 	get_tree().paused = false
@@ -185,7 +200,7 @@ func _reset_save() -> void:
 
 # ================================================================ 모달
 func _try_show_cards() -> void:
-	if state == State.ENDING or card_picker.is_open() or popup.is_open():
+	if state == State.ENDING or card_picker.is_open() or popup.is_open() or pause_menu.is_open():
 		return
 	if GameState.pending_card_offers() > 0:
 		card_picker.open()
@@ -227,18 +242,21 @@ func _day_summary() -> String:
 
 
 func _setup_input() -> void:
+	# 액션 → 키 목록 (이동은 WASD + 화살표)
 	var keys := {
-		"move_forward": KEY_W, "move_back": KEY_S, "move_left": KEY_A, "move_right": KEY_D,
-		"jump": KEY_SPACE, "interact": KEY_E,
-		"debug_resources": KEY_F1, "debug_xp": KEY_F2, "debug_end_day": KEY_F3,
+		"move_forward": [KEY_W, KEY_UP], "move_back": [KEY_S, KEY_DOWN],
+		"move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT],
+		"jump": [KEY_SPACE], "interact": [KEY_E],
+		"debug_resources": [KEY_F1], "debug_xp": [KEY_F2], "debug_end_day": [KEY_F3],
 	}
-	for action in keys:
+	for action: String in keys:
 		if InputMap.has_action(action):
 			continue
 		InputMap.add_action(action)
-		var ev := InputEventKey.new()
-		ev.physical_keycode = keys[action]
-		InputMap.action_add_event(action, ev)
+		for key: Key in keys[action]:
+			var ev := InputEventKey.new()
+			ev.physical_keycode = key
+			InputMap.action_add_event(action, ev)
 	if not InputMap.has_action("primary"):
 		InputMap.add_action("primary")
 		var mb := InputEventMouseButton.new()

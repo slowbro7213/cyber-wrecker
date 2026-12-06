@@ -5,6 +5,7 @@ extends Node
 
 const MainScene := preload("res://scenes/main.tscn")
 const TEST_SAVE := "user://test_save.json"
+const TEST_SETTINGS := "user://test_settings.cfg"
 
 var _failures := 0
 var _checks := 0
@@ -13,12 +14,14 @@ var _checks := 0
 func _ready() -> void:
 	GameState.save_path = TEST_SAVE
 	GameState.delete_save()
+	GameSettings.path = TEST_SETTINGS
 	_test_stat_block()
 	_test_combat()
 	_test_card_thresholds()
 	_test_data_integrity()
 	_test_shop_and_skills()
 	_test_ending_resolver()
+	_test_settings()
 	await _test_gameplay_loop()
 	GameState.delete_save()
 	print("\n==== %d checks, %d failures ====" % [_checks, _failures])
@@ -136,6 +139,22 @@ func _test_ending_resolver() -> void:
 	check(EndingResolver.resolve(0.0, 1.0, 0.0) == "ending_4", "자동화 0 + 무기 최대 → 4")
 
 
+func _test_settings() -> void:
+	print("[설정]")
+	check(not GameSettings.available_resolutions().is_empty(), "사용 가능한 해상도 목록 존재")
+	GameSettings.window_mode = GameSettings.MODE_FULLSCREEN
+	GameSettings.resolution = Vector2i(1920, 1080)
+	GameSettings.save_settings()
+	GameSettings.reset_to_defaults()
+	check(GameSettings.window_mode == GameSettings.MODE_WINDOWED, "기본값 복원")
+	GameSettings.load_settings()
+	check(GameSettings.window_mode == GameSettings.MODE_FULLSCREEN and GameSettings.resolution == Vector2i(1920, 1080), "설정 저장/로드 왕복")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_SETTINGS))
+	GameSettings.reset_to_defaults()
+	GameSettings.load_settings()
+	check(GameSettings.resolution == GameSettings.DEFAULT_RESOLUTION, "설정 파일 없으면 기본값")
+
+
 # ---------------------------------------------------------------- integration
 func _test_gameplay_loop() -> void:
 	print("[게임플레이 루프]")
@@ -145,6 +164,12 @@ func _test_gameplay_loop() -> void:
 	await _frames(3)
 	check(main.state == main.State.CAMP, "시작 상태 = 캠프")
 	check(main.player.controls_enabled and not main.camp_menu.is_open(), "시작 시 메뉴 없이 자유 이동")
+	var arrow_ok := true
+	for pair: Array in [["move_forward", KEY_UP], ["move_back", KEY_DOWN], ["move_left", KEY_LEFT], ["move_right", KEY_RIGHT]]:
+		var ev := InputEventKey.new()
+		ev.physical_keycode = pair[1]
+		arrow_ok = arrow_ok and InputMap.event_is_action(ev, pair[0])
+	check(arrow_ok, "화살표 키로도 이동 (WASD와 병행)")
 
 	# AI 부관 조준 → 좌클릭 → 캠프 메뉴
 	main.player.teleport(main.ADJUTANT_POS + Vector3(0, 0.2, 2.0))
@@ -176,6 +201,27 @@ func _test_gameplay_loop() -> void:
 	check(GameState.energy < e0 - Balance.BASE_STATS["energy_per_attack"], "공격/상시 에너지 소모")
 	var top := Balance.FLOOR_COUNT - 1
 	check(GameState.demolition_total > 0.0 or _any_damaged(main.building, top), "공격이 구조물에 피해")
+
+	# ESC 일시정지: 트리 정지 + 에너지 정지 → 이어하기로 복귀
+	var esc := InputEventAction.new()
+	esc.action = "ui_cancel"
+	esc.pressed = true
+	main._unhandled_input(esc)
+	check(main.pause_menu.is_open() and get_tree().paused, "ESC → 일시정지 메뉴 + 트리 정지")
+	var e_paused: float = GameState.energy
+	var demo_paused: float = GameState.demolition_total
+	await _seconds(0.6)
+	check(GameState.energy == e_paused, "일시정지 중 에너지 소모 정지")
+	check(GameState.demolition_total == demo_paused, "일시정지 중 공격 정지")
+	main.pause_menu._unhandled_input(esc)
+	check(not main.pause_menu.is_open() and not get_tree().paused, "일시정지 메뉴에서 ESC → 이어하기")
+	main.pause_menu.open()
+	main.pause_menu.show_settings()
+	check(main.pause_menu.is_settings_open() and get_tree().paused, "ESC 메뉴 → 설정 화면 (일시정지 유지)")
+	main.pause_menu._unhandled_input(esc)
+	check(main.pause_menu.is_open() and not main.pause_menu.is_settings_open(), "설정에서 ESC → ESC 메뉴로 복귀")
+	main.pause_menu.close()
+	check(not get_tree().paused and main.state == main.State.WORKING, "이어하기 버튼 → 작업 재개")
 
 	# 바닥 슬래브(아래층 천장)는 공격 불가
 	main.player.head.rotation.x = deg_to_rad(-85)
