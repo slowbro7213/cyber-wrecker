@@ -1,24 +1,28 @@
 extends Node3D
 ## 게임 흐름(하루 사이클) 상태 머신 + 씬 조립.
 ##
-## CAMP ──작업 개시──▶ OUTSIDE ──현관 진입──▶ WORKING ──에너지 0──▶ CAMP
-##                                              └──전 층 철거──▶ ENDING
+## CAMP(캠프/단지 안 자유 이동, 에너지 소모 없음)
+##   ├─ AI 부관 좌클릭 → 캠프 메뉴(정비/청구) 열기/닫기
+##   └─ 현관 진입 → 하루 시작 → WORKING ──에너지 0──▶ CAMP (충전·저장)
+##                                    └──전 층 철거──▶ ENDING
 
-enum State { CAMP, OUTSIDE, WORKING, ENDING }
+enum State { CAMP, WORKING, ENDING }
 
 const CAMP_SPAWN := Vector3(0, 0.2, 13.0)
+const ADJUTANT_POS := Vector3(2.5, 0.0, 10.5)
 const SITE_HALF := 22.0
+const INTRO_TEXT := "A-7동 철거 임무. 비용 최적화를 위해 단독 작업, 현장 자원 재활용으로 진행합니다."
 
 var state := State.CAMP
 var player: Player
 var building: Building
+var adjutant: AdjutantNpc
 var hud: Hud
 var camp_menu: CampMenu
 var card_picker: CardPicker
 var popup: TextPopup
 
 var _low_energy_warned := false
-var _last_summary := ""
 
 
 func _ready() -> void:
@@ -32,9 +36,13 @@ func _ready() -> void:
 	add_child(building)
 	building.build()
 
+	adjutant = AdjutantNpc.new()
+	add_child(adjutant)
+	adjutant.position = ADJUTANT_POS
+	adjutant.look_at(CAMP_SPAWN * Vector3(1, 0, 1), Vector3.UP)
+
 	player = Player.new()
 	add_child(player)
-	player.teleport(CAMP_SPAWN)
 
 	hud = Hud.new()
 	add_child(hud)
@@ -46,7 +54,8 @@ func _ready() -> void:
 	popup = TextPopup.new()
 	add_child(popup)
 
-	camp_menu.start_day_requested.connect(_start_day)
+	adjutant.clicked.connect(_open_camp_menu)
+	camp_menu.closed.connect(_on_camp_menu_closed)
 	camp_menu.reset_requested.connect(_reset_save)
 	card_picker.closed.connect(_on_modal_closed)
 	popup.closed.connect(_on_modal_closed)
@@ -60,7 +69,7 @@ func _ready() -> void:
 	if GameState.building_done:
 		_show_ending()
 	else:
-		_enter_camp("A-7동 철거 임무. 비용 최적화를 위해 단독 작업, 현장 자원 재활용으로 진행합니다.")
+		_enter_camp(INTRO_TEXT)
 
 
 func _process(delta: float) -> void:
@@ -73,10 +82,10 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_cancel") and state in [State.OUTSIDE, State.WORKING]:
+	var free_roam := state != State.ENDING and not camp_menu.is_open() and not get_tree().paused
+	if event.is_action_pressed("ui_cancel") and free_roam:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED else Input.MOUSE_MODE_CAPTURED
-	elif event is InputEventMouseButton and event.pressed and state in [State.OUTSIDE, State.WORKING] \
-			and not get_tree().paused:
+	elif event is InputEventMouseButton and event.pressed and free_roam:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	# ---- 디버그 (프로토타입 전용)
 	elif event.is_action_pressed("debug_resources"):
@@ -89,42 +98,52 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 # ================================================================ 상태 전이
+## 캠프 복귀: 충전 후 단지 안 자유 이동. summary 는 부관 로그와 캠프 메뉴 상단에 표시.
 func _enter_camp(summary: String) -> void:
 	state = State.CAMP
-	player.set_active(false, false)
-	player.teleport(CAMP_SPAWN)
-	hud.visible = false
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	_last_summary = summary
-	camp_menu.open(summary)
-
-
-func _start_day() -> void:
-	GameState.start_day()
-	_low_energy_warned = false
-	camp_menu.close()
-	hud.visible = true
+	GameState.refill_energy()
 	player.teleport(CAMP_SPAWN)
 	player.rotation = Vector3.ZERO
+	player.head.rotation = Vector3.ZERO
 	player.set_active(true, false)
-	state = State.OUTSIDE
-	hud.hint_text = "노란 표지의 현관으로 이동하십시오"
+	hud.visible = true
+	hud.hint_text = "AI 부관을 조준 후 좌클릭: 정비/청구   ·   노란 현관 진입: 작업 개시"
+	camp_menu.set_summary(summary)
+	hud.push_log(summary.get_slice("\n", 0))
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	_say("day_start")
 
 
-func _enter_building() -> void:
-	if state != State.OUTSIDE or GameState.current_floor < 0:
+func _open_camp_menu() -> void:
+	if state != State.CAMP or camp_menu.is_open():
 		return
+	player.set_active(false, false)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	camp_menu.open()
+
+
+func _on_camp_menu_closed() -> void:
+	if state != State.CAMP:
+		return
+	player.set_active(true, false)
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## 현관 진입 = 하루 시작
+func _start_work() -> void:
+	if state != State.CAMP or camp_menu.is_open() or GameState.current_floor < 0:
+		return
+	GameState.start_day()
+	_low_energy_warned = false
 	state = State.WORKING
 	hud.hint_text = ""
 	player.teleport(building.floor_spawn(GameState.current_floor))
 	player.set_active(true, true)
+	_say("day_start")
 	_say("enter_building")
 
 
 func _end_day() -> void:
-	if state != State.OUTSIDE and state != State.WORKING:
+	if state != State.WORKING:
 		return
 	_say("day_end")
 	GameState.end_day()
@@ -149,6 +168,7 @@ func _on_building_demolished() -> void:
 
 func _show_ending() -> void:
 	state = State.ENDING
+	player.set_active(false, false)
 	hud.visible = false
 	camp_menu.close()
 	var e: Dictionary = EndingResolver.ENDINGS[GameState.resolve_ending()]
@@ -180,10 +200,7 @@ func _on_modal_closed() -> void:
 	if state == State.ENDING:
 		_reset_save()
 		return
-	if state == State.CAMP:
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	else:
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if camp_menu.is_open() else Input.MOUSE_MODE_CAPTURED
 	# 대기 중인 카드가 더 있으면 연속 표시
 	_try_show_cards.call_deferred()
 
@@ -222,6 +239,11 @@ func _setup_input() -> void:
 		var ev := InputEventKey.new()
 		ev.physical_keycode = keys[action]
 		InputMap.action_add_event(action, ev)
+	if not InputMap.has_action("primary"):
+		InputMap.add_action("primary")
+		var mb := InputEventMouseButton.new()
+		mb.button_index = MOUSE_BUTTON_LEFT
+		InputMap.action_add_event("primary", mb)
 
 
 # ================================================================ 월드 조립
@@ -285,7 +307,7 @@ func _build_site() -> void:
 
 	var area := Area3D.new()
 	area.collision_layer = 0
-	area.collision_mask = Player.LAYER
+	area.collision_mask = Layers.PLAYER
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = Vector3(2.4, 2.5, 2.4)
@@ -295,12 +317,12 @@ func _build_site() -> void:
 	add_child(area)
 	area.body_entered.connect(func(body: Node3D) -> void:
 		if body == player:
-			_enter_building())
+			_start_work())
 
 
 func _static_box(pos: Vector3, box_size: Vector3, color: Color) -> void:
 	var body := StaticBody3D.new()
-	body.collision_layer = 1
+	body.collision_layer = Layers.WORLD
 	body.position = pos
 	var col := CollisionShape3D.new()
 	var shape := BoxShape3D.new()

@@ -5,8 +5,6 @@ extends StaticBody3D
 
 signal broken(piece: Destructible, with_drops: bool)
 
-const LAYER := 2
-
 var piece_id := ""
 var floor_index := 0
 var material_id := "wall"
@@ -30,7 +28,7 @@ func setup(id: String, floor_i: int, mat_id: String, box_size: Vector3, mesh: Me
 	size = box_size
 	max_hp = Balance.PIECE_HP
 	hp = max_hp
-	collision_layer = LAYER
+	collision_layer = Layers.DESTRUCTIBLE
 	collision_mask = 0
 	_damaged_material = damaged_material
 	_flash_material = flash_material

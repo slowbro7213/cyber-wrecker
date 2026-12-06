@@ -1,8 +1,9 @@
 class_name CampMenu
 extends CanvasLayer
-## 캠프 화면: 하루 결산, 스킬트리(층 구조), AI 부관 청구(무기/아이템), 상태, 작업 개시.
+## 캠프 메뉴 (AI 부관 좌클릭 시 열림): 최근 보고, 스킬트리(층 구조), AI 부관 청구(무기/아이템), 상태.
+## 작업 개시는 메뉴가 아니라 현관 진입으로 한다.
 
-signal start_day_requested
+signal closed
 signal reset_requested
 
 var _summary: Label
@@ -10,7 +11,7 @@ var _xp_label: Label
 var _skill_box: VBoxContainer
 var _shop_box: VBoxContainer
 var _status_label: Label
-var _start_btn: Button
+var _close_btn: Button
 
 
 func _ready() -> void:
@@ -32,7 +33,7 @@ func _ready() -> void:
 	v.add_theme_constant_override("separation", 10)
 	p.add_child(v)
 
-	v.add_child(UiKit.label("캠프 — A-7동 철거 현장", 26, Color(1, 0.85, 0.3)))
+	v.add_child(UiKit.label("AI 부관 — 정비 / 청구", 26, Color(1, 0.85, 0.3)))
 	_summary = UiKit.label("", 15, Color(0.75, 0.9, 1.0))
 	_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(_summary)
@@ -67,23 +68,40 @@ func _ready() -> void:
 	_xp_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bottom.add_child(_xp_label)
 	bottom.add_child(UiKit.button("세이브 초기화", func() -> void: reset_requested.emit()))
-	_start_btn = UiKit.button("작업 개시", func() -> void: start_day_requested.emit())
-	_start_btn.custom_minimum_size = Vector2(180, 40)
-	bottom.add_child(_start_btn)
+	_close_btn = UiKit.button("닫기 (Esc)", close)
+	_close_btn.custom_minimum_size = Vector2(180, 40)
+	bottom.add_child(_close_btn)
 
 	EventBus.resources_changed.connect(_refresh_if_visible)
 	EventBus.progression_changed.connect(_refresh_if_visible)
 	visible = false
 
 
-func open(summary_text: String) -> void:
+func _unhandled_input(event: InputEvent) -> void:
+	if visible and event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		close()
+
+
+## 메뉴 상단에 표시할 최근 보고(하루 결산 등)
+func set_summary(summary_text: String) -> void:
 	_summary.text = summary_text
+
+
+func open() -> void:
 	visible = true
 	refresh()
 
 
+func is_open() -> bool:
+	return visible
+
+
 func close() -> void:
+	if not visible:
+		return
 	visible = false
+	closed.emit()
 
 
 func _refresh_if_visible() -> void:
@@ -92,8 +110,6 @@ func _refresh_if_visible() -> void:
 
 
 func refresh() -> void:
-	_start_btn.text = "작업 개시 (DAY %d)" % (GameState.day + 1)
-	_start_btn.disabled = GameState.building_done
 	var res_parts: PackedStringArray = []
 	for id in Res.ALL:
 		res_parts.append("%s %d" % [Res.NAMES[id], GameState.get_res(id)])

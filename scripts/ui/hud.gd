@@ -4,6 +4,7 @@ extends CanvasLayer
 
 const LOG_LINES := 5
 const LOG_LIFETIME := 6.0
+const LOG_WIDTH := 340.0  # 하단 중앙 에너지 바(420px)와 겹치지 않는 폭
 
 var player: Player
 var building: Building
@@ -68,7 +69,7 @@ func _ready() -> void:
 	_hint_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 80)
 
 	_log_box = VBoxContainer.new()
-	_log_box.custom_minimum_size.x = 520
+	_log_box.custom_minimum_size.x = LOG_WIDTH
 	_log_box.alignment = BoxContainer.ALIGNMENT_END
 	_log_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_log_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -89,7 +90,7 @@ func push_log(text: String) -> void:
 		return
 	var l := UiKit.label("[AI 부관] " + text, 15, Color(0.6, 0.9, 1.0))
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size.x = 520
+	l.custom_minimum_size.x = LOG_WIDTH
 	_log_box.add_child(l)
 	while _log_box.get_child_count() > LOG_LINES:
 		_log_box.get_child(0).free()
@@ -111,8 +112,9 @@ func _process(_delta: float) -> void:
 	if GameState.current_floor >= 0 and building != null:
 		floor_text = "%dF  철거 %d%% (목표 %d%%)" % [GameState.current_floor + 1,
 			int(building.floor_progress(GameState.current_floor) * 100.0), int(Balance.FLOOR_CLEAR_RATIO * 100.0)]
-	_info_label.text = "DAY %d\n%s\n누적 철거량 %.1f / 다음 영감 %.1f\n철거 경험치 %.1f\n무기: %s" % [
-		GameState.day, floor_text, GameState.demolition_total, GameState.next_card_threshold(),
+	var day_text := ("DAY %d" % GameState.day) if player != null and player.working else ("캠프 — 다음 작업 DAY %d" % (GameState.day + 1))
+	_info_label.text = "%s\n%s\n누적 철거량 %.1f / 다음 영감 %.1f\n철거 경험치 %.1f\n무기: %s" % [
+		day_text, floor_text, GameState.demolition_total, GameState.next_card_threshold(),
 		GameState.demolition_xp, WeaponDB.get_weapon(GameState.equipped_weapon)["name"]]
 
 	var lines: PackedStringArray = []
@@ -123,7 +125,9 @@ func _process(_delta: float) -> void:
 	_res_label.text = "\n".join(lines)
 
 	var prompt := ""
-	if player != null and player.nearby_interactable != null and player.nearby_interactable.has_method("prompt_text"):
+	if player != null and player.aim_clickable != null:
+		prompt = player.aim_clickable.click_prompt()
+	elif player != null and player.nearby_interactable != null and player.nearby_interactable.has_method("prompt_text"):
 		prompt = player.nearby_interactable.prompt_text()
 	_prompt_label.text = prompt
 	_hint_label.text = hint_text

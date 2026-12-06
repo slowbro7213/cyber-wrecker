@@ -7,27 +7,29 @@ const JUMP_VELOCITY := 4.5
 const GRAVITY := 14.0
 const MOUSE_SENS := 0.0025
 const INTERACT_DIST := 2.2
-const LAYER := 4
+const CLICK_RANGE := 4.0
 
 var head: Node3D
 var camera: Camera3D
 var attack: AttackController
 var drones: DroneController
 var weapon_view: MeshInstance3D
+var headlamp: SpotLight3D
 
 var controls_enabled := false
 var working := false          # 건물 내부 작업 중
 var respawn_point := Vector3.ZERO
 var fall_limit_y := -10.0
-var nearby_interactable: Node = null
+var nearby_interactable: Node = null   # E 키 근접 상호작용 (기록물)
+var aim_clickable: Node = null         # 화면 중앙 조준 중인 좌클릭 대상
 
 var _shake := 0.0
 
 
 func _ready() -> void:
 	add_to_group("player")
-	collision_layer = LAYER
-	collision_mask = 1 | Destructible.LAYER
+	collision_layer = Layers.PLAYER
+	collision_mask = Layers.WORLD | Layers.DESTRUCTIBLE
 
 	var col := CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
@@ -45,12 +47,13 @@ func _ready() -> void:
 	camera.near = 0.05
 	head.add_child(camera)
 	# 로봇 헤드램프 (건물 내부 조명)
-	var lamp := SpotLight3D.new()
-	lamp.spot_range = 14.0
-	lamp.spot_angle = 50.0
-	lamp.light_energy = 2.0
-	lamp.light_color = Color(1.0, 0.95, 0.85)
-	camera.add_child(lamp)
+	headlamp = SpotLight3D.new()
+	headlamp.spot_range = 14.0
+	headlamp.spot_angle = 50.0
+	headlamp.light_energy = 2.0
+	headlamp.light_color = Color(1.0, 0.95, 0.85)
+	headlamp.visible = false
+	camera.add_child(headlamp)
 
 	weapon_view = MeshInstance3D.new()
 	camera.add_child(weapon_view)
@@ -73,6 +76,7 @@ func set_active(active: bool, is_working: bool) -> void:
 	working = is_working and active
 	attack.enabled = working
 	drones.enabled = working
+	headlamp.visible = working
 	velocity = Vector3.ZERO
 
 
@@ -92,6 +96,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		head.rotation.x = clampf(head.rotation.x, deg_to_rad(-89), deg_to_rad(89))
 	elif event.is_action_pressed("interact") and nearby_interactable != null:
 		nearby_interactable.interact()
+	elif event.is_action_pressed("primary") and try_click():
+		get_viewport().set_input_as_handled()
 
 
 func _physics_process(delta: float) -> void:
@@ -108,6 +114,7 @@ func _physics_process(delta: float) -> void:
 		velocity.x = 0.0
 		velocity.z = 0.0
 	move_and_slide()
+	_update_aim_clickable()
 	# 외벽을 부수고 떨어진 경우 복귀
 	if global_position.y < fall_limit_y:
 		teleport(respawn_point)
@@ -147,6 +154,30 @@ func _update_interactable() -> void:
 		if d < best:
 			best = d
 			nearby_interactable = n
+
+
+## 조준 중인 좌클릭 대상을 클릭. 대상이 있었으면 true.
+func try_click() -> bool:
+	if not controls_enabled or aim_clickable == null:
+		return false
+	aim_clickable.click()
+	return true
+
+
+## 화면 중앙 레이로 좌클릭 대상 탐색. 벽 등 월드에 가려지면 대상 없음.
+func _update_aim_clickable() -> void:
+	aim_clickable = null
+	if not controls_enabled:
+		return
+	var from := camera.global_position
+	var to := from - camera.global_transform.basis.z * CLICK_RANGE
+	var q := PhysicsRayQueryParameters3D.create(from, to, Layers.WORLD | Layers.DESTRUCTIBLE | Layers.CLICKABLE, [get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty():
+		return
+	var col: Object = hit["collider"]
+	if col is CollisionObject3D and ((col as CollisionObject3D).collision_layer & Layers.CLICKABLE) != 0 and col.has_method("click"):
+		aim_clickable = col
 
 
 func _refresh_weapon_view() -> void:

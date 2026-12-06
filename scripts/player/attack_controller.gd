@@ -36,7 +36,7 @@ func _update_aim() -> void:
 	var space := _player.get_world_3d().direct_space_state
 	var from := _camera.global_position
 	var to := from - _camera.global_transform.basis.z * GameState.stat("attack_range")
-	var q := PhysicsRayQueryParameters3D.create(from, to, 1 | Destructible.LAYER, [_player.get_rid()])
+	var q := PhysicsRayQueryParameters3D.create(from, to, Layers.WORLD | Layers.DESTRUCTIBLE, [_player.get_rid()])
 	var hit := space.intersect_ray(q)
 	if hit.is_empty():
 		return
@@ -72,7 +72,7 @@ static func query_pieces(from_node: Node3D, center: Vector3, radius: float, max_
 	var params := PhysicsShapeQueryParameters3D.new()
 	params.shape = shape
 	params.transform = Transform3D(Basis.IDENTITY, center)
-	params.collision_mask = Destructible.LAYER
+	params.collision_mask = Layers.DESTRUCTIBLE
 	var out: Array[Destructible] = []
 	for r in from_node.get_world_3d().direct_space_state.intersect_shape(params, max_results):
 		var c: Object = r["collider"]

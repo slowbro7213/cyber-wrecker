@@ -144,14 +144,27 @@ func _test_gameplay_loop() -> void:
 	add_child(main)
 	await _frames(3)
 	check(main.state == main.State.CAMP, "시작 상태 = 캠프")
+	check(main.player.controls_enabled and not main.camp_menu.is_open(), "시작 시 메뉴 없이 자유 이동")
 
-	main._start_day()
-	check(main.state == main.State.OUTSIDE and GameState.day == 1, "작업 개시 → 야외, DAY 1")
+	# AI 부관 조준 → 좌클릭 → 캠프 메뉴
+	main.player.teleport(main.ADJUTANT_POS + Vector3(0, 0.2, 2.0))
+	main.player.rotation = Vector3.ZERO
+	main.player.head.rotation = Vector3.ZERO
+	await _physics_frames(3)
+	check(main.player.aim_clickable == main.adjutant, "AI 부관 조준 감지")
+	check(main.player.try_click(), "좌클릭 처리")
+	check(main.camp_menu.is_open() and not main.player.controls_enabled, "좌클릭 → 캠프 메뉴 열림, 조작 정지")
+	main.camp_menu.close()
+	check(not main.camp_menu.is_open() and main.player.controls_enabled, "메뉴 닫기 → 조작 복귀")
+	main.player.teleport(main.ADJUTANT_POS + Vector3(0, 0.2, 2.0))
+	main.player.rotation.y = PI
+	await _physics_frames(3)
+	check(main.player.aim_clickable == null, "부관을 보지 않으면 클릭 대상 없음")
 
-	# 현관 트리거로 진입 (물리 이벤트 경로 검증)
+	# 현관 트리거 진입 = 하루 시작 (물리 이벤트 경로 검증)
 	main.player.teleport(Vector3(0, 0.2, Building.depth() * 0.5 + 1.5))
 	await _physics_frames(5)
-	check(main.state == main.State.WORKING, "현관 진입 → 작업 상태")
+	check(main.state == main.State.WORKING and GameState.day == 1, "현관 진입 → 작업 상태, DAY 1")
 	check(main.player.global_position.y > Building.floor_surface_y(Balance.FLOOR_COUNT - 1) - 0.5, "최상층으로 이동")
 
 	# 천장을 바라보면 자동 공격
@@ -197,6 +210,8 @@ func _test_gameplay_loop() -> void:
 	GameState.consume_energy(1.0)
 	await _frames(2)
 	check(main.state == main.State.CAMP, "에너지 0 → 캠프 복귀")
+	check(main.player.controls_enabled and not main.camp_menu.is_open(), "복귀 후 메뉴 자동 오픈 없음, 자유 이동")
+	check(is_equal_approx(GameState.energy, GameState.stat("energy_max")), "캠프 복귀 시 충전")
 	check(FileAccess.file_exists(TEST_SAVE), "하루 종료 시 저장")
 
 	var snapshot := GameState.to_dict()

@@ -1,7 +1,7 @@
 class_name Crosshair
 extends Control
 ## 화면 중앙 조준점 + 공격 반경 원.
-## - 내부 작업 중: 흰 중심점 표시
+## - 플레이어 조작 가능 시(건물 안팎 모두): 흰 중심점 표시
 ## - 사거리 내 현재 층 구조물 조준: 공격 반경을 화면에 투영한 빨간 원
 ## - 조준 대상 없음: 희미한 회색 원 (기획서 미정 → 임시)
 
@@ -18,9 +18,12 @@ func _process(_delta: float) -> void:
 
 
 func _draw() -> void:
-	if player == null or not player.working:
+	if player == null or not player.controls_enabled:
 		return
 	var c := size * 0.5
+	if not player.working:
+		draw_circle(c, 3.0, Color(0.6, 0.9, 1.0) if player.aim_clickable != null else Color.WHITE)
+		return
 	var atk := player.attack
 	var cam := player.camera
 	if atk.aim_valid:

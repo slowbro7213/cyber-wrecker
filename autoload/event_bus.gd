@@ -1,3 +1,4 @@
+@warning_ignore_start("unused_signal")
 extends Node
 ## 전역 시그널 허브. 시스템 간 직접 참조를 줄이기 위해 사용.
 
