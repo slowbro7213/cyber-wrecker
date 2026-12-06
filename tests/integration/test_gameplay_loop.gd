@@ -158,7 +158,7 @@ func test_13_save_roundtrip_restores_progress() -> void:
 	assert_true(GameState.load_game(), "저장 파일 로드")
 	assert_eq(GameState.current_floor, _top - 1, "층 복원")
 	assert_has(GameState.destroyed_ids, _broken_id, "파괴 기록 복원")
-	assert_eq(GameState.demolition_total, float(snapshot["demolition_total"]), "철거량 복원")
+	assert_almost_eq(GameState.demolition_total, float(snapshot["demolition_total"]), 0.001, "철거량 복원 (JSON 부동소수 오차 허용)")
 
 
 # ---------------------------------------------------------------- helpers

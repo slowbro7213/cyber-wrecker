@@ -58,13 +58,16 @@ const PERCENT_STATS := ["crit_chance"]
 
 # ---------------------------------------------------------------- 건물
 const FLOOR_COUNT := 6            # 프로토타입 층수 (본편 목표 15층 내외)
-const FLOOR_HEIGHT := 2.8
+## 평면은 UnitPlanDB (서울 32평형 1세대/층). 여기에는 단면 치수와 분할 규칙만 둔다.
+const CEILING_HEIGHT := 2.3       # 바닥 → 천장 (천장고)
 const SLAB_THICKNESS := 0.2
+const FLOOR_HEIGHT := CEILING_HEIGHT + SLAB_THICKNESS  # 층고
 const WALL_THICKNESS := 0.2
-const CELL := 2.0                 # 천장 타일/벽 세그먼트 폭
-const BUILDING_CELLS_X := 8       # 16m
-const BUILDING_CELLS_Z := 5       # 10m
-const WALL_ROWS := 2              # 벽은 높이 방향 2분할
+const DOOR_HEIGHT := 2.1          # 문/큰 창 높이 (위는 인방 벽)
+const SILL_HEIGHT := 0.9          # 허리창 창대 높이
+const CEILING_TILE_MAX := 2.0     # 천장 타일 최대 한 변
+const WALL_SEG_MAX := 2.0         # 벽 조각 최대 폭
+const WALL_ROWS := 2              # 개구부 없는 벽은 높이 방향 2분할
 const PIECE_HP := 10
 ## 현재 층의 이 비율 이상을 부수면 나머지는 붕괴 처리되고 아래층으로 이동
 const FLOOR_CLEAR_RATIO := 0.9

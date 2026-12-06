@@ -73,7 +73,7 @@
 ```
 autoload/      EventBus(시그널 허브), GameState(영속 상태·규칙·저장)  ← 로드 순서: EventBus → GameState
 scripts/core/  Balance(수치), StatBlock(스탯 계산), Combat(피해/드랍)  ← 순수 로직, 노드 비의존
-scripts/data/  *DB — 정적 데이터 정의 (무기/스킬/카드/상점/기록물/대사/엔딩)
+scripts/data/  *DB — 정적 데이터 정의 (무기/스킬/카드/상점/기록물/대사/엔딩/세대 평면 UnitPlanDB)
 scripts/world/ Building, Destructible, Pickup, LoreItem, Fx
 scripts/player/Player, AttackController, DroneController
 scripts/ui/    Hud, Crosshair, CampMenu, CardPicker, TextPopup, UiKit
@@ -239,7 +239,8 @@ _private 메서드
 게임 규칙 관련 불변식:
 - 공격과 드론은 **`GameState.current_floor`에 속한 조각만** 대상으로 한다. 발밑 슬래브는 아래층 천장이다.
 - `destroyed_ids`에는 현재 층 것만 저장한다. 철거가 끝난 윗층은 아예 생성하지 않는다.
-- 조각 id(`f{층}_{c|w}_...`)는 레이아웃이 결정론적이라는 전제로 저장된다. **`_wall_layout()`의 순서를 바꾸면 기존 세이브와 호환되지 않으므로** `SAVE_VERSION`을 올리고 마이그레이션한다.
+- 조각 id(`f{층}_c_{사각형}_{x}_{z}`, `f{층}_w_{벽}_{열}_{행}`)는 평면이 결정론적이라는 전제로 저장된다. **`UnitPlanDB.FOOTPRINT`/`WALLS`의 순서나 개구부, `Building`의 분할 규칙(`CEILING_TILE_MAX`, `WALL_SEG_MAX`, 세로 구성)을 바꾸면 기존 세이브와 호환되지 않으므로** `SAVE_VERSION`을 올리고 `GameState.from_dict`에 마이그레이션을 넣는다 (v1→v2: 파괴 기록만 버리고 층 진행은 유지).
+- 세대 평면(32평형, ㄴ자, 천장고 2.3m)은 `UnitPlanDB`에 데이터로 둔다. 벽은 축 정렬 중심선 `a→b`(a<b)이고, 개구부는 `at`(축 좌표)·`w`·`type`(door/window/sliding)으로 적는다. 실(ROOMS)과 기록물 위치는 평면 안이어야 한다 (`tests/unit/test_unit_plan.gd`가 검증).
 - 피해량은 정수다 (`Combat.roll_hit`). 기본 피해가 0보다 크면 최소 1이다.
 - 충돌 레이어(`Layers`): 1 = `WORLD`, 2 = `DESTRUCTIBLE`, 3(값 4) = `PLAYER`, 4(값 8) = `CLICKABLE`. 좌클릭 대상의 규약은 `CLICKABLE` 레이어 + `click()` + `click_prompt()`이다 (예: `AdjutantNpc`).
 - 좌클릭 입력은 `Player.try_click()`에서 처리한다. 헤드리스 환경에서는 마우스를 캡처할 수 없으므로, 테스트에서는 `try_click()`을 직접 호출한다.

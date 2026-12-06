@@ -1,7 +1,7 @@
 class_name Building
 extends Node3D
-## 철거 대상 아파트 1개 동. 벽식 구조를 절차적으로 생성한다.
-## - 층 f 의 바닥면 y = f * FLOOR_HEIGHT, 천장 슬래브는 층 상단.
+## 철거 대상 아파트 1개 동. 층마다 UnitPlanDB 평면(32평형 1세대)을 벽식 구조로 생성한다.
+## - 층 f 의 바닥면 y = f * FLOOR_HEIGHT, 천장 슬래브 하단 = 바닥 + CEILING_HEIGHT.
 ## - 층 f 의 천장 = 층 f+1 의 바닥. 플레이어는 위층부터 천장 → 벽 → 아래층 순으로 철거.
 ## - 이미 철거 완료된 층(> current_floor)은 생성하지 않는다.
 
@@ -38,11 +38,11 @@ func build() -> void:
 
 # ---------------------------------------------------------------- 좌표 헬퍼
 static func width() -> float:
-	return Balance.CELL * Balance.BUILDING_CELLS_X
+	return UnitPlanDB.bounds().size.x
 
 
 static func depth() -> float:
-	return Balance.CELL * Balance.BUILDING_CELLS_Z
+	return UnitPlanDB.bounds().size.y
 
 
 static func floor_surface_y(f: int) -> float:
@@ -50,7 +50,8 @@ static func floor_surface_y(f: int) -> float:
 
 
 func floor_spawn(f: int) -> Vector3:
-	return global_position + Vector3(-2.0, floor_surface_y(f) + 0.2, 1.0)
+	var p := UnitPlanDB.SPAWN
+	return global_position + Vector3(p.x, floor_surface_y(f) + 0.2, p.y)
 
 
 func floor_progress(f: int) -> float:
@@ -93,58 +94,102 @@ func _build_floor(f: int) -> void:
 	_alive[f] = []
 	_totals[f] = 0
 	var y0 := floor_surface_y(f)
-	var H := Balance.FLOOR_HEIGHT
-	var S := Balance.SLAB_THICKNESS
-	var C := Balance.CELL
-	var hw := width() * 0.5
-	var hd := depth() * 0.5
-
-	# 천장 슬래브 타일
-	for ix in Balance.BUILDING_CELLS_X:
-		for iz in Balance.BUILDING_CELLS_Z:
-			var pos := Vector3(-hw + C * (ix + 0.5), y0 + H - S * 0.5, -hd + C * (iz + 0.5))
-			_add_piece(f, "f%d_c_%d_%d" % [f, ix, iz], "ceiling", pos, Vector3(C, S, C))
-
-	# 벽 세그먼트 (높이 방향 WALL_ROWS 분할)
-	var wall_h := (H - S) / Balance.WALL_ROWS
-	var segs := _wall_layout()
-	for si in segs.size():
-		var seg: Dictionary = segs[si]
-		var p: Vector2 = seg["p"]
-		var seg_size := Vector3(C, wall_h, Balance.WALL_THICKNESS) if seg["ax"] else Vector3(Balance.WALL_THICKNESS, wall_h, C)
-		for r in Balance.WALL_ROWS:
-			var mats: Array = seg["m"]
-			var pos := Vector3(p.x, y0 + wall_h * (r + 0.5), p.y)
-			_add_piece(f, "f%d_w_%d_%d" % [f, si, r], mats[mini(r, mats.size() - 1)], pos, seg_size)
+	var slab_y := y0 + Balance.CEILING_HEIGHT + Balance.SLAB_THICKNESS * 0.5
+	for piece in ceiling_layout():
+		var r: Rect2 = piece["rect"]
+		var c := r.get_center()
+		_add_piece(f, "f%d_c_%s" % [f, piece["key"]], "ceiling", Vector3(c.x, slab_y, c.y),
+			Vector3(r.size.x, Balance.SLAB_THICKNESS, r.size.y))
+	for piece in wall_layout():
+		var along: float = piece["len"]
+		var on_x: bool = piece["on_x"]
+		var h: float = piece["y1"] - piece["y0"]
+		var c: Vector2 = piece["center"]
+		var box := Vector3(along, h, Balance.WALL_THICKNESS) if on_x else Vector3(Balance.WALL_THICKNESS, h, along)
+		_add_piece(f, "f%d_w_%s" % [f, piece["key"]], piece["mat"],
+			Vector3(c.x, y0 + (piece["y0"] + piece["y1"]) * 0.5, c.y), box)
 
 
-## 세대 배치 (평면). ax=true 면 x축 방향 벽. m = [아래 행 재질, 위 행 재질]
-func _wall_layout() -> Array:
-	var segs := []
-	var C := Balance.CELL
-	var hw := width() * 0.5
-	var hd := depth() * 0.5
-	# 외벽 (앞/뒤: 창문 포함)
-	for ix in Balance.BUILDING_CELLS_X:
-		var x := -hw + C * (ix + 0.5)
-		var top := "window" if ix % 2 == 0 else "wall"
-		segs.append({"p": Vector2(x, hd), "ax": true, "m": ["wall", top]})
-		segs.append({"p": Vector2(x, -hd), "ax": true, "m": ["wall", top]})
-	# 외벽 (측면)
-	for iz in Balance.BUILDING_CELLS_Z:
-		var z := -hd + C * (iz + 0.5)
-		segs.append({"p": Vector2(-hw, z), "ax": false, "m": ["wall", "wall"]})
-		segs.append({"p": Vector2(hw, z), "ax": false, "m": ["wall", "wall"]})
-	# 복도 벽 (z = -1), 홀수 칸은 현관문
-	for ix in Balance.BUILDING_CELLS_X:
-		var x := -hw + C * (ix + 0.5)
-		segs.append({"p": Vector2(x, -1.0), "ax": true, "m": ["door", "wall"] if ix % 2 == 1 else ["wall", "wall"]})
-	# 세대 간 내력벽 (x = -4, 0, 4), z 중앙 칸은 방문
-	for wx in [-4.0, 0.0, 4.0]:
-		for iz in Balance.BUILDING_CELLS_Z:
-			var z := -hd + C * (iz + 0.5)
-			segs.append({"p": Vector2(wx, z), "ax": false, "m": ["door", "wall"] if iz == 3 else ["wall", "wall"]})
-	return segs
+## 천장 슬래브 타일 목록 (층과 무관한 평면 정보). key 는 조각 id 접미사.
+## 각 직사각형을 CEILING_TILE_MAX 이하의 균등 타일로 나눈다.
+static func ceiling_layout() -> Array:
+	var out := []
+	for ri in UnitPlanDB.FOOTPRINT.size():
+		var r: Rect2 = UnitPlanDB.FOOTPRINT[ri]
+		var nx := ceili(r.size.x / Balance.CEILING_TILE_MAX - 0.001)
+		var nz := ceili(r.size.y / Balance.CEILING_TILE_MAX - 0.001)
+		var t := Vector2(r.size.x / nx, r.size.y / nz)
+		for ix in nx:
+			for iz in nz:
+				out.append({"key": "%d_%d_%d" % [ri, ix, iz],
+					"rect": Rect2(r.position + Vector2(t.x * ix, t.y * iz), t)})
+	return out
+
+
+## 벽 조각 목록 (층과 무관한 평면 정보).
+## 벽 선분을 [솔리드 구간 | 개구부] 로 자르고, 각 구간을 WALL_SEG_MAX 이하 폭의 열로 나눈 뒤
+## 열마다 세로 구성(_vertical_profile)으로 조각을 만든다. key = "벽_열_행".
+static func wall_layout() -> Array:
+	var out := []
+	for wi in UnitPlanDB.WALLS.size():
+		var wall: Dictionary = UnitPlanDB.WALLS[wi]
+		var a: Vector2 = wall["a"]
+		var b: Vector2 = wall["b"]
+		var on_x := is_equal_approx(a.y, b.y)  # z 고정 → x 방향으로 뻗은 벽
+		var s0 := a.x if on_x else a.y
+		var s1 := b.x if on_x else b.y
+		var fixed := a.y if on_x else a.x
+		var col := 0
+		for span in _wall_spans(s0, s1, wall["openings"]):
+			var span_len: float = span["s1"] - span["s0"]
+			var n := ceili(span_len / Balance.WALL_SEG_MAX - 0.001)
+			var w := span_len / n
+			for i in n:
+				var mid: float = span["s0"] + w * (i + 0.5)
+				var center := Vector2(mid, fixed) if on_x else Vector2(fixed, mid)
+				var profile := _vertical_profile(span["type"])
+				for row in profile.size():
+					var part: Array = profile[row]
+					out.append({"key": "%d_%d_%d" % [wi, col, row], "mat": part[0],
+						"y0": part[1], "y1": part[2], "center": center, "len": w, "on_x": on_x})
+				col += 1
+	return out
+
+
+## 벽 선분 [s0, s1] 을 개구부 기준으로 구간 분할. type "solid" 또는 개구부 type.
+static func _wall_spans(s0: float, s1: float, openings: Array) -> Array:
+	var sorted := openings.duplicate()
+	sorted.sort_custom(func(p: Dictionary, q: Dictionary) -> bool: return p["at"] < q["at"])
+	var spans := []
+	var cursor := s0
+	for o in sorted:
+		var o0: float = o["at"] - o["w"] * 0.5
+		var o1: float = o["at"] + o["w"] * 0.5
+		if o0 - cursor > 0.05:
+			spans.append({"s0": cursor, "s1": o0, "type": "solid"})
+		spans.append({"s0": o0, "s1": o1, "type": o["type"]})
+		cursor = o1
+	if s1 - cursor > 0.05:
+		spans.append({"s0": cursor, "s1": s1, "type": "solid"})
+	return spans
+
+
+## 구간 종류별 세로 구성: [[재질, 바닥 기준 y0, y1], ...]
+static func _vertical_profile(type: String) -> Array:
+	var ch := Balance.CEILING_HEIGHT
+	match type:
+		"door":
+			return [["door", 0.0, Balance.DOOR_HEIGHT], ["wall", Balance.DOOR_HEIGHT, ch]]
+		"window":
+			return [["wall", 0.0, Balance.SILL_HEIGHT], ["window", Balance.SILL_HEIGHT, Balance.DOOR_HEIGHT],
+				["wall", Balance.DOOR_HEIGHT, ch]]
+		"sliding":
+			return [["window", 0.0, Balance.DOOR_HEIGHT], ["wall", Balance.DOOR_HEIGHT, ch]]
+	var rows := []
+	var rh := ch / Balance.WALL_ROWS
+	for r in Balance.WALL_ROWS:
+		rows.append(["wall", rh * r, rh * (r + 1)])
+	return rows
 
 
 func _add_piece(f: int, id: String, mat_id: String, pos: Vector3, box_size: Vector3) -> void:
