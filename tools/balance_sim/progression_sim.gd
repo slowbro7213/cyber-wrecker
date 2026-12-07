@@ -226,7 +226,8 @@ func _buy_skills_cheapest() -> void:
 		var best_cost := INF
 		for node in SkillTreeDB.all_nodes():
 			var c := float(node["cost"])
-			if not skills.has(node["id"]) and SkillTreeDB.is_unlocked(node["id"], skills) 					and c <= demolition_xp and c < best_cost:
+			if not skills.has(node["id"]) and SkillTreeDB.is_unlocked(node["id"], skills) \
+					and c <= demolition_xp and c < best_cost:
 				best = node["id"]
 				best_cost = c
 		if best.is_empty():

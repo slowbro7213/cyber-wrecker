@@ -268,15 +268,15 @@ func test_10_clearing_floor_descends() -> void:
 	assert_eq(_main.building.core.elevator.stop_floor, _top - 1, "사라진 층에 있던 카는 새 작업층으로")
 
 
-func test_11_inspiration_card_pick_unpauses() -> void:
-	var picked := false
-	while _main.card_picker.is_open():
-		_main.card_picker._on_pick(_main.card_picker._offer[0])
-		picked = true
-		await wait_process_frames(2)
-	if picked:
-		assert_gt(GameState.cards_taken.size(), 0, "영감 카드 선택")
-	assert_false(get_tree().paused, "카드 선택 후 일시정지 해제")
+func test_11_inspiration_card_waits_until_day_end() -> void:
+	# 작업 중 카드 조건 도달 → 바로 띄우지 않음 (하루 종료 때 결과 팝업 직전에)
+	assert_eq(_main.state, _main.State.WORKING)
+	var need := GameState.next_card_threshold() - GameState.demolition_total
+	GameState.add_demolition(need + 0.1)
+	await wait_process_frames(3)
+	assert_gt(GameState.pending_card_offers(), 0, "영감 카드 대기")
+	assert_false(_main.card_picker.is_open(), "작업 중에는 카드 화면이 뜨지 않음")
+	assert_false(get_tree().paused, "작업 계속")
 
 
 func test_12_energy_depleted_shows_report_then_returns_to_camp() -> void:
@@ -288,8 +288,17 @@ func test_12_energy_depleted_shows_report_then_returns_to_camp() -> void:
 	GameState.energy = 0.01
 	GameState.consume_energy(1.0)
 	await wait_process_frames(2)
-	# 에너지 0 → 저장 + 결과 팝업 (아직 캠프로 가지 않음)
-	assert_eq(_main.state, _main.State.REPORT, "에너지 0 → 결과 화면")
+	# 에너지 0 → 대기 중인 영감 카드 먼저 (결과 팝업은 아직)
+	assert_eq(_main.state, _main.State.REPORT, "에너지 0 → 하루 종료 진행")
+	assert_true(_main.card_picker.is_open(), "결과 팝업 직전에 영감 카드 화면")
+	assert_false(_main.day_report.is_open(), "카드를 고르기 전에는 결과 팝업 없음")
+	var taken_before := GameState.cards_taken.size()
+	while _main.card_picker.is_open():
+		_main.card_picker._on_pick(_main.card_picker._offer[0])
+		await wait_process_frames(3)
+	assert_gt(GameState.cards_taken.size(), taken_before, "영감 카드 선택")
+	assert_eq(GameState.pending_card_offers(), 0, "대기 카드 모두 선택")
+	# 카드를 다 고르면 저장 + 결과 팝업 (아직 캠프로 가지 않음)
 	assert_true(_main.day_report.is_open(), "결과 팝업 열림")
 	assert_true(get_tree().paused, "결과 팝업 중 일시정지")
 	assert_file_exists(GameState.save_path)

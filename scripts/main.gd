@@ -6,7 +6,8 @@ extends Node3D
 ##   ├─ 제조기 좌클릭 → 무기 제조 메뉴 (스킬 '제조술' 습득 후)
 ##   └─ 1층 로비 엘리베이터 앞 진입 → 작업층 엘리베이터 앞으로 이동 + 하루 시작 → WORKING ──에너지 0──▶ REPORT
 ##                                    └──전 층 철거──▶ ENDING
-## REPORT(저장 후 결과 팝업, 일시정지) ─[캠프 복귀]→ CAMP (충전)
+## REPORT: 대기 중인 영감 카드 선택 → 저장 → 결과 팝업(일시정지) ─[캠프 복귀]→ CAMP (충전)
+## 영감 카드는 작업 도중 조건을 채워도 바로 띄우지 않고 하루가 끝날 때(결과 팝업 직전) 띄운다.
 ## ESC(자유 이동 중) → PauseMenu: SceneTree 일시정지 (상태와 무관한 오버레이)
 
 enum State { CAMP, WORKING, REPORT, ENDING }
@@ -34,6 +35,7 @@ var pause_menu: PauseMenu
 
 var _low_energy_warned := false
 var _day_end_line := ""   # 하루 종료 부관 한마디 (결과 팝업·캠프 결산에 같이 씀)
+var _announced_offers := 0  # 작업 중 HUD 에 알린 대기 카드 수
 
 
 func _ready() -> void:
@@ -90,7 +92,7 @@ func _ready() -> void:
 	pause_menu.resumed.connect(_on_modal_closed)
 	pause_menu.quit_requested.connect(_quit_game)
 	EventBus.energy_depleted.connect(_end_day)
-	EventBus.card_offer_requested.connect(_try_show_cards)
+	EventBus.card_offer_requested.connect(_on_card_offer_requested)
 	EventBus.lore_opened.connect(_on_lore_opened)
 	EventBus.damage_dealt.connect(_on_damage_dealt)
 	EventBus.floor_cleared.connect(_on_floor_cleared)
@@ -191,14 +193,26 @@ func _start_work() -> void:
 	_say("enter_building")
 
 
-## 에너지 0: 저장 후 결과 팝업 (REPORT). 캠프 이동은 팝업의 [캠프 복귀]에서.
+## 에너지 0 → REPORT: 대기 중인 영감 카드를 먼저 고르고(_continue_day_end), 저장 후 결과 팝업.
+## 캠프 이동은 결과 팝업의 [캠프 복귀]에서.
 func _end_day() -> void:
 	if state != State.WORKING:
 		return
 	state = State.REPORT
 	player.set_active(false, false)
+	_announced_offers = 0
 	_day_end_line = AdjutantLines.pick("day_end", GameState.rng)
 	EventBus.adjutant_message.emit(_day_end_line)
+	_continue_day_end()
+
+
+## 하루 종료 진행: 카드가 남았으면 카드 선택(닫히면 다시 여기로), 다 고르면 저장 + 결과 팝업
+func _continue_day_end() -> void:
+	if state != State.REPORT or card_picker.is_open() or day_report.is_open():
+		return
+	if GameState.pending_card_offers() > 0:
+		card_picker.open()
+		return
 	GameState.end_day()
 	day_report.open(GameState.day_report(), _day_end_line)
 
@@ -260,11 +274,24 @@ func _reset_save() -> void:
 
 
 # ================================================================ 모달
+## 캠프에서 대기 카드 표시 (작업 중에는 하루 종료 때로 미룬다, 하루 종료 때는 _continue_day_end 가 띄운다)
 func _try_show_cards() -> void:
-	if state == State.ENDING or state == State.REPORT or card_picker.is_open() or popup.is_open() 			or pause_menu.is_open() or day_report.is_open():
+	if state != State.CAMP or card_picker.is_open() or popup.is_open() or pause_menu.is_open() \
+			or day_report.is_open():
 		return
 	if GameState.pending_card_offers() > 0:
 		card_picker.open()
+
+
+## 영감 카드 조건 도달: 작업 중이면 HUD 로 알리기만 하고 하루 종료 때 고른다
+func _on_card_offer_requested() -> void:
+	if state == State.WORKING:
+		var n := GameState.pending_card_offers()
+		if n > _announced_offers:
+			_announced_offers = n
+			hud.push_log("영감 카드 %d장 확보 — 작업 종료 후 선택합니다." % n)
+		return
+	_try_show_cards()
 
 
 func _on_lore_opened(entry: Dictionary) -> void:
@@ -275,6 +302,10 @@ func _on_lore_opened(entry: Dictionary) -> void:
 func _on_modal_closed() -> void:
 	if state == State.ENDING:
 		_reset_save()
+		return
+	if state == State.REPORT:
+		# 하루 종료 중: 다음 카드 또는 결과 팝업
+		_continue_day_end.call_deferred()
 		return
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if _is_station_menu_open() else Input.MOUSE_MODE_CAPTURED
 	# 대기 중인 카드가 더 있으면 연속 표시
