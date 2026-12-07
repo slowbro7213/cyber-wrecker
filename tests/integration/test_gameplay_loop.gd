@@ -54,7 +54,7 @@ func test_03_click_adjutant_opens_camp_menu() -> void:
 	assert_true(_main.player.try_click(), "좌클릭 처리")
 	assert_true(_main.camp_menu.is_open(), "좌클릭 → 캠프 메뉴 열림")
 	await wait_process_frames(3)
-	assert_true(_main.camp_menu.is_skill_scroll_at_bottom(), "스킬트리 스크롤은 맨 아래(Level 1)에서 시작")
+	assert_true(_main.camp_menu.skill_view().is_showing_all(), "스킬트리는 전체(Level 1~12)가 보이는 최대 축소로 시작")
 	assert_false(_main.player.controls_enabled, "메뉴 중 조작 정지")
 	_main.camp_menu.close()
 	assert_false(_main.camp_menu.is_open(), "메뉴 닫힘")

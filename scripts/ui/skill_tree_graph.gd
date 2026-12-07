@@ -24,6 +24,9 @@ const EDGE_ON := Color(0.45, 0.9, 0.55)
 const EDGE_OPEN := Color(0.75, 0.75, 0.72)
 const EDGE_OFF := Color(0.3, 0.3, 0.33)
 
+## true 면 노드 클릭(습득)을 무시한다. 보기 창(SkillTreeView)이 드래그를 끝낸 놓기에서 잠깐 켠다.
+var press_blocked := false
+
 var _tooltip: SkillTooltip
 var _slots := {}            # id -> Vector2(열, 행)
 var _buttons := {}          # id -> Button (스킬 노드)
@@ -248,6 +251,8 @@ static func _box(bg: Color, border: Color) -> StyleBoxFlat:
 
 
 func _on_node_pressed(id: String) -> void:
+	if press_blocked:
+		return
 	if GameState.can_buy_skill(id):
 		GameState.buy_skill(id)
 

@@ -54,7 +54,7 @@
 - 에너지: 기본 100. 초당 2.0씩 상시 소모되고, 공격할 때마다 추가로 소모된다. **0이 되면 하루가 끝난다.** 대기 중인 영감 카드를 먼저 고르고(작업 도중 조건을 채워도 카드는 이때 뜬다), 저장 후 결과 팝업(이번 철거량, 누적 철거량, 획득·보유 철거 경험치, 천장/벽/창문/문 파괴 수, 습득 자원, 현재 보유 자원 전체)이 뜨고, [캠프 복귀]를 누르면 캠프로 간다. 게임오버는 없다.
 - 하루가 끝나면 캠프에서 스킬트리(철거 경험치 소모), AI 부관 청구(자원 소모), 무기 제조(자원 소모, 제조술 필요)를 한다.
 - 누적 철거량이 일정 값을 넘으면 영감 카드 3장이 나오고, 반드시 1장을 고른다. 자원을 써서 다시 뽑을 수 있다.
-- 스킬트리는 **Level 1 ~ 12의 트리 노드 그래프**다. Level 1은 루트 스킬 1개(액츄에이터 안정성 강화)이고, 노드마다 선행 노드(`parents`, 하나 이상)를 **모두** 습득해야 열린다 (첫 선행은 바로 아래 레벨, 나머지는 더 아래 아무 레벨). 효과는 노드마다 독립이다. UI는 모서리가 둥근 정사각형 노드(글자 없음, 추후 아이콘, 빈 레벨 칸도 글자 없음) + 연결선이고, Level 1이 맨 아래인 아래→위 배치다(열면 스크롤이 맨 아래).  마우스를 올리면 큰 설명창(스킬명 + 간략 설명 + 능력치 + 비용)이 뜬다.
+- 스킬트리는 **Level 1 ~ 12의 트리 노드 그래프**다. Level 1은 루트 스킬 1개(액츄에이터 안정성 강화)이고, 노드마다 선행 노드(`parents`, 하나 이상)를 **모두** 습득해야 열린다 (첫 선행은 바로 아래 레벨, 나머지는 더 아래 아무 레벨). 효과는 노드마다 독립이다. UI는 모서리가 둥근 정사각형 노드(글자 없음, 추후 아이콘, 빈 레벨 칸도 글자 없음) + 연결선이고, Level 1이 맨 아래인 아래→위 배치다. 스크롤 대신 **마우스 휠(또는 오른쪽 막대)로 확대/축소**하고, 확대 상태에서는 좌클릭 드래그로 이동한다. 최대로 축소하면 Level 1~12 전체가 창에 들어오고, 메뉴를 열면 이 상태로 시작한다.  마우스를 올리면 큰 설명창(스킬명 + 간략 설명 + 능력치 + 비용)이 뜬다.
 - 공격 속성 기본값: 피해량 0(정수), 치명타 1.0%, 치명타 배수 2.0, 빗맞을 확률 10%(조각마다 따로 판정, 약점 적중 시 절반, 빗나가면 "빗나감!" 표시, 장비별 증감 가능), 드론 빗맞을 확률 15%(별도 스탯), 충격파(스킬로 개방: 치명타 시 확률 발동, 공격 반경 ×10 구 안의 현재 층 조각 전부에 기본 피해 5%), 공격 속도 1.2/s, 반경 1.5 → **0.4로 조정**(사용자 결정, 오함마로 벽이 한꺼번에 깨지지 않게), 사거리 5.0, 공격당 에너지 3.0
 - 자원 가치(골재 환산): 철근 5, 목재 10, 구리 100, 유리 500, 고무 1000
   - 골재·철근(일반): 아이템, 에너지 충전/확장, 무기 강화
@@ -76,7 +76,7 @@ scripts/core/  Balance(수치), StatBlock(스탯 계산), Combat(피해/드랍),
 scripts/data/  *DB — 정적 데이터 정의 (무기/스킬/카드/상점/기록물/대사/힌트/엔딩/동 평면 BuildingPlanDB/세대 평면 UnitPlanDB)
 scripts/world/ Building, BuildingCore, Elevator, ClickPanel, StaticGeo, Destructible, Pickup, LoreItem, Fx, AdjutantNpc, Fabricator
 scripts/player/Player, AttackController, DroneController, OverclockController
-scripts/ui/    Hud, Crosshair, CampMenu, SkillTreeGraph, SkillTooltip, WeaponCraftMenu, DayReportPopup, CardPicker, TextPopup, UiKit
+scripts/ui/    Hud, Crosshair, CampMenu, SkillTreeView, SkillTreeGraph, SkillTooltip, WeaponCraftMenu, DayReportPopup, CardPicker, TextPopup, UiKit
 scripts/main.gd 하루 사이클 상태 머신 + 씬 조립
 tests/         GUT 테스트 — unit/(순수 로직), integration/(하루 사이클 흐름), hooks/(세이브·설정 경로 격리)
 tools/balance_sim/  밸런스 시뮬레이터 (개발 도구, 게임 빌드에 포함하지 않음) — §8

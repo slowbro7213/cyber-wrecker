@@ -11,7 +11,7 @@ var _summary: Label
 var _xp_label: Label
 var _skill_graph: SkillTreeGraph
 var _skill_tooltip: SkillTooltip
-var _skill_scroll: ScrollContainer
+var _skill_view: SkillTreeView
 var _shop_box: VBoxContainer
 var _status_label: Label         # 왼쪽 열: 로봇 스탯
 var _status_side_label: Label    # 오른쪽 열: 철거 드론 + 진행
@@ -46,22 +46,19 @@ func _ready() -> void:
 	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(tabs)
 
-	# 스킬트리는 Level 1 이 맨 아래 → 안내 문구도 아래에 두고, 열 때 스크롤을 맨 아래로
-	var skill_scroll := ScrollContainer.new()
-	skill_scroll.name = "스킬트리"
-	tabs.add_child(skill_scroll)
-	_skill_scroll = skill_scroll
+	# 스킬트리: 스크롤 대신 휠/오른쪽 막대로 확대·축소, 확대 상태에서 드래그로 이동 (SkillTreeView).
+	# Level 1 이 맨 아래 → 안내 문구도 아래에 두고, 열 때는 최대 축소(트리 전체)로 보여 준다.
 	var skill_box := VBoxContainer.new()
-	skill_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	skill_box.add_theme_constant_override("separation", 12)
-	skill_scroll.add_child(skill_box)
-	_skill_graph = SkillTreeGraph.new()
-	_skill_graph.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	skill_box.add_child(_skill_graph)
-	skill_box.add_child(UiKit.label("선행 스킬을 습득하면 이어진 다음 스킬이 열립니다. 노드에 마우스를 올리면 설명, 좌클릭하면 습득.",
-		14, Color(0.7, 0.7, 0.7)))
-	# 스크롤·탭 전환 시 노드가 마우스 아래에서 움직이므로 설명창을 닫는다
-	skill_scroll.get_v_scroll_bar().value_changed.connect(func(_v: float) -> void: _skill_graph.hide_tooltip())
+	skill_box.name = "스킬트리"
+	skill_box.add_theme_constant_override("separation", 8)
+	tabs.add_child(skill_box)
+	_skill_view = SkillTreeView.new()
+	_skill_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	skill_box.add_child(_skill_view)
+	_skill_graph = _skill_view.graph
+	skill_box.add_child(UiKit.label("선행 스킬을 습득하면 이어진 다음 스킬이 열립니다. 노드에 마우스를 올리면 설명, 좌클릭하면 습득. "
+		+ "휠(또는 오른쪽 막대)로 확대/축소, 확대 상태에서는 드래그로 이동.", 14, Color(0.7, 0.7, 0.7)))
+	# 탭 전환 시 노드가 마우스 아래에서 사라지므로 설명창을 닫는다
 	tabs.tab_changed.connect(func(_t: int) -> void: _skill_graph.hide_tooltip())
 
 	var shop_scroll := ScrollContainer.new()
@@ -117,21 +114,20 @@ func set_summary(summary_text: String) -> void:
 func open() -> void:
 	visible = true
 	refresh()
-	_scroll_skills_to_bottom()
+	_reset_skill_view()
 
 
-## 스킬트리 스크롤을 맨 아래(Level 1)로. 보이게 된 뒤 레이아웃이 잡힌 다음 프레임에 맞춘다.
-func _scroll_skills_to_bottom() -> void:
+## 스킬트리 보기를 처음 상태(최대 축소, 트리 전체)로. 보이게 된 뒤 레이아웃이 잡힌 다음 프레임에 맞춘다.
+func _reset_skill_view() -> void:
 	await get_tree().process_frame
-	if not is_instance_valid(_skill_scroll):
+	if not is_instance_valid(_skill_view):
 		return
-	_skill_scroll.scroll_vertical = int(_skill_scroll.get_v_scroll_bar().max_value)
+	_skill_view.reset_view()
 
 
-## 스킬트리 스크롤이 맨 아래인지 (테스트용)
-func is_skill_scroll_at_bottom() -> bool:
-	var bar := _skill_scroll.get_v_scroll_bar()
-	return _skill_scroll.scroll_vertical >= int(bar.max_value - bar.page) - 1
+## 스킬트리 보기 창 (테스트용)
+func skill_view() -> SkillTreeView:
+	return _skill_view
 
 
 func is_open() -> bool:
