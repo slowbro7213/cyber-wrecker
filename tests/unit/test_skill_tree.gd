@@ -157,6 +157,31 @@ func test_orbital_drone_damage_and_range_chains() -> void:
 	assert_almost_eq(s.get_value("drone_range"), 14.0, 0.0001, "드론 작업 반경 8 → 14m")
 
 
+func test_level7_crit_speed_and_luck_chain() -> void:
+	for id in ["impact_prediction", "joint_accelerator"]:
+		assert_eq(SkillTreeDB.level_of(id), 7)
+		assert_eq(SkillTreeDB.parents_of(id), ["kinetic_buffer", "heavy_blow"] as Array[String],
+			"%s 선행 = 운동에너지 버퍼 + 중타격" % id)
+	assert_gt(float(SkillTreeDB.get_node_def("impact_prediction")["mods"]["add"]["crit_chance"]), 0.0)
+	assert_gt(float(SkillTreeDB.get_node_def("joint_accelerator")["mods"]["add"]["attack_speed"]), 0.0)
+	assert_eq(SkillTreeDB.get_node_def("quark_luck")["name"], "쿼크의 행운")
+	assert_eq(SkillTreeDB.level_of("quark_luck"), 10)
+	assert_eq(SkillTreeDB.parents_of("quark_luck"), ["seismic_wave", "conductor_tracer"] as Array[String],
+		"선행 = 인공 지진파 + 전도체 추적기")
+	assert_string_contains(str(SkillTreeDB.get_node_def("quark_luck")["desc"]), "설명 불가능한")
+	var chain := ["quark_luck", "uncertainty_amplifier", "many_worlds_harvest"]
+	var prev_mult := 0.0
+	var s := StatBlock.new()
+	for i in chain.size():
+		assert_eq(SkillTreeDB.level_of(chain[i]), 10 + i)
+		if i > 0:
+			assert_eq(SkillTreeDB.parents_of(chain[i]), [chain[i - 1]] as Array[String])
+		s.add_modifiers(SkillTreeDB.get_node_def(chain[i])["mods"])
+		s.recompute()
+		assert_gt(s.get_value("luck_yield_mult"), prev_mult, "상위 스킬일수록 행운 자원량 증가")
+		prev_mult = s.get_value("luck_yield_mult")
+
+
 func test_every_node_has_valid_parent_and_desc() -> void:
 	var ids: Array[String] = []
 	var bad: Array[String] = []

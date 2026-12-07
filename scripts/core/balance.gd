@@ -46,6 +46,10 @@ const BASE_STATS := {
 	"drop_chance_copper": 0.0,
 	"drop_chance_glass": 0.0,
 	"drop_chance_rubber": 0.0,
+	# 행운: 조각이 타격으로 부서질 때 luck_chance 확률로 발동, 그 조각의 습득 자원량 × luck_yield_mult.
+	# 기본 확률 0 (스킬 '쿼크의 행운'으로 개방). 규칙은 Combat.roll_luck.
+	"luck_chance": 0.0,
+	"luck_yield_mult": 2.0,
 	# 오버클럭 (규칙은 Overclock): overclock_chance 기본 0 (스킬 '오버클럭'으로 개방).
 	# OVERCLOCK_MIN_HITS 번째 공격부터 매 공격 발동 판정, OVERCLOCK_RAMP_HITS 번마다 overclock_chance_ramp 만큼 확률 증가.
 	# 발동하면 overclock_duration 초 동안 공격 속도 ×(1 + overclock_attack_speed), 공격 반경 + overclock_attack_radius,
@@ -108,6 +112,8 @@ const STAT_LABELS := {
 	"drop_chance_copper": "구리 드랍 확률",
 	"drop_chance_glass": "유리 드랍 확률",
 	"drop_chance_rubber": "고무 드랍 확률",
+	"luck_chance": "행운 발생 확률",
+	"luck_yield_mult": "행운 자원 배율",
 	"overclock_chance": "오버클럭 발동 확률",
 	"overclock_chance_ramp": "오버클럭 확률 증가(5타마다)",
 	"overclock_duration": "오버클럭 지속시간(초)",
@@ -147,6 +153,8 @@ const STAT_MIN := {
 	"drop_chance_copper": 0.0,
 	"drop_chance_glass": 0.0,
 	"drop_chance_rubber": 0.0,
+	"luck_chance": 0.0,
+	"luck_yield_mult": 1.0,
 	"overclock_chance": 0.0,
 	"overclock_chance_ramp": 0.0,
 	"overclock_duration": 0.5,
@@ -162,7 +170,9 @@ const STAT_MIN := {
 const PERCENT_STATS := ["crit_chance", "miss_chance", "weak_spot_chance", "drone_miss_chance", "cutter_drone_rebar_bonus",
 	"shockwave_chance", "shockwave_damage_ratio",
 	"drop_chance_rebar", "drop_chance_wood", "drop_chance_copper", "drop_chance_glass", "drop_chance_rubber",
-	"overclock_chance", "overclock_chance_ramp", "overclock_attack_speed", "weak_chain_damage_ratio"]
+	"overclock_chance", "overclock_chance_ramp", "overclock_attack_speed", "weak_chain_damage_ratio", "luck_chance"]
+## 행운 스탯 (행운을 개방하기 전에는 상태 탭에 보이지 않는다)
+const LUCK_STATS := ["luck_chance", "luck_yield_mult"]
 ## 드론 스탯 (상태 탭에서 로봇 스탯과 따로 묶어 보여 준다)
 const DRONE_STATS := ["drone_count", "cutter_drone_count", "cutter_drone_rebar_bonus", "drone_damage_ratio",
 	"drone_range", "drone_miss_chance"]

@@ -7,7 +7,7 @@ extends RefCounted
 ## - 각 노드는 1회 습득, 비용은 철거 경험치(demolition_xp). 효과(mods)는 노드마다 독립이다 (부모 효과를 물려받지 않음).
 ## - desc 는 툴팁에 보이는 짧은 설명, 상세 능력치는 mods 에서 만든다.
 ## - unlocks(선택): 습득하면 열리는 기능 id (FEATURE_*). 표시 문구는 FEATURE_LABELS.
-## TODO(기획): Level 11~12 는 약점 계열만 있다. 다른 계열의 Level 11~12 는 미정 (UI 에는 잠긴 빈 칸으로 표시).
+## TODO(기획): Level 11~12 는 약점·행운 계열만 있다. 다른 계열의 Level 11~12 는 미정 (UI 에는 잠긴 빈 칸으로 표시).
 ## 에너지 계열(최대 에너지): 보조 배터리 셀(L2) → 고밀도 셀 팩(L3) → 전고체 전지(L4) → 슈퍼커패시터 뱅크(L5) → 마이크로 융합 셀(L6).
 ## 절전 계열(초당 에너지 소모 감소): 보조 배터리 셀(L2) → 저전력 회로(L3) → 폐열 회수 회로(L4) → 적응형 전력 관리(L5).
 ## 타격 절전 계열(공격당 에너지 감소): 반동 회수(L5, 선행 폐열 회수 회로 + 충격파 확산) → L6 → L7 → L8.
@@ -20,6 +20,9 @@ extends RefCounted
 ## 약점 계열: 응력 지도 작성(L7, 선행 운동에너지 버퍼 + 스윙 리듬 + 적응형 전력 관리) → L8 → L9 → L10 (약점 발생 확률).
 ##   L9 초음파 탐상에서 약점 연쇄 타격(L10) → 반경 / 피해 비율 / 최대 개수(각 L11 → L12),
 ##   약점 파열(L10, 약점 적중 시 공격 반경) → L11 → L12 로 갈라진다.
+## 중타격 + 운동에너지 버퍼 → L7 타격점 예측 연산(치명타 확률) / 관절 가속 모듈(공격 속도).
+## 행운 계열: 쿼크의 행운(L10, 선행 인공 지진파 + 전도체 추적기, 파괴 시 0.5% 확률로 자원 ×2)
+##   → 불확정성 증폭기(L11, ×3) → 다세계 수확(L12, ×5).
 ## 궤도 파쇄 드론 계열: 드론 출력 동기화(L6, 선행 적응형 전력 관리 + 역장 충격파, 드론 피해 50% → 75%)
 ##   → 드론 피해 L7 → L8 → L9. L7 드론 충격 코어 + 역장 위상 동기화 → 드론 작업 반경 L8 → L9 → L10.
 ## TODO(기획): Level 3 이상 노드의 부모 배정은 임시안.
@@ -183,6 +186,12 @@ const LEVELS := [
 				"cost": 900,
 				"desc": "타격 리듬과 전력 흐름으로 구조물의 응력 분포를 실시간으로 그린다. 약점(주황색 구)이 더 자주 드러난다.",
 				"mods": {"add": {"weak_spot_chance": 0.03}}},
+			{"id": "impact_prediction", "name": "타격점 예측 연산", "parents": ["kinetic_buffer", "heavy_blow"], "cost": 900,
+				"desc": "플라이휠에 남은 운동량과 해머 궤적으로 가장 아프게 들어갈 지점을 미리 계산한다. 치명타가 더 자주 터진다.",
+				"mods": {"add": {"crit_chance": 0.04}}},
+			{"id": "joint_accelerator", "name": "관절 가속 모듈", "parents": ["kinetic_buffer", "heavy_blow"], "cost": 900,
+				"desc": "버퍼에 맡겨 둔 운동에너지로 복귀 스윙을 밀어 준다. 무거운 타격을 더 빠르게 이어 친다.",
+				"mods": {"add": {"attack_speed": 0.15}}},
 			{"id": "drone_impact_core", "name": "드론 충격 코어", "parents": ["drone_power_link"], "cost": 900,
 				"desc": "드론 기체 앞머리에 고밀도 충격 코어를 달아, 궤도를 돌며 내리꽂는 한 방이 묵직해진다.",
 				"mods": {"add": {"drone_damage_ratio": 0.10}}},
@@ -283,10 +292,16 @@ const LEVELS := [
 			{"id": "swarm_orbit_control", "name": "군집 궤도 관제", "parents": ["orbit_radar"], "cost": 2200,
 				"desc": "하위 AI 가 드론 궤도를 군집 단위로 관제한다. 드론 작업 반경이 크게 넓어진다.",
 				"mods": {"add": {"drone_range": 2.5}}},
+			{"id": "quark_luck", "name": "쿼크의 행운", "parents": ["seismic_wave", "conductor_tracer"], "cost": 2200,
+				"desc": "기술이 아무리 발전해도 아직은 설명 불가능한 무언가가 있습니다! 구조물을 부술 때 0.5% 확률로 '행운'이 발생해, 그 한 번의 파괴로 얻는 자원이 2배가 된다.",
+				"mods": {"add": {"luck_chance": 0.005}}},
 		],
 	},
 	{   # Level 11
 		"nodes": [
+			{"id": "uncertainty_amplifier", "name": "불확정성 증폭기", "parents": ["quark_luck"], "cost": 3000,
+				"desc": "관측하지 않은 순간의 가능성을 조금 더 크게 남겨 둔다. 원리는 아무도 모른다. '행운' 때 얻는 자원이 3배가 된다.",
+				"mods": {"add": {"luck_yield_mult": 1.0}}},
 			{"id": "chain_leap_coil", "name": "연쇄 도약 코일", "parents": ["weak_chain"], "cost": 3000,
 				"desc": "균열 사이를 건너뛰는 방전 코일로 연쇄가 더 먼 약점까지 닿는다.",
 				"mods": {"add": {"weak_chain_radius": 1.0}}},
@@ -303,6 +318,9 @@ const LEVELS := [
 	},
 	{   # Level 12
 		"nodes": [
+			{"id": "many_worlds_harvest", "name": "다세계 수확", "parents": ["uncertainty_amplifier"], "cost": 4000,
+				"desc": "어딘가의 다른 세계에서 같은 벽을 부순 자신의 몫까지 끌어온다. 상부는 회계 처리 방법을 아직 찾지 못했다. '행운' 때 얻는 자원이 5배가 된다.",
+				"mods": {"add": {"luck_yield_mult": 2.0}}},
 			{"id": "chain_long_link", "name": "장거리 연쇄 링크", "parents": ["chain_leap_coil"], "cost": 4000,
 				"desc": "골조 철근을 도체 삼아 연쇄 충격을 층 반대편 약점까지 이어 보낸다.",
 				"mods": {"add": {"weak_chain_radius": 1.5}}},

@@ -60,6 +60,8 @@ static func format_stat(key: String, value: float) -> String:
 		return "%.1f%%" % (value * 100.0)
 	if key == "damage" or key == "drone_count" or key == "cutter_drone_count":
 		return str(int(round(value)))
+	if key == "luck_yield_mult":
+		return "×" + signed_num(value).trim_prefix("+")
 	return "%.2f" % value
 
 

@@ -133,6 +133,20 @@ static func drop_bonuses(stats: StatBlock, extra: Dictionary = {}) -> Dictionary
 	return out
 
 
+## 행운 판정: 타격으로 부서진 조각 하나마다 부른다. 반환 = 그 조각의 습득 자원 배율 (행운이면 luck_yield_mult, 아니면 1).
+static func roll_luck(stats: StatBlock, rng: RandomNumberGenerator) -> float:
+	var chance := clampf(stats.get_value("luck_chance"), 0.0, 1.0)
+	if chance <= 0.0 or rng.randf() >= chance:
+		return 1.0
+	return stats.get_value("luck_yield_mult")
+
+
+## 행운을 평균한 습득 자원 배율 (시뮬레이터용): 1 + 확률 × (배율 - 1)
+static func expected_luck_mult(stats: StatBlock) -> float:
+	var chance := clampf(stats.get_value("luck_chance"), 0.0, 1.0)
+	return 1.0 + chance * (stats.get_value("luck_yield_mult") - 1.0)
+
+
 ## 커터 드론의 타격으로 부서진 조각에 붙는 추가 드랍 가산
 static func cutter_drop_bonus(stats: StatBlock) -> Dictionary:
 	var v := stats.get_value("cutter_drone_rebar_bonus")

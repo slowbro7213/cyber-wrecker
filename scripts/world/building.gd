@@ -343,8 +343,13 @@ func _on_piece_broken(piece: Destructible, with_drops: bool) -> void:
 	var fx_parent := _fx_parent()
 	if with_drops:
 		Fx.debris(fx_parent, piece.global_position, MAT_COLORS[piece.material_id])
-		var drops := Combat.roll_drops(piece.material_id, GameState.harvestable(), GameState.stat("resource_yield"),
-			GameState.rng, Combat.drop_bonuses(GameState.stats, piece.kill_drop_bonus()))
+		var luck := Combat.roll_luck(GameState.stats, GameState.rng)
+		if luck > 1.0:
+			Fx.luck_text(fx_parent, piece.global_position, luck)
+			EventBus.luck_triggered.emit(piece.global_position, luck)
+		var drops := Combat.roll_drops(piece.material_id, GameState.harvestable(),
+			GameState.stat("resource_yield") * luck, GameState.rng,
+			Combat.drop_bonuses(GameState.stats, piece.kill_drop_bonus()))
 		for res_id in drops:
 			var pk := Pickup.new()
 			fx_parent.add_child(pk)

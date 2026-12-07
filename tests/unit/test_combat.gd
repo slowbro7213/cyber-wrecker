@@ -55,6 +55,30 @@ func test_drop_bonuses_from_stats() -> void:
 	assert_eq(Combat.drop_bonuses(s), {"rebar": 0.15}, "자기 공명 탐지 → 철근 +15%p")
 
 
+func test_luck_multiplies_yield() -> void:
+	var s := StatBlock.new()
+	assert_eq(Combat.roll_luck(s, _rng), 1.0, "기본은 행운 없음 (확률 0)")
+	assert_almost_eq(Combat.expected_luck_mult(s), 1.0, 0.0001)
+	s.add_modifiers(SkillTreeDB.get_node_def("quark_luck")["mods"])
+	s.recompute()
+	assert_almost_eq(s.get_value("luck_chance"), 0.005, 0.00001, "쿼크의 행운 0.5%")
+	var n := 0
+	for i in 40000:
+		var m := Combat.roll_luck(s, _rng)
+		if m > 1.0:
+			assert_eq(m, 2.0, "행운 = 자원 2배")
+			n += 1
+	assert_between(n, 130, 280, "40000회 중 약 200회 (%d회)" % n)
+	assert_almost_eq(Combat.expected_luck_mult(s), 1.005, 0.00001, "평균 배율 1 + 0.5% × 1")
+	for id in ["uncertainty_amplifier", "many_worlds_harvest"]:
+		s.add_modifiers(SkillTreeDB.get_node_def(id)["mods"])
+	s.recompute()
+	assert_almost_eq(s.get_value("luck_yield_mult"), 5.0, 0.0001, "행운 배율 2 → 3 → 5")
+	s.add_modifiers({"add": {"luck_chance": 1.0}})
+	s.recompute()
+	assert_eq(Combat.roll_luck(s, _rng), 5.0)
+
+
 func test_cutter_drone_rebar_bonus() -> void:
 	var s := StatBlock.new()
 	assert_eq(Combat.cutter_drop_bonus(s), {"rebar": 0.3}, "커터 드론 기본 철근 가산 30%p")

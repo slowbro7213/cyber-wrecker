@@ -16,6 +16,7 @@ extends RefCounted
 ## - 오버클럭: 켜져 있는 시간 비율(Overclock.uptime, 기대 대기 공격 수 기준)만큼 '지속 중 스탯'으로 작업한다고 보고
 ##   피해·에너지 소모를 시간 가중 평균한다.
 ## - 플레이어 타격은 빗맞을 확률(Combat.miss_chance, 약점 아님 기준), 드론은 Combat.drone_miss_chance 만큼 피해가 줄어든다.
+## - 행운: 조각당 습득 자원에 평균 배율 Combat.expected_luck_mult 를 곱한다.
 ## - 커터 드론: 피해는 궤도 파쇄 드론과 같고, 부서지는 조각 중 커터 드론 피해 비율만큼 철근 드랍 가산을 받는다고 본다.
 ## 이 모델이 모르는 것: 약점 치명타(실력)와 약점 적중 시 빗맞을 확률 절반·약점 치명타로 터지는 충격파,
 ## 약점 계열 스킬(발생 확률, 적중 시 반경, 약점 연쇄), 드론 작업 반경(drone_range, 드론은 늘 표적이 있다고 본다), 기록물 아이패드 에너지, 카드 리롤, 자원 줍기 실패.
@@ -233,10 +234,11 @@ func _work(seconds: float) -> float:
 	var per_floor := float(fm["pieces"])
 	var clear_at := per_floor * Balance.FLOOR_CLEAR_RATIO
 	var harvest: Array = WeaponDB.get_weapon(weapon)["harvest"]
-	var drops := expected_drops_per_piece(harvest, s.get_value("resource_yield"), Combat.drop_bonuses(s))
+	var yield_mult := s.get_value("resource_yield") * Combat.expected_luck_mult(s)   # 행운은 평균 배율로
+	var drops := expected_drops_per_piece(harvest, yield_mult, Combat.drop_bonuses(s))
 	var cutter := _cutter_share(s)
 	if cutter > 0.0:   # 커터 드론이 부순 몫만 철근 가산 드랍
-		var cut_drops := expected_drops_per_piece(harvest, s.get_value("resource_yield"),
+		var cut_drops := expected_drops_per_piece(harvest, yield_mult,
 			Combat.drop_bonuses(s, Combat.cutter_drop_bonus(s)))
 		for r in cut_drops:
 			drops[r] = float(drops.get(r, 0.0)) * (1.0 - cutter) + float(cut_drops[r]) * cutter
