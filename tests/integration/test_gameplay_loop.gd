@@ -130,6 +130,8 @@ func test_06_aiming_ceiling_auto_attacks() -> void:
 	await wait_seconds(2.0)
 	assert_lt(GameState.energy, e0 - float(Balance.BASE_STATS["energy_per_attack"]), "공격/상시 에너지 소모")
 	assert_true(GameState.demolition_total > 0.0 or _any_damaged(_top), "공격이 구조물에 피해")
+	assert_true(GameState.hints_seen.has(HintDB.WEAK_SPOT), "약점 첫 등장 기록")
+	assert_true(_main.hud.is_first_hint_visible(), "약점 첫 등장 → HUD 힌트 표시")
 
 
 func test_06b_cannot_leave_building_through_broken_wall() -> void:

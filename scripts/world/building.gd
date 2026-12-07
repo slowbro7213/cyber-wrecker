@@ -124,6 +124,7 @@ func _init_shared_resources() -> void:
 	_flash_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_flash_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_flash_material.albedo_color = Color(1, 1, 1, 0.55)
+	# TODO(기획): 약점 구체는 임시 표현. 금이 더 심하게 간 균열 표현으로 교체 예정 (Destructible 참고).
 	_weak_material = StandardMaterial3D.new()
 	_weak_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_weak_material.albedo_color = Color(1.0, 0.55, 0.1)

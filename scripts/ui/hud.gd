@@ -1,6 +1,7 @@
 class_name Hud
 extends CanvasLayer
-## 인게임 HUD: 에너지, 자원, 층/철거 진행, 영감 카드 진행, 부관 로그, 상호작용 프롬프트.
+## 인게임 HUD: 에너지, 자원, 층/철거 진행, 영감 카드 진행, 부관 로그, 상호작용 프롬프트,
+## 처음 한 번만 뜨는 힌트(HintDB).
 
 const LOG_LINES := 5
 const LOG_LIFETIME := 6.0
@@ -18,6 +19,8 @@ var _info_label: Label
 var _res_label: Label
 var _prompt_label: Label
 var _hint_label: Label
+var _first_hint_label: Label
+var _first_hint_tween: Tween
 var _log_box: VBoxContainer
 
 
@@ -68,6 +71,13 @@ func _ready() -> void:
 	_root.add_child(_hint_label)
 	_hint_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 80)
 
+	_first_hint_label = UiKit.label("", 20, Color(1, 0.85, 0.3))
+	_first_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_first_hint_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_first_hint_label.visible = false
+	_root.add_child(_first_hint_label)
+	_first_hint_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 120)
+
 	_log_box = VBoxContainer.new()
 	_log_box.custom_minimum_size.x = LOG_WIDTH
 	_log_box.alignment = BoxContainer.ALIGNMENT_END
@@ -77,6 +87,7 @@ func _ready() -> void:
 	_log_box.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 16)
 
 	EventBus.adjutant_message.connect(push_log)
+	EventBus.weak_spot_revealed.connect(_on_weak_spot_revealed)
 
 
 func bind(p: Player, b: Building) -> void:
@@ -98,6 +109,26 @@ func push_log(text: String) -> void:
 	tw.tween_interval(LOG_LIFETIME)
 	tw.tween_property(l, "modulate:a", 0.0, 1.0)
 	tw.tween_callback(l.queue_free)
+
+
+## 처음 보는 힌트면 잠시 띄운다. 이미 본 힌트는 무시한다.
+func show_first_hint(id: String) -> void:
+	var hint := HintDB.get_hint(id)
+	if hint.is_empty() or not GameState.mark_hint_seen(id):
+		return
+	_first_hint_label.text = str(hint["text"])
+	_first_hint_label.modulate.a = 1.0
+	_first_hint_label.visible = true
+	if _first_hint_tween != null:
+		_first_hint_tween.kill()
+	_first_hint_tween = _first_hint_label.create_tween()
+	_first_hint_tween.tween_interval(float(hint.get("duration", 5.0)))
+	_first_hint_tween.tween_property(_first_hint_label, "modulate:a", 0.0, 1.0)
+	_first_hint_tween.tween_callback(_first_hint_label.hide)
+
+
+func is_first_hint_visible() -> bool:
+	return _first_hint_label.visible
 
 
 func _process(_delta: float) -> void:
@@ -131,3 +162,7 @@ func _process(_delta: float) -> void:
 		prompt = player.nearby_interactable.prompt_text()
 	_prompt_label.text = prompt
 	_hint_label.text = hint_text
+
+
+func _on_weak_spot_revealed(_piece: Node) -> void:
+	show_first_hint(HintDB.WEAK_SPOT)

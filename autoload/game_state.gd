@@ -22,6 +22,7 @@ var item_levels := {}
 var current_floor := Balance.FLOOR_COUNT - 1  # 현재 철거 중인 층 (0 = 1층, -1 = 완료)
 var destroyed_ids := {}                       # 현재 층에서 파괴된 조각 id
 var lore_read: Array[String] = []
+var hints_seen: Array[String] = []          # 한 번 보여 준 HUD 힌트 id (HintDB)
 var building_done := false
 
 # ---------------------------------------------------------------- 런타임 상태
@@ -54,6 +55,7 @@ func reset_new_game() -> void:
 	current_floor = Balance.FLOOR_COUNT - 1
 	destroyed_ids = {}
 	lore_read = []
+	hints_seen = []
 	building_done = false
 	reroll_count = 0
 	_reset_day_stats()
@@ -290,6 +292,14 @@ func mark_lore_read(id: String) -> void:
 		lore_read.append(id)
 
 
+## 힌트를 본 것으로 기록. 처음 본 것이면 true (호출부는 이때만 힌트를 띄운다).
+func mark_hint_seen(id: String) -> bool:
+	if hints_seen.has(id):
+		return false
+	hints_seen.append(id)
+	return true
+
+
 # ================================================================ 하루 흐름
 func start_day() -> void:
 	day += 1
@@ -322,6 +332,7 @@ func to_dict() -> Dictionary:
 		"current_floor": current_floor,
 		"destroyed_ids": destroyed_ids.keys(),
 		"lore_read": lore_read,
+		"hints_seen": hints_seen,
 		"building_done": building_done,
 	}
 
@@ -361,6 +372,7 @@ func from_dict(d: Dictionary) -> void:
 	if version < 4:
 		destroyed_ids = {}
 	lore_read.assign(d.get("lore_read", []))
+	hints_seen.assign(d.get("hints_seen", []))
 	building_done = bool(d.get("building_done", false))
 	recalc_stats()
 	energy = stat("energy_max")

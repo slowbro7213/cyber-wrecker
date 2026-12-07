@@ -42,6 +42,8 @@ func setup(id: String, floor_i: int, mat_id: String, box_size: Vector3, mesh: Me
 	_mesh.material_override = material
 	add_child(_mesh)
 
+	# TODO(기획): 약점은 지금 주황색 구체로 임시 표시한다. 추후 조각 표면에서 금이 더 심하게 간
+	# 부분(균열 데칼/텍스처)으로 바꿔, 별도 표식 없이 "부서지기 직전인 곳"으로 읽히게 한다.
 	_weak_spot = MeshInstance3D.new()
 	_weak_spot.mesh = weak_mesh
 	_weak_spot.material_override = weak_material
@@ -107,4 +109,6 @@ func _relocate_weak_spot(world_hit: Vector3) -> void:
 	var p := Vector3(randf_range(-half.x, half.x) * 0.75, randf_range(-half.y, half.y) * 0.75, randf_range(-half.z, half.z) * 0.75)
 	p[axis] = signf(local[axis]) * (half[axis] + 0.01)
 	_weak_spot.position = p
-	_weak_spot.visible = true
+	if not _weak_spot.visible:
+		_weak_spot.visible = true
+		EventBus.weak_spot_revealed.emit(self)

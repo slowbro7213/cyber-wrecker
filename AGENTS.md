@@ -73,7 +73,7 @@
 ```
 autoload/      EventBus(시그널 허브), GameState(영속 상태·규칙·저장)  ← 로드 순서: EventBus → GameState
 scripts/core/  Balance(수치), StatBlock(스탯 계산), Combat(피해/드랍)  ← 순수 로직, 노드 비의존
-scripts/data/  *DB — 정적 데이터 정의 (무기/스킬/카드/상점/기록물/대사/엔딩/동 평면 BuildingPlanDB/세대 평면 UnitPlanDB)
+scripts/data/  *DB — 정적 데이터 정의 (무기/스킬/카드/상점/기록물/대사/힌트/엔딩/동 평면 BuildingPlanDB/세대 평면 UnitPlanDB)
 scripts/world/ Building, BuildingCore, Elevator, ClickPanel, StaticGeo, Destructible, Pickup, LoreItem, Fx
 scripts/player/Player, AttackController, DroneController
 scripts/ui/    Hud, Crosshair, CampMenu, CardPicker, TextPopup, UiKit

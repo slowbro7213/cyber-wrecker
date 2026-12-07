@@ -13,6 +13,7 @@ signal progression_changed  # 스킬/아이템/무기/카드 구매·획득
 # 월드
 signal piece_destroyed(piece: Node, with_drops: bool)
 signal floor_cleared(floor_index: int)
+signal weak_spot_revealed(piece: Node)  # 조각에 약점이 처음 나타남 (이동은 해당 없음)
 signal building_demolished
 
 # 흐름/UI
