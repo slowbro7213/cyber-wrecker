@@ -96,11 +96,8 @@ func test_graph_states_and_tooltip() -> void:
 		"최대 레벨이 맨 위")
 	assert_not_null(g.placeholder_button(SkillTreeDB.MAX_LEVEL), "빈 레벨(최대 레벨) 칸 생성")
 	assert_null(g.placeholder_button(SkillTreeDB.LEVELS.size()), "스킬이 있는 레벨에는 빈 칸 없음")
-	var usable := SkillTreeGraph.NODE_SIZE.x - SkillTreeGraph.PADDING * 2
 	for node in SkillTreeDB.all_nodes():
-		var fs := SkillTreeGraph.fit_font_size(node["name"], usable - 4)
-		assert_lte(UiKit.font().get_string_size(node["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x, usable,
-			"%s 이름이 노드 한 줄에 들어감" % node["name"])
+		assert_eq(g.node_button(node["id"]).text, "", "%s 노드에는 스킬명 글자 없음 (추후 아이콘)" % node["id"])
 
 	g.node_button("battery_cell").mouse_entered.emit()
 	assert_true(tip.visible, "마우스오버 → 설명창")

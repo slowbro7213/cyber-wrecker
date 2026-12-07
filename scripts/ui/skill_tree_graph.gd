@@ -1,7 +1,8 @@
 class_name SkillTreeGraph
 extends Control
 ## 스킬트리 노드 그래프 (캠프 메뉴 스킬트리 탭). Level 1 루트가 맨 아래, 위로 갈수록 레벨이 올라간다 (아래에서 위로 읽는다).
-## - 노드는 모서리가 둥근 네모 버튼(이름만 표시). 상태(습득/습득 가능/경험치 부족/잠김)는 색으로 구분한다.
+## - 노드는 모서리가 둥근 네모 버튼(글자 없음, 스킬명은 설명창에만). 상태(습득/습득 가능/경험치 부족/잠김)는 색으로 구분한다.
+##   TODO(기획): 노드 안에 스킬 아이콘 표시 (아이콘 리소스 미정).
 ## - 부모 → 자식은 꺾은선으로 잇는다. 마우스를 올리면 SkillTooltip 에 설명·효과·비용을 띄운다.
 ## - 데이터는 SkillTreeDB, 상태 변경은 GameState API(buy_skill)만 쓴다.
 ## - 스킬이 없는 레벨(~ SkillTreeDB.MAX_LEVEL)은 잠긴 빈 칸("미정")으로 그린다.
@@ -43,7 +44,7 @@ func _ready() -> void:
 		_level_labels.append(l)
 	for node in SkillTreeDB.all_nodes():
 		var id: String = node["id"]
-		var b := _make_button(node["name"], _node_rect(_slots[id]))
+		var b := _make_button("", _node_rect(_slots[id]))   # 이름은 설명창에만 (노드는 추후 아이콘)
 		b.pressed.connect(_on_node_pressed.bind(id))
 		b.mouse_entered.connect(_on_node_hovered.bind(id))
 		b.mouse_exited.connect(_on_node_unhovered.bind(id))
@@ -112,7 +113,7 @@ func placeholder_button(level: int) -> Button:
 	return _placeholders.get(level)
 
 
-## 이름이 노드 한 줄에 들어가는 글자 크기 (FONT_SIZE 부터 FONT_SIZE_MIN 까지 줄임)
+## 글자가 노드 한 줄에 들어가는 글자 크기 (빈 레벨 칸 "미정") (FONT_SIZE 부터 FONT_SIZE_MIN 까지 줄임)
 static func fit_font_size(text: String, width: float) -> int:
 	var f := UiKit.font()
 	var size := FONT_SIZE
