@@ -16,6 +16,22 @@ func test_weapon_crafting_requires_fabrication_skill() -> void:
 	assert_true(GameState.has_feature(SkillTreeDB.FEATURE_WEAPON_CRAFTING), "제조술 → 무기 제조 해금")
 
 
+func test_massive_breaker_is_resource_side_weapon() -> void:
+	var mb := WeaponDB.get_weapon("massive_breaker")
+	var drill := WeaponDB.get_weapon("hammer_drill")
+	assert_eq(mb["name"], "매시브 브레이커")
+	assert_eq(int(mb["tier"]), int(drill["tier"]), "해머드릴과 같은 티어 (곁가지)")
+	assert_true(WeaponDB.ORDER.has("massive_breaker"), "제조 목록에 있음")
+	assert_false(WeaponDB.upgrade_path().has("massive_breaker"), "주 진행 경로에는 없음")
+	assert_eq((mb["cost"] as Dictionary).keys(), ["aggregate", "rebar"], "요구 자원: 골재, 철근")
+	var add: Dictionary = mb["mods"]["add"]
+	assert_gt(float(add["energy_per_attack"]), float(drill["mods"]["add"]["energy_per_attack"]), "에너지를 많이 소모")
+	assert_lt(float(add["attack_speed"]), 0.0, "공격 속도 감소")
+	assert_gt(float(mb["mods"]["mul"]["resource_yield"]), 0.0, "자원 드랍양 증가")
+	assert_gt(float(add["drop_chance_rebar"]), 0.0, "철근 드랍율 증가")
+	assert_true((mb["harvest"] as Array).has("rebar"), "철근 채취")
+
+
 func test_weapon_crafting() -> void:
 	GameState.skills.assign(["actuator_stability", "fabrication"])
 	GameState.recalc_stats()

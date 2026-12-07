@@ -22,6 +22,7 @@ extends RefCounted
 ## 이 모델이 모르는 것: 약점 치명타(실력)와 약점 적중 시 빗맞을 확률 절반·약점 치명타로 터지는 충격파,
 ## 약점 계열 스킬(발생 확률, 적중 시 반경, 약점 연쇄), 드론 작업 반경(drone_range, 드론은 늘 표적이 있다고 본다), 이동 속도(move_speed)·공격 사거리(attack_range) (이동·조준 손실은 work_efficiency 고정), 기록물 아이패드 에너지, 카드 리롤, 자원 줍기 실패.
 ## 출근(로비 → 계단/엘리베이터 → 작업층)은 에너지를 쓰지 않으므로 모델에 없다. 두 세대 사이 이동 손실은 work_efficiency 에 포함된다.
+## 무기는 WeaponDB.upgrade_path 순서로만 만든다. 곁가지 무기(side, 예: 매시브 브레이커)는 고르지 않는다.
 ## 새 시스템이 진행 속도에 영향을 주면 이 모델에 반영해야 시뮬레이션 결과를 믿을 수 있다.
 
 ## 공격 반경(m) → 1타당 함께 맞는 조각 수 평균 (벽 조준). HitCalibrator 실측값.
@@ -408,8 +409,9 @@ static func _cost_value(cost: Dictionary) -> float:
 
 
 func _next_weapon() -> String:
-	var i := WeaponDB.ORDER.find(weapon)
-	return WeaponDB.ORDER[i + 1] if i + 1 < WeaponDB.ORDER.size() else ""
+	var path := WeaponDB.upgrade_path()   # 곁가지 무기(매시브 브레이커 등)는 만들지 않는다
+	var i := path.find(weapon)
+	return path[i + 1] if i + 1 < path.size() else ""
 
 
 func _recalc() -> void:
