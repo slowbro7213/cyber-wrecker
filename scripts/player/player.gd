@@ -3,7 +3,6 @@ extends CharacterBody3D
 ## 1인칭 철거 로봇. 이동/시점/상호작용만 담당하고 공격은 AttackController, 자동화는 DroneController,
 ## 오버클럭은 OverclockController.
 
-const SPEED := 5.5
 const JUMP_VELOCITY := 4.5
 const GRAVITY := 14.0
 const MOUSE_SENS := 0.0025  # 감도 배율 1.0 기준 (GameSettings.mouse_sensitivity 를 곱함)
@@ -116,8 +115,9 @@ func _physics_process(delta: float) -> void:
 			velocity.y = JUMP_VELOCITY
 		var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 		var dir := (transform.basis * Vector3(input.x, 0, input.y)).normalized()
-		velocity.x = dir.x * SPEED
-		velocity.z = dir.z * SPEED
+		var speed := GameState.stat("move_speed")
+		velocity.x = dir.x * speed
+		velocity.z = dir.z * speed
 	else:
 		velocity.x = 0.0
 		velocity.z = 0.0

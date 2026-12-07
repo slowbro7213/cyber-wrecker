@@ -7,7 +7,7 @@ extends RefCounted
 ## - 각 노드는 1회 습득, 비용은 철거 경험치(demolition_xp). 효과(mods)는 노드마다 독립이다 (부모 효과를 물려받지 않음).
 ## - desc 는 툴팁에 보이는 짧은 설명, 상세 능력치는 mods 에서 만든다.
 ## - unlocks(선택): 습득하면 열리는 기능 id (FEATURE_*). 표시 문구는 FEATURE_LABELS.
-## TODO(기획): Level 11~12 는 약점·행운 계열만 있다. 다른 계열의 Level 11~12 는 미정 (UI 에는 잠긴 빈 칸으로 표시).
+## TODO(기획): Level 11~12 는 약점·행운 계열과 일부 공격/이동 속도 노드만 있다. 다른 계열의 Level 11~12 는 미정 (UI 에는 잠긴 빈 칸으로 표시).
 ## 에너지 계열(최대 에너지): 보조 배터리 셀(L2) → 고밀도 셀 팩(L3) → 전고체 전지(L4) → 슈퍼커패시터 뱅크(L5) → 마이크로 융합 셀(L6).
 ## 절전 계열(초당 에너지 소모 감소): 보조 배터리 셀(L2) → 저전력 회로(L3) → 폐열 회수 회로(L4) → 적응형 전력 관리(L5).
 ## 타격 절전 계열(공격당 에너지 감소): 반동 회수(L5, 선행 폐열 회수 회로 + 충격파 확산) → L6 → L7 → L8.
@@ -23,6 +23,10 @@ extends RefCounted
 ## 중타격 + 운동에너지 버퍼 → L7 타격점 예측 연산(치명타 확률) / 관절 가속 모듈(공격 속도).
 ## 행운 계열: 쿼크의 행운(L10, 선행 인공 지진파 + 전도체 추적기, 파괴 시 0.5% 확률로 자원 ×2)
 ##   → 불확정성 증폭기(L11, ×3) → 다세계 수확(L12, ×5) / 양자 요동 포착(L12, +0.25%p) / 확률장 편향(L12, +0.25%p).
+## 공격 속도: 템포 조속기(L4, 선행 저전력 회로 + 스윙 리듬) / 타격 스케줄러(L9, 선행 전도체 추적기 + 타격점 예측 연산)
+##   / 붕괴 박자 동조(L11, 선행 붕괴 예측 모델 + 관절 가속 모듈).
+## 이동 속도(move_speed, 곱연산): 융합 각부 구동기(L7, 선행 마이크로 융합 셀) / 과급 보행 프로토콜(L10, 선행
+##   리미터 해제 프로토콜 + 플라스마 정련로) / 군집 기동 벡터(L11, 선행 군집 궤도 관제 + 붕괴 예측 모델).
 ## 궤도 파쇄 드론 계열: 드론 출력 동기화(L6, 선행 적응형 전력 관리 + 역장 충격파, 드론 피해 50% → 75%)
 ##   → 드론 피해 L7 → L8 → L9. L7 드론 충격 코어 + 역장 위상 동기화 → 드론 작업 반경 L8 → L9 → L10.
 ## TODO(기획): Level 3 이상 노드의 부모 배정은 임시안.
@@ -92,6 +96,9 @@ const LEVELS := [
 			{"id": "recycler", "name": "분광 선별 회수", "parents": ["precision"], "cost": 100,
 				"desc": "잔해를 분광 스캔해 재활용할 수 있는 성분만 골라내 회수량을 늘린다.",
 				"mods": {"mul": {"resource_yield": 0.25}}},
+			{"id": "tempo_governor", "name": "템포 조속기", "parents": ["low_power", "swing_rhythm"], "cost": 150,
+				"desc": "저전력 회로가 남긴 여유 전력을 스윙 리듬에 맞춰 흘려 넣어, 스윙 사이 간격을 더 줄인다.",
+				"mods": {"add": {"attack_speed": 0.10}}},
 		],
 	},
 	{   # Level 5
@@ -195,6 +202,9 @@ const LEVELS := [
 			{"id": "drone_impact_core", "name": "드론 충격 코어", "parents": ["drone_power_link"], "cost": 900,
 				"desc": "드론 기체 앞머리에 고밀도 충격 코어를 달아, 궤도를 돌며 내리꽂는 한 방이 묵직해진다.",
 				"mods": {"add": {"drone_damage_ratio": 0.10}}},
+			{"id": "fusion_leg_drive", "name": "융합 각부 구동기", "parents": ["fusion_microcell"], "cost": 900,
+				"desc": "마이크로 융합 셀의 남는 출력을 다리 구동기로 돌린다. 현장을 더 빨리 가로지른다.",
+				"mods": {"mul": {"move_speed": 0.10}}},
 		],
 	},
 	{   # Level 8
@@ -270,6 +280,10 @@ const LEVELS := [
 			{"id": "orbit_radar", "name": "광역 궤도 레이더", "parents": ["orbit_thrusters"], "cost": 1600,
 				"desc": "궤도 위의 드론들이 레이더 망을 엮어 더 넓은 범위의 구조물을 표적으로 잡는다.",
 				"mods": {"add": {"drone_range": 2.0}}},
+			{"id": "strike_scheduler", "name": "타격 스케줄러", "parents": ["conductor_tracer", "impact_prediction"],
+				"cost": 1600,
+				"desc": "예측한 타격점과 구조물 속 전도체 경로를 엮어 다음 타격 순서를 미리 짜 둔다. 망설임 없이 다음 스윙에 들어간다.",
+				"mods": {"add": {"attack_speed": 0.20}}},
 		],
 	},
 	{   # Level 10
@@ -295,6 +309,10 @@ const LEVELS := [
 			{"id": "quark_luck", "name": "쿼크의 행운", "parents": ["seismic_wave", "conductor_tracer"], "cost": 2200,
 				"desc": "기술이 아무리 발전해도 아직은 설명 불가능한 무언가가 있습니다! 구조물을 부술 때 0.5% 확률로 '행운'이 발생해, 그 한 번의 파괴로 얻는 자원이 2배가 된다.",
 				"mods": {"add": {"luck_chance": 0.005}}},
+			{"id": "stride_overdrive", "name": "과급 보행 프로토콜", "parents": ["limiter_release", "plasma_refinery"],
+				"cost": 2200,
+				"desc": "정련로의 폐열로 다리 서보를 데우고 보행 리미터까지 풀었다. 상부 기준으로는 아직 안전하다.",
+				"mods": {"mul": {"move_speed": 0.15}}},
 		],
 	},
 	{   # Level 11
@@ -314,6 +332,14 @@ const LEVELS := [
 			{"id": "burst_amplifier", "name": "파열 증폭", "parents": ["weak_burst"], "cost": 3000,
 				"desc": "약점 파열의 압력을 키워 약점 적중 시 공격 반경이 더 넓어진다.",
 				"mods": {"add": {"weak_hit_radius_bonus": 0.3}}},
+			{"id": "collapse_cadence", "name": "붕괴 박자 동조", "parents": ["collapse_forecast", "joint_accelerator"],
+				"cost": 3000,
+				"desc": "붕괴 예측 모델이 짚은 무너지는 박자에 관절 가속을 맞춘다. 구조물이 버티는 틈을 주지 않고 몰아친다.",
+				"mods": {"add": {"attack_speed": 0.25}}},
+			{"id": "swarm_escort_vector", "name": "군집 기동 벡터", "parents": ["swarm_orbit_control", "collapse_forecast"],
+				"cost": 3000,
+				"desc": "드론 군집이 다음 붕괴 지점까지 가장 빠른 경로를 계산해 로봇을 이끈다.",
+				"mods": {"mul": {"move_speed": 0.15}}},
 		],
 	},
 	{   # Level 12

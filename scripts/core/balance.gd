@@ -19,6 +19,7 @@ const BASE_STATS := {
 	# 실측(1타당 함께 맞는 조각 평균): 1.5=13.2, 1.0=7.3, 0.75=5.3, 0.5=4.0, 0.4=3.2, 0.3=2.6
 	"attack_radius": 0.4,
 	"attack_range": 5.0,       # 사거리(m)
+	"move_speed": 5.5,         # 이동 속도(m/s)
 	"energy_per_attack": 3.0,  # 공격 1회당 에너지 소모
 	"energy_max": 100.0,       # 최대 에너지
 	"energy_drain": 2.0,       # 초당 상시 에너지 소모
@@ -92,6 +93,7 @@ const STAT_LABELS := {
 	"attack_speed": "공격 속도",
 	"attack_radius": "공격 반경",
 	"attack_range": "사거리",
+	"move_speed": "이동 속도",
 	"energy_per_attack": "공격당 에너지",
 	"energy_max": "최대 에너지",
 	"energy_drain": "초당 에너지 소모",
@@ -143,6 +145,7 @@ const STAT_MIN := {
 	"attack_speed": 0.2,
 	"attack_radius": 0.2,
 	"attack_range": 1.0,
+	"move_speed": 1.0,
 	"energy_per_attack": 0.0,
 	"energy_max": 10.0,
 	"energy_drain": 0.1,

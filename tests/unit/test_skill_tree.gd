@@ -188,6 +188,34 @@ func test_level7_crit_speed_and_luck_chain() -> void:
 	assert_almost_eq(s.get_value("luck_chance"), 0.01, 0.00001, "행운 확률 0.5% + 0.25% + 0.25% = 1%")
 
 
+func test_attack_speed_and_move_speed_nodes() -> void:
+	var attack := {
+		"tempo_governor": [4, ["low_power", "swing_rhythm"]],
+		"strike_scheduler": [9, ["conductor_tracer", "impact_prediction"]],
+		"collapse_cadence": [11, ["collapse_forecast", "joint_accelerator"]],
+	}
+	var move := {
+		"fusion_leg_drive": [7, ["fusion_microcell"]],
+		"stride_overdrive": [10, ["limiter_release", "plasma_refinery"]],
+		"swarm_escort_vector": [11, ["swarm_orbit_control", "collapse_forecast"]],
+	}
+	var s := StatBlock.new()
+	var speed0 := s.get_value("move_speed")
+	for group in [attack, move]:
+		for id: String in group:
+			assert_eq(SkillTreeDB.level_of(id), int(group[id][0]), "%s 레벨" % id)
+			var want: Array[String] = []
+			want.assign(group[id][1])
+			var got := SkillTreeDB.parents_of(id)
+			got.sort()
+			want.sort()
+			assert_eq(got, want, "%s 선행" % id)
+			s.add_modifiers(SkillTreeDB.get_node_def(id)["mods"])
+	s.recompute()
+	assert_almost_eq(s.get_value("attack_speed") - Balance.BASE_STATS["attack_speed"], 0.55, 0.0001, "공속 +0.1/+0.2/+0.25")
+	assert_almost_eq(s.get_value("move_speed"), speed0 * 1.4, 0.0001, "이동 속도 +10/+15/+15%")
+
+
 func test_every_node_has_valid_parent_and_desc() -> void:
 	var ids: Array[String] = []
 	var bad: Array[String] = []
