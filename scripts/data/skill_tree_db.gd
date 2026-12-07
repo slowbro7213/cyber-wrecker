@@ -22,7 +22,7 @@ extends RefCounted
 ##   약점 파열(L10, 약점 적중 시 공격 반경) → L11 → L12 로 갈라진다.
 ## 중타격 + 운동에너지 버퍼 → L7 타격점 예측 연산(치명타 확률) / 관절 가속 모듈(공격 속도).
 ## 행운 계열: 쿼크의 행운(L10, 선행 인공 지진파 + 전도체 추적기, 파괴 시 0.5% 확률로 자원 ×2)
-##   → 불확정성 증폭기(L11, ×3) → 다세계 수확(L12, ×5).
+##   → 불확정성 증폭기(L11, ×3) → 다세계 수확(L12, ×5) / 양자 요동 포착(L12, +0.25%p) / 확률장 편향(L12, +0.25%p).
 ## 궤도 파쇄 드론 계열: 드론 출력 동기화(L6, 선행 적응형 전력 관리 + 역장 충격파, 드론 피해 50% → 75%)
 ##   → 드론 피해 L7 → L8 → L9. L7 드론 충격 코어 + 역장 위상 동기화 → 드론 작업 반경 L8 → L9 → L10.
 ## TODO(기획): Level 3 이상 노드의 부모 배정은 임시안.
@@ -321,6 +321,12 @@ const LEVELS := [
 			{"id": "many_worlds_harvest", "name": "다세계 수확", "parents": ["uncertainty_amplifier"], "cost": 4000,
 				"desc": "어딘가의 다른 세계에서 같은 벽을 부순 자신의 몫까지 끌어온다. 상부는 회계 처리 방법을 아직 찾지 못했다. '행운' 때 얻는 자원이 5배가 된다.",
 				"mods": {"add": {"luck_yield_mult": 2.0}}},
+			{"id": "quantum_fluctuation", "name": "양자 요동 포착", "parents": ["uncertainty_amplifier"], "cost": 4000,
+				"desc": "진공의 양자 요동이 유리한 쪽으로 기우는 순간을 놓치지 않는다. '행운' 발생 확률이 0.25%p 오른다.",
+				"mods": {"add": {"luck_chance": 0.0025}}},
+			{"id": "probability_bias", "name": "확률장 편향", "parents": ["uncertainty_amplifier"], "cost": 4000,
+				"desc": "주변 확률장을 아주 조금 비튼다. 하위 AI 는 이것을 오차라고 기록한다. '행운' 발생 확률이 0.25%p 오른다.",
+				"mods": {"add": {"luck_chance": 0.0025}}},
 			{"id": "chain_long_link", "name": "장거리 연쇄 링크", "parents": ["chain_leap_coil"], "cost": 4000,
 				"desc": "골조 철근을 도체 삼아 연쇄 충격을 층 반대편 약점까지 이어 보낸다.",
 				"mods": {"add": {"weak_chain_radius": 1.5}}},

@@ -180,6 +180,12 @@ func test_level7_crit_speed_and_luck_chain() -> void:
 		s.recompute()
 		assert_gt(s.get_value("luck_yield_mult"), prev_mult, "상위 스킬일수록 행운 자원량 증가")
 		prev_mult = s.get_value("luck_yield_mult")
+	for id in ["quantum_fluctuation", "probability_bias"]:
+		assert_eq(SkillTreeDB.level_of(id), 12)
+		assert_eq(SkillTreeDB.parents_of(id), ["uncertainty_amplifier"] as Array[String])
+		s.add_modifiers(SkillTreeDB.get_node_def(id)["mods"])
+	s.recompute()
+	assert_almost_eq(s.get_value("luck_chance"), 0.01, 0.00001, "행운 확률 0.5% + 0.25% + 0.25% = 1%")
 
 
 func test_every_node_has_valid_parent_and_desc() -> void:
