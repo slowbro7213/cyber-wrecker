@@ -12,7 +12,8 @@ extends RefCounted
 ## - 조각 수, 재질 구성비, 기대 드랍, 조각당 철거량은 실제 평면(Building 레이아웃)과 Balance 에서 계산한다.
 ## 캠프 모델: profile 의 스킬/구매/카드 선택 정책 (SimProfiles 참고).
 ##
-## 이 모델이 모르는 것: 약점 치명타(실력), 기록물 아이패드 에너지, 카드 리롤, 자원 줍기 실패.
+## - 플레이어 타격은 빗맞을 확률(Combat.miss_chance, 약점 아님 기준), 드론은 Combat.drone_miss_chance 만큼 피해가 줄어든다.
+## 이 모델이 모르는 것: 약점 치명타(실력)와 약점 적중 시 빗맞을 확률 절반, 기록물 아이패드 에너지, 카드 리롤, 자원 줍기 실패.
 ## 출근(로비 → 계단/엘리베이터 → 작업층)은 에너지를 쓰지 않으므로 모델에 없다. 두 세대 사이 이동 손실은 work_efficiency 에 포함된다.
 ## 새 시스템이 진행 속도에 영향을 주면 이 모델에 반영해야 시뮬레이션 결과를 믿을 수 있다.
 
@@ -162,8 +163,10 @@ func _work_seconds() -> float:
 func _work(seconds: float) -> float:
 	var s := stats
 	var attacks := seconds * float(profile["work_efficiency"]) * s.get_value("attack_speed")
-	var damage := attacks * pieces_per_hit(s.get_value("attack_radius")) * _expected_hit(1.0)
-	damage += seconds * s.get_value("drone_count") / Balance.DRONE_INTERVAL * _expected_hit(s.get_value("drone_damage_ratio"))
+	var damage := attacks * pieces_per_hit(s.get_value("attack_radius")) * _expected_hit(1.0) \
+		* (1.0 - Combat.miss_chance(s))
+	damage += seconds * s.get_value("drone_count") / Balance.DRONE_INTERVAL * _expected_hit(s.get_value("drone_damage_ratio")) \
+		* (1.0 - Combat.drone_miss_chance(s))
 	var fm := floor_model()
 	var broken := damage / float(fm["hp_per_piece"])   # 피해가 조각에 고르게 간다고 보고 재질별 HP 평균을 쓴다
 	var per_floor := float(fm["pieces"])

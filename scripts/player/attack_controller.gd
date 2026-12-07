@@ -60,6 +60,10 @@ func _perform_attack() -> void:
 	var any_crit := false
 	for t in targets:
 		var is_primary := t == primary
+		# 빗맞음은 조각마다 따로 판정. 약점을 맞힌 주 타격은 확률 절반.
+		if Combat.roll_miss(GameState.stats, GameState.rng, is_primary and weak_hit):
+			t.take_miss(point, is_primary)
+			continue
 		var hit := Combat.roll_hit(GameState.stats, GameState.rng, is_primary and weak_hit)
 		any_crit = any_crit or hit["crit"]
 		t.take_hit(hit["amount"], hit["crit"], point, is_primary, false, is_primary and reveal_weak)

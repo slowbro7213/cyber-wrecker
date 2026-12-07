@@ -157,7 +157,8 @@ func test_06_aiming_ceiling_auto_attacks() -> void:
 	_main.player.head.rotation.x = deg_to_rad(85)
 	var e0: float = GameState.energy
 	# 약점 발생은 확률(기본 5%) → 이 단계에서는 100% 로 올려 첫 등장 힌트 흐름을 확인한다
-	GameState.stats.add_modifiers({"add": {"weak_spot_chance": 1.0}})
+	# 빗맞음(기본 10%)은 끈다 → 06c 에서 따로 확인
+	GameState.stats.add_modifiers({"add": {"weak_spot_chance": 1.0, "miss_chance": -1.0}})
 	GameState.stats.recompute()
 	await wait_physics_frames(10)
 	assert_true(_main.player.attack.aim_valid, "천장 조준 시 유효 타깃")
@@ -167,6 +168,30 @@ func test_06_aiming_ceiling_auto_attacks() -> void:
 	assert_true(GameState.demolition_total > 0.0 or _any_damaged(_top), "공격이 구조물에 피해")
 	assert_true(GameState.hints_seen.has(HintDB.WEAK_SPOT), "약점 첫 등장 기록")
 	assert_true(_main.hud.is_first_hint_visible(), "약점 첫 등장 → HUD 힌트 표시")
+
+
+func test_06a_miss_shows_text_and_deals_no_damage() -> void:
+	_main.player.teleport(_main.building.room_point(_top, "A", "living"))
+	_main.player.head.rotation.x = deg_to_rad(85)
+	GameState.stats.add_modifiers({"add": {"miss_chance": 1.0}})   # 항상 빗나감
+	GameState.stats.recompute()
+	await wait_physics_frames(10)
+	assert_true(_main.player.attack.aim_valid)
+	var piece: Destructible = _main.player.attack.aim_piece
+	var hp0 := piece.hp
+	var demo0 := GameState.demolition_total
+	watch_signals(EventBus)
+	await wait_for_signal(EventBus.hit_missed, 2.0)
+	await wait_process_frames(1)
+	var miss_labels := _main.find_children("*", "Label3D", false, false).filter(
+		func(n: Node) -> bool: return (n as Label3D).text == Fx.MISS_TEXT)
+	assert_gt(miss_labels.size(), 0, "\"빗나감!\" 문구 표시")
+	await wait_seconds(1.0)
+	GameState.recalc_stats()
+	assert_signal_emitted(EventBus, "hit_missed", "빗나감 발생")
+	assert_signal_not_emitted(EventBus, "damage_dealt", "빗맞으면 피해 숫자 없음")
+	assert_eq(piece.hp, hp0, "조준 조각 피해 없음")
+	assert_almost_eq(GameState.demolition_total, demo0, 0.0001)
 
 
 func test_06b_cannot_leave_building_through_broken_wall() -> void:

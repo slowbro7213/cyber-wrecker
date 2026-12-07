@@ -13,7 +13,8 @@ var _skill_graph: SkillTreeGraph
 var _skill_tooltip: SkillTooltip
 var _skill_scroll: ScrollContainer
 var _shop_box: VBoxContainer
-var _status_label: Label
+var _status_label: Label         # 왼쪽 열: 로봇 스탯
+var _status_side_label: Label    # 오른쪽 열: 철거 드론 + 진행
 var _close_btn: Button
 
 
@@ -73,8 +74,14 @@ func _ready() -> void:
 	var status_scroll := ScrollContainer.new()
 	status_scroll.name = "상태"
 	tabs.add_child(status_scroll)
+	var status_cols := HBoxContainer.new()
+	status_cols.add_theme_constant_override("separation", 64)
+	status_scroll.add_child(status_cols)
 	_status_label = UiKit.label("", 15)
-	status_scroll.add_child(_status_label)
+	status_cols.add_child(_status_label)
+	_status_side_label = UiKit.label("", 15)
+	status_cols.add_child(_status_side_label)
+	_status_side_label.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 
 	var bottom := HBoxContainer.new()
 	v.add_child(bottom)
@@ -182,10 +189,29 @@ func _purchase(ok: bool) -> void:
 
 
 # ---------------------------------------------------------------- 상태
+## 상태 탭의 [철거 드론] 묶음. 드론 스탯 + 1타 피해·주기·반경·에너지 (드론이 없어도 성능은 보여 준다).
+static func drone_status_lines(stats: StatBlock) -> PackedStringArray:
+	var count := int(round(stats.get_value("drone_count")))
+	var lines: PackedStringArray = ["[철거 드론]"]
+	lines.append("  보유: %d기%s" % [count, "  (청구 탭에서 배치)" if count == 0 else ""])
+	lines.append("  1타 피해: %d  (피해량 × %s)" % [
+		Combat.hit_amount(stats, stats.get_value("drone_damage_ratio")),
+		UiKit.format_stat("drone_damage_ratio", stats.get_value("drone_damage_ratio"))])
+	lines.append("  %s: %s" % [Balance.STAT_LABELS["drone_miss_chance"],
+		UiKit.format_stat("drone_miss_chance", stats.get_value("drone_miss_chance"))])
+	lines.append("  타격 주기: 1기당 %.1f초" % Balance.DRONE_INTERVAL)
+	lines.append("  탐지 반경: %.1fm" % Balance.DRONE_RANGE)
+	lines.append("  타격당 에너지: %.1f" % Balance.DRONE_ENERGY_PER_HIT)
+	return lines
+
+
 func _build_status() -> void:
 	var lines: PackedStringArray = ["[로봇 스탯]", "  장착 무기: %s" % WeaponDB.get_weapon(GameState.equipped_weapon)["name"]]
 	for k in Balance.BASE_STATS:
-		lines.append("  %s: %s" % [Balance.STAT_LABELS.get(k, k), UiKit.format_stat(k, GameState.stat(k))])
+		if not Balance.DRONE_STATS.has(k):
+			lines.append("  %s: %s" % [Balance.STAT_LABELS.get(k, k), UiKit.format_stat(k, GameState.stat(k))])
+	_status_label.text = "\n".join(lines)
+	lines = drone_status_lines(GameState.stats)
 	lines.append("")
 	lines.append("[진행]")
 	lines.append("  현재 층: %s" % ("완료" if GameState.current_floor < 0 else "%dF / %dF" % [GameState.current_floor + 1, Balance.FLOOR_COUNT]))
@@ -196,4 +222,4 @@ func _build_status() -> void:
 	lines.append("  영감 카드: %s" % (", ".join(card_names) if not card_names.is_empty() else "없음"))
 	lines.append("  자동화 %.0f%% | 무기강화 %.0f%% | 기록물 열람 %d/%d" % [
 		GameState.automation_ratio() * 100.0, GameState.weapon_ratio() * 100.0, GameState.lore_read.size(), LoreDB.ENTRIES.size()])
-	_status_label.text = "\n".join(lines)
+	_status_side_label.text = "\n".join(lines)

@@ -69,6 +69,13 @@ func take_hit(amount: int, crit: bool, hit_point: Vector3, primary: bool, from_d
 		_relocate_weak_spot(hit_point)
 
 
+## 빗맞음. 피해 없음, 약점도 생기거나 옮겨지지 않는다. "빗나감!" 표시용 시그널만 낸다.
+func take_miss(hit_point: Vector3, primary: bool) -> void:
+	if _is_broken:
+		return
+	EventBus.hit_missed.emit(hit_point if primary else global_position)
+
+
 func has_weak_spot() -> bool:
 	return _weak_spot.visible
 

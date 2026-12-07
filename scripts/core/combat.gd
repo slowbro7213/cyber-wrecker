@@ -5,13 +5,37 @@ extends RefCounted
 
 ## ratio: 드론 등 파생 공격의 피해 비율. force_crit: 약점 적중 시 확정 치명타.
 static func roll_hit(stats: StatBlock, rng: RandomNumberGenerator, force_crit := false, ratio := 1.0) -> Dictionary:
-	var base_dmg := stats.get_value("damage") * ratio
 	var crit := force_crit or rng.randf() < stats.get_value("crit_chance")
-	var raw := base_dmg * (stats.get_value("crit_mult") if crit else 1.0)
-	var amount := 0
-	if base_dmg > 0.0:
-		amount = maxi(1, roundi(raw))
-	return {"amount": amount, "crit": crit}
+	return {"amount": hit_amount(stats, ratio, crit), "crit": crit}
+
+
+## 1타 피해량 (정수). 기본 피해가 0보다 크면 최소 1.
+static func hit_amount(stats: StatBlock, ratio := 1.0, crit := false) -> int:
+	var base_dmg := stats.get_value("damage") * ratio
+	if base_dmg <= 0.0:
+		return 0
+	return maxi(1, roundi(base_dmg * (stats.get_value("crit_mult") if crit else 1.0)))
+
+
+## 조각 하나를 때릴 때 빗맞을 확률 (0~1). weak_hit: 약점 적중이면 WEAK_SPOT_MISS_MULT 배.
+## 시뮬레이터(ProgressionSim)도 이 함수를 쓴다.
+static func miss_chance(stats: StatBlock, weak_hit := false) -> float:
+	var c := clampf(stats.get_value("miss_chance"), 0.0, 1.0)
+	return c * Balance.WEAK_SPOT_MISS_MULT if weak_hit else c
+
+
+## 빗맞음 판정. 범위 안의 조각마다 따로 부른다.
+static func roll_miss(stats: StatBlock, rng: RandomNumberGenerator, weak_hit := false) -> bool:
+	return rng.randf() < miss_chance(stats, weak_hit)
+
+
+## 드론 타격 1회가 빗맞을 확률 (0~1). 플레이어 miss_chance 와 별개 스탯.
+static func drone_miss_chance(stats: StatBlock) -> float:
+	return clampf(stats.get_value("drone_miss_chance"), 0.0, 1.0)
+
+
+static func roll_drone_miss(stats: StatBlock, rng: RandomNumberGenerator) -> bool:
+	return rng.randf() < drone_miss_chance(stats)
 
 
 ## 약점이 없는 조각을 직접 때렸을 때 약점이 생기는지.

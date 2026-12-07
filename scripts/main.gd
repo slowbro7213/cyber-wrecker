@@ -95,6 +95,7 @@ func _ready() -> void:
 	EventBus.card_offer_requested.connect(_on_card_offer_requested)
 	EventBus.lore_opened.connect(_on_lore_opened)
 	EventBus.damage_dealt.connect(_on_damage_dealt)
+	EventBus.hit_missed.connect(_on_hit_missed)
 	EventBus.floor_cleared.connect(_on_floor_cleared)
 	EventBus.building_demolished.connect(_on_building_demolished)
 
@@ -314,6 +315,10 @@ func _on_modal_closed() -> void:
 
 func _on_damage_dealt(pos: Vector3, amount: int, crit: bool, from_drone: bool) -> void:
 	Fx.damage_number(self, pos, amount, crit, from_drone)
+
+
+func _on_hit_missed(pos: Vector3) -> void:
+	Fx.miss_text(self, pos)
 
 
 # ================================================================ 헬퍼

@@ -9,6 +9,9 @@ const BASE_STATS := {
 	"damage": 0.0,             # 피해량 (정수로 반올림되어 적용)
 	"crit_chance": 0.01,       # 치명타 확률 1.0%
 	"crit_mult": 2.0,          # 치명타 배수
+	# 빗맞을 확률 10%. 함께 맞는 조각마다 따로 판정한다. 약점 적중이면 WEAK_SPOT_MISS_MULT 배.
+	# 장비별 증감은 WeaponDB 각 무기의 mods.add.miss_chance.
+	"miss_chance": 0.10,
 	# 약점이 없는 조각을 직접 때렸을 때 약점이 생길 확률 5%. TODO(기획): 스킬트리 등으로 확률을 올리는 노드/카드 추가
 	"weak_spot_chance": 0.05,
 	"attack_speed": 1.2,       # 초당 공격 횟수
@@ -23,6 +26,7 @@ const BASE_STATS := {
 	"auto_collect": 0.0,       # >0 이면 거리 무관 자동 습득
 	"drone_count": 0.0,        # 자동화: 철거 드론 수
 	"drone_damage_ratio": 0.5, # 드론 피해 = 피해량 * 비율
+	"drone_miss_chance": 0.15, # 드론 타격이 빗맞을 확률 15% (플레이어 miss_chance 와 별개)
 	"resource_yield": 1.0,     # 자원 획득 배율
 }
 
@@ -34,6 +38,7 @@ const STAT_LABELS := {
 	"damage": "피해량",
 	"crit_chance": "치명타 확률",
 	"crit_mult": "치명타 배수",
+	"miss_chance": "빗맞을 확률",
 	"weak_spot_chance": "약점 발생 확률",
 	"attack_speed": "공격 속도",
 	"attack_radius": "공격 반경",
@@ -45,6 +50,7 @@ const STAT_LABELS := {
 	"auto_collect": "자동 회수",
 	"drone_count": "철거 드론",
 	"drone_damage_ratio": "드론 피해 비율",
+	"drone_miss_chance": "드론 빗맞을 확률",
 	"resource_yield": "자원 획득 배율",
 }
 
@@ -53,6 +59,8 @@ const STAT_MIN := {
 	"damage": 0.0,
 	"crit_chance": 0.0,
 	"crit_mult": 1.0,
+	"miss_chance": 0.0,
+	"drone_miss_chance": 0.0,
 	"weak_spot_chance": 0.0,
 	"attack_speed": 0.2,
 	"attack_radius": 0.2,
@@ -64,7 +72,9 @@ const STAT_MIN := {
 	"resource_yield": 0.1,
 }
 
-const PERCENT_STATS := ["crit_chance", "weak_spot_chance"]
+const PERCENT_STATS := ["crit_chance", "miss_chance", "weak_spot_chance", "drone_miss_chance"]
+## 드론 스탯 (상태 탭에서 로봇 스탯과 따로 묶어 보여 준다)
+const DRONE_STATS := ["drone_count", "drone_damage_ratio", "drone_miss_chance"]
 
 # ---------------------------------------------------------------- 건물
 const FLOOR_COUNT := 35           # 층수 (현재 층 + 아래층만 조각으로 생성, 그 아래는 외피)
@@ -125,11 +135,13 @@ const DROP_TABLES := {
 ## 약점: 약점이 없는 조각을 직접 때리면 weak_spot_chance 확률로 표면에 약점이 생긴다.
 ## 조준점이 약점 반경 안이면 확정 치명타. 약점이 있는 조각은 맞을 때마다 약점이 이동한다.
 const WEAK_SPOT_RADIUS := 0.35
+## 약점을 맞힐 때 빗맞을 확률 배율 (총 빗맞을 확률 10% → 5%)
+const WEAK_SPOT_MISS_MULT := 0.5
 
 # ---------------------------------------------------------------- 자동화
 const DRONE_INTERVAL := 1.5       # 드론 1기당 타격 주기(초)
-const DRONE_RANGE := 8.0
-const DRONE_ENERGY_PER_HIT := 0.5
+const DRONE_RANGE := 8.0             # 드론이 타깃을 고르는 반경(m, 플레이어 기준)
+const DRONE_ENERGY_PER_HIT := 0.5    # 드론 타격 1회당 에너지 (빗맞아도 소모)
 
 # ---------------------------------------------------------------- 기타
 const TABLET_POWER_COST := 15.0   # 아이패드 열람 시 에너지 공급량
@@ -138,10 +150,11 @@ const LOW_ENERGY_RATIO := 0.25
 # ---------------------------------------------------------------- 영감 카드
 ## 목표: 약 3일마다 1장. 하루 철거량은 초반엔 하루 약 1.7배씩, 성장이 포화되는 후반엔 약 1.2배씩 늘어난다.
 ## 그래서 카드 간 필요 철거량의 배율을 GROWTH 에서 시작해 장마다 GROWTH_DECAY 씩 줄인다 (하한 GROWTH_MIN).
-## 카드 간 필요량 = 30, 135, 473, 1181, 2008, 3414 … → 누적 임계치 30, 165, 638, 1819, 3827, 7241 …
+## 카드 간 필요량 = 30, 105, 263, 446, 759, 1290 … → 누적 임계치 30, 135, 398, 844, 1602, 2892 …
+## 빗맞을 확률(기본 10%) 도입으로 진행이 느려져 GROWTH 4.5 → 3.5 로 재조정 (간격 3~5일 → 2~4일).
 ## ProgressionSim(35층, 시드 12개) 기준 약 3일 간격, 모든 간격 2~4일 (tests/unit/test_card_pacing.gd 가 검증).
 const CARD_THRESHOLD_BASE := 30.0
-const CARD_THRESHOLD_GROWTH := 4.5
+const CARD_THRESHOLD_GROWTH := 3.5
 const CARD_THRESHOLD_GROWTH_DECAY := 1.0
 const CARD_THRESHOLD_GROWTH_MIN := 1.7
 

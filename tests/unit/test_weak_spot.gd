@@ -34,6 +34,16 @@ func test_existing_weak_spot_moves_without_reroll() -> void:
 	assert_true(_piece.has_weak_spot(), "이미 있는 약점은 판정 없이 유지·이동")
 
 
+func test_miss_deals_no_damage_and_signals() -> void:
+	var hp0 := _piece.hp
+	watch_signals(EventBus)
+	_piece.take_miss(Vector3(0, 0, 0.1), true)
+	assert_eq(_piece.hp, hp0, "빗맞으면 피해 없음")
+	assert_signal_emitted(EventBus, "hit_missed", "빗나감 표시 시그널")
+	assert_signal_not_emitted(EventBus, "damage_dealt")
+	assert_false(_piece.has_weak_spot(), "빗맞으면 약점도 생기지 않음")
+
+
 func test_splash_hit_never_reveals() -> void:
 	_piece.take_hit(1, false, Vector3(0, 0, 0.1), false, false, true)
 	assert_false(_piece.has_weak_spot(), "범위(비주 타격)로는 약점이 생기지 않음")

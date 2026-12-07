@@ -63,8 +63,11 @@ func _drone_strike(i: int) -> void:
 		return
 	var target: Destructible = candidates[GameState.rng.randi_range(0, candidates.size() - 1)]
 	GameState.consume_energy(Balance.DRONE_ENERGY_PER_HIT)
-	var hit := Combat.roll_hit(GameState.stats, GameState.rng, false, GameState.stat("drone_damage_ratio"))
 	_draw_beam(_visuals[i].global_position, target.global_position)
+	if Combat.roll_drone_miss(GameState.stats, GameState.rng):   # 빗맞아도 에너지는 소모
+		target.take_miss(target.global_position, false)
+		return
+	var hit := Combat.roll_hit(GameState.stats, GameState.rng, false, GameState.stat("drone_damage_ratio"))
 	target.take_hit(hit["amount"], hit["crit"], target.global_position, false, true)
 
 

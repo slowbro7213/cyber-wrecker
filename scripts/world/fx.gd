@@ -5,23 +5,37 @@ extends RefCounted
 static var _debris_mesh: BoxMesh
 
 
+const MISS_TEXT := "빗나감!"
+const MISS_COLOR := Color(0.7, 0.72, 0.75)
+
+
 static func damage_number(parent: Node, pos: Vector3, amount: int, crit: bool, from_drone := false) -> void:
+	var color := Color(1, 1, 1)
+	if from_drone:
+		color = Color(0.4, 0.9, 1.0)
+	elif crit:
+		color = Color(1.0, 0.35, 0.2)
+	_float_text(parent, pos, ("%d!" % amount) if crit else str(amount), 40 if crit else 28, color)
+
+
+## 빗맞음 표시 (피해 숫자 자리에 "빗나감!")
+static func miss_text(parent: Node, pos: Vector3) -> void:
+	_float_text(parent, pos, MISS_TEXT, 24, MISS_COLOR)
+
+
+static func _float_text(parent: Node, pos: Vector3, text: String, font_size: int, color: Color) -> void:
 	var label := Label3D.new()
-	label.text = ("%d!" % amount) if crit else str(amount)
+	label.text = text
+	label.font = UiKit.font()
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.no_depth_test = true
 	label.fixed_size = true
 	label.pixel_size = 0.0025
-	label.font_size = 40 if crit else 28
+	label.font_size = font_size
 	label.outline_size = 4
 	label.outline_modulate = Color(0, 0, 0, 0.8)
 	label.shaded = false
-	if from_drone:
-		label.modulate = Color(0.4, 0.9, 1.0)
-	elif crit:
-		label.modulate = Color(1.0, 0.35, 0.2)
-	else:
-		label.modulate = Color(1, 1, 1)
+	label.modulate = color
 	parent.add_child(label)
 	label.global_position = pos + Vector3(randf_range(-0.2, 0.2), 0.2, randf_range(-0.2, 0.2))
 	var tw := label.create_tween()

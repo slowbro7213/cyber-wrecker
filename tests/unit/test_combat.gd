@@ -48,6 +48,68 @@ func test_weak_spot_chance_default_and_roll() -> void:
 	assert_true(Combat.roll_weak_spot(s, _rng), "확률 1 이상이면 항상 생김")
 
 
+func test_miss_chance_base_and_weak_spot_half() -> void:
+	var s := StatBlock.new()
+	assert_almost_eq(Combat.miss_chance(s), 0.10, 0.0001, "기본 빗맞을 확률 10%")
+	assert_almost_eq(Combat.miss_chance(s, true), 0.05, 0.0001, "약점 적중 → 절반 5%")
+	s.add_modifiers({"add": {"miss_chance": 0.1}})
+	s.recompute()
+	assert_almost_eq(Combat.miss_chance(s), 0.20, 0.0001, "다른 효과 합산 20%")
+	assert_almost_eq(Combat.miss_chance(s, true), 0.10, 0.0001, "합산값의 절반")
+
+
+func test_weapon_can_change_miss_chance() -> void:
+	for id in WeaponDB.ORDER:
+		var mods: Dictionary = WeaponDB.get_weapon(id)["mods"]
+		assert_true((mods["add"] as Dictionary).has("miss_chance"), "무기마다 빗맞을 확률 증감 칸: " + id)
+	var s := StatBlock.new()
+	s.add_modifiers({"add": {"miss_chance": -0.04}})   # 명중이 좋은 장비 가정
+	s.recompute()
+	assert_almost_eq(Combat.miss_chance(s), 0.06, 0.0001)
+	s.add_modifiers({"add": {"miss_chance": -1.0}})
+	s.recompute()
+	assert_almost_eq(Combat.miss_chance(s), 0.0, 0.0001, "하한 0")
+
+
+func test_roll_miss_rate() -> void:
+	var s := StatBlock.new()
+	var n := 0
+	var w := 0
+	for i in 4000:
+		if Combat.roll_miss(s, _rng):
+			n += 1
+		if Combat.roll_miss(s, _rng, true):
+			w += 1
+	assert_between(n, 320, 480, "4000회 중 약 10%% (%d회)" % n)
+	assert_between(w, 130, 270, "약점 적중 4000회 중 약 5%% (%d회)" % w)
+	s.add_modifiers({"add": {"miss_chance": -1.0}})
+	s.recompute()
+	assert_false(Combat.roll_miss(s, _rng), "확률 0 이면 빗나가지 않음")
+
+
+func test_drone_miss_chance_separate_from_player() -> void:
+	var s := StatBlock.new()
+	assert_almost_eq(Combat.drone_miss_chance(s), 0.15, 0.0001, "드론 기본 빗맞을 확률 15%")
+	s.add_modifiers({"add": {"miss_chance": 0.2}})
+	s.recompute()
+	assert_almost_eq(Combat.drone_miss_chance(s), 0.15, 0.0001, "플레이어 빗맞음 증감은 드론과 무관")
+	var n := 0
+	for i in 4000:
+		if Combat.roll_drone_miss(s, _rng):
+			n += 1
+	assert_between(n, 500, 700, "4000회 중 약 15%% (%d회)" % n)
+
+
+func test_drone_status_lines() -> void:
+	var s := _stats_with_damage(4)
+	var text := "\n".join(CampMenu.drone_status_lines(s))
+	assert_string_contains(text, "[철거 드론]")
+	assert_string_contains(text, "보유: 0기")
+	assert_string_contains(text, "1타 피해: 2", "피해량 4 × 0.5")
+	assert_string_contains(text, "드론 빗맞을 확률: 15.0%")
+	assert_string_contains(text, "타격 주기")
+
+
 func _stats_with_damage(amount: int) -> StatBlock:
 	var s := StatBlock.new()
 	s.add_modifiers({"add": {"damage": amount}})
