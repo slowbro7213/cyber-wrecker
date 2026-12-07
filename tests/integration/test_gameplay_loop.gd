@@ -173,7 +173,8 @@ func test_06_aiming_ceiling_auto_attacks() -> void:
 func test_06a_miss_shows_text_and_deals_no_damage() -> void:
 	_main.player.teleport(_main.building.room_point(_top, "A", "living"))
 	_main.player.head.rotation.x = deg_to_rad(85)
-	GameState.stats.add_modifiers({"add": {"miss_chance": 1.0}})   # 항상 빗나감
+	# 항상 빗나감. 06 에서 생긴 약점을 맞혀도(확률 절반) 100% 가 되도록 넉넉히 올린다.
+	GameState.stats.add_modifiers({"add": {"miss_chance": 2.0}})
 	GameState.stats.recompute()
 	await wait_physics_frames(10)
 	assert_true(_main.player.attack.aim_valid)

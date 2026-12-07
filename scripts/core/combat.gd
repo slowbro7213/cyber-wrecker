@@ -17,11 +17,13 @@ static func hit_amount(stats: StatBlock, ratio := 1.0, crit := false) -> int:
 	return maxi(1, roundi(base_dmg * (stats.get_value("crit_mult") if crit else 1.0)))
 
 
-## 조각 하나를 때릴 때 빗맞을 확률 (0~1). weak_hit: 약점 적중이면 WEAK_SPOT_MISS_MULT 배.
-## 시뮬레이터(ProgressionSim)도 이 함수를 쓴다.
+## 조각 하나를 때릴 때 빗맞을 확률 (0~1). weak_hit: 약점 적중이면 합산값의 WEAK_SPOT_MISS_MULT 배.
+## 절반은 0~1 로 자르기 전 합산값에 적용한다 (합산 150% → 약점 75%). 시뮬레이터(ProgressionSim)도 이 함수를 쓴다.
 static func miss_chance(stats: StatBlock, weak_hit := false) -> float:
-	var c := clampf(stats.get_value("miss_chance"), 0.0, 1.0)
-	return c * Balance.WEAK_SPOT_MISS_MULT if weak_hit else c
+	var c := stats.get_value("miss_chance")
+	if weak_hit:
+		c *= Balance.WEAK_SPOT_MISS_MULT
+	return clampf(c, 0.0, 1.0)
 
 
 ## 빗맞음 판정. 범위 안의 조각마다 따로 부른다.

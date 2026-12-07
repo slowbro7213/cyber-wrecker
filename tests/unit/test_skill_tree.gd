@@ -19,6 +19,32 @@ func test_level_structure() -> void:
 	assert_eq(int(SkillTreeDB.get_node_def("fabrication")["cost"]), 10, "제조술 비용 10")
 
 
+func test_energy_chain_level_3_to_6() -> void:
+	var chain := ["battery_cell", "dense_cell_pack", "solid_state_cell", "supercap_bank", "fusion_microcell"]
+	for i in range(1, chain.size()):
+		var node := SkillTreeDB.get_node_def(chain[i])
+		assert_eq(SkillTreeDB.level_of(chain[i]), i + 2, "%s 는 Level %d" % [chain[i], i + 2])
+		assert_eq(node["parent"], chain[i - 1], "%s 의 선행 = %s" % [chain[i], chain[i - 1]])
+		assert_gt(float(node["mods"]["add"]["energy_max"]), 0.0, "최대 에너지 증가")
+		assert_gt(int(node["cost"]), int(SkillTreeDB.get_node_def(chain[i - 1])["cost"]), "비용은 레벨이 오를수록 증가")
+	assert_false(SkillTreeDB.is_unlocked("dense_cell_pack", ["actuator_stability"]), "배터리 셀 없이는 잠김")
+	assert_true(SkillTreeDB.is_unlocked("dense_cell_pack", ["actuator_stability", "battery_cell"]))
+
+
+func test_power_saving_chain_level_3_to_5() -> void:
+	var chain := ["battery_cell", "low_power", "heat_recovery", "adaptive_power"]
+	for i in range(1, chain.size()):
+		var node := SkillTreeDB.get_node_def(chain[i])
+		assert_eq(SkillTreeDB.level_of(chain[i]), i + 2, "%s 는 Level %d" % [chain[i], i + 2])
+		assert_eq(node["parent"], chain[i - 1], "%s 의 선행 = %s" % [chain[i], chain[i - 1]])
+		assert_lt(float(node["mods"]["mul"]["energy_drain"]), 0.0, "초당 에너지 소모 감소")
+	var s := StatBlock.new()
+	for id in chain:
+		s.add_modifiers(SkillTreeDB.get_node_def(id)["mods"])
+	s.recompute()
+	assert_almost_eq(s.get_value("energy_drain"), 2.0 * (1.0 - 0.35), 0.0001, "세 스킬 합산 -35%")
+
+
 func test_every_node_has_valid_parent_and_desc() -> void:
 	var ids: Array[String] = []
 	var bad: Array[String] = []

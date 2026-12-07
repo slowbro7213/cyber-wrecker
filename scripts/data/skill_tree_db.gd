@@ -6,7 +6,9 @@ extends RefCounted
 ## - 각 노드는 1회 습득, 비용은 철거 경험치(demolition_xp). 효과(mods)는 노드마다 독립이다 (부모 효과를 물려받지 않음).
 ## - desc 는 툴팁에 보이는 짧은 설명, 상세 능력치는 mods 에서 만든다.
 ## - unlocks(선택): 습득하면 열리는 기능 id (FEATURE_*). 표시 문구는 FEATURE_LABELS.
-## TODO(기획): Level 6 ~ MAX_LEVEL 스킬 미정 (UI 에는 잠긴 빈 칸으로 표시).
+## TODO(기획): Level 6 은 에너지 계열 1개뿐, Level 7 ~ MAX_LEVEL 스킬 미정 (UI 에는 잠긴 빈 칸으로 표시).
+## 에너지 계열(최대 에너지): 보조 배터리 셀(L2) → 고밀도 셀 팩(L3) → 전고체 전지(L4) → 슈퍼커패시터 뱅크(L5) → 마이크로 융합 셀(L6).
+## 절전 계열(초당 에너지 소모 감소): 보조 배터리 셀(L2) → 저전력 회로(L3) → 폐열 회수 회로(L4) → 적응형 전력 관리(L5).
 ## TODO(기획): Level 3 이상 노드의 부모 배정은 임시안.
 
 const MAX_LEVEL := 12
@@ -36,9 +38,6 @@ const LEVELS := [
 			{"id": "swing_rhythm", "name": "스윙 리듬", "parent": "actuator_stability", "cost": 15,
 				"desc": "타격 후 복귀 동작을 최적화해 다음 스윙까지의 간격을 줄인다.",
 				"mods": {"add": {"attack_speed": 0.15}}},
-			{"id": "low_power", "name": "저전력 회로", "parent": "actuator_stability", "cost": 15,
-				"desc": "쓰지 않는 회로의 대기 전력을 끊어 상시 소모를 줄인다.",
-				"mods": {"mul": {"energy_drain": -0.15}}},
 			{"id": "scavenger", "name": "수거 센서", "parent": "actuator_stability", "cost": 10,
 				"desc": "자원 신호를 감지해 더 먼 거리에서 잔해 속 자원을 회수한다.",
 				"mods": {"add": {"pickup_radius": 1.5}}},
@@ -49,6 +48,12 @@ const LEVELS := [
 	},
 	{   # Level 3
 		"nodes": [
+			{"id": "dense_cell_pack", "name": "고밀도 셀 팩", "parent": "battery_cell", "cost": 50,
+				"desc": "보조 셀을 고밀도 팩으로 묶어 같은 부피에 더 많은 전력을 담는다.",
+				"mods": {"add": {"energy_max": 20}}},
+			{"id": "low_power", "name": "저전력 회로", "parent": "battery_cell", "cost": 50,
+				"desc": "쓰지 않는 회로의 대기 전력을 끊어 상시 소모를 줄인다.",
+				"mods": {"mul": {"energy_drain": -0.15}}},
 			{"id": "wide_impact", "name": "충격파 확산", "parent": "swing_rhythm", "cost": 40,
 				"desc": "충격파를 넓게 퍼뜨려 한 번에 더 넓은 면적을 부순다.",
 				"mods": {"add": {"attack_radius": 0.3}}},
@@ -59,6 +64,12 @@ const LEVELS := [
 	},
 	{   # Level 4
 		"nodes": [
+			{"id": "solid_state_cell", "name": "전고체 전지", "parent": "dense_cell_pack", "cost": 120,
+				"desc": "전해질을 고체로 바꿔 발열 걱정 없이 용량을 끌어올린다.",
+				"mods": {"add": {"energy_max": 30}}},
+			{"id": "heat_recovery", "name": "폐열 회수 회로", "parent": "low_power", "cost": 150,
+				"desc": "구동부에서 새어 나가는 열을 전력으로 되돌려 상시 소모를 더 줄인다.",
+				"mods": {"mul": {"energy_drain": -0.10}}},
 			{"id": "heavy_blow", "name": "중타격", "parent": "wide_impact", "cost": 100,
 				"desc": "치명타 순간 출력을 끌어올려 피해를 키운다.",
 				"mods": {"add": {"crit_mult": 0.5}}},
@@ -69,9 +80,22 @@ const LEVELS := [
 	},
 	{   # Level 5
 		"nodes": [
+			{"id": "supercap_bank", "name": "슈퍼커패시터 뱅크", "parent": "solid_state_cell", "cost": 300,
+				"desc": "순간 방전용 커패시터 뱅크를 덧붙여 비축 전력을 크게 늘린다.",
+				"mods": {"add": {"energy_max": 40}}},
+			{"id": "adaptive_power", "name": "적응형 전력 관리", "parent": "heat_recovery", "cost": 400,
+				"desc": "작업 부하를 예측해 필요한 부위에만 전력을 나눠 준다. 놀고 있는 관절은 잠재운다.",
+				"mods": {"mul": {"energy_drain": -0.10}}},
 			{"id": "overclock", "name": "오버클럭", "parent": "heavy_blow", "cost": 250,
 				"desc": "구동 한계를 풀어 공격 속도를 크게 올린다. 타격마다 전력을 더 쓴다.",
 				"mods": {"mul": {"attack_speed": 0.25}, "add": {"energy_per_attack": 0.5}}},
+		],
+	},
+	{   # Level 6
+		"nodes": [
+			{"id": "fusion_microcell", "name": "마이크로 융합 셀", "parent": "supercap_bank", "cost": 700,
+				"desc": "상용화 직전의 초소형 핵융합 셀. 출처는 묻지 않는 편이 좋다.",
+				"mods": {"add": {"energy_max": 50}}},
 		],
 	},
 ]

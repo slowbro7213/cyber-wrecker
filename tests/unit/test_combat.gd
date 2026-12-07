@@ -56,6 +56,10 @@ func test_miss_chance_base_and_weak_spot_half() -> void:
 	s.recompute()
 	assert_almost_eq(Combat.miss_chance(s), 0.20, 0.0001, "다른 효과 합산 20%")
 	assert_almost_eq(Combat.miss_chance(s, true), 0.10, 0.0001, "합산값의 절반")
+	s.add_modifiers({"add": {"miss_chance": 1.3}})
+	s.recompute()
+	assert_almost_eq(Combat.miss_chance(s), 1.0, 0.0001, "150% → 100% 로 자름")
+	assert_almost_eq(Combat.miss_chance(s, true), 0.75, 0.0001, "약점은 자르기 전 합산 150% 의 절반")
 
 
 func test_weapon_can_change_miss_chance() -> void:
