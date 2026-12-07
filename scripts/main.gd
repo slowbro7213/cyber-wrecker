@@ -3,7 +3,7 @@ extends Node3D
 ##
 ## CAMP(캠프/단지 안 자유 이동, 에너지 소모 없음)
 ##   ├─ AI 부관 좌클릭 → 캠프 메뉴(정비/청구) 열기/닫기
-##   └─ 로비 입구 진입 → 작업층 엘리베이터 앞으로 이동 + 하루 시작 → WORKING ──에너지 0──▶ CAMP (충전·저장)
+##   └─ 1층 로비 엘리베이터 앞 진입 → 작업층 엘리베이터 앞으로 이동 + 하루 시작 → WORKING ──에너지 0──▶ CAMP (충전·저장)
 ##                                    └──전 층 철거──▶ ENDING
 ## ESC(자유 이동 중) → PauseMenu: SceneTree 일시정지 (상태와 무관한 오버레이)
 
@@ -11,6 +11,8 @@ enum State { CAMP, WORKING, ENDING }
 
 const CAMP_SPAWN := Vector3(0, 0.2, 13.0)
 const ADJUTANT_POS := Vector3(2.5, 0.0, 10.5)
+## 로비 엘리베이터 앞 하루 시작 트리거 한 변 (m). 승강기 문 앞 홀 안에 들어가는 크기
+const LOBBY_TRIGGER_SIZE := 2.0
 const SITE_HALF := 30.0  # 동 울타리 반폭 (건물 외곽 x ±21m 바깥)
 const INTRO_TEXT := "A-7동 철거 임무. 비용 최적화를 위해 단독 작업, 현장 자원 재활용으로 진행합니다."
 
@@ -39,6 +41,7 @@ func _ready() -> void:
 	building.fx_root = self
 	add_child(building)
 	building.build()
+	_build_lobby_trigger()
 
 	adjutant = AdjutantNpc.new()
 	add_child(adjutant)
@@ -116,7 +119,7 @@ func _enter_camp(summary: String) -> void:
 	player.head.rotation = Vector3.ZERO
 	player.set_active(true, false)
 	hud.visible = true
-	hud.hint_text = "AI 부관을 조준 후 좌클릭: 정비/청구   ·   노란 로비 입구 진입: 작업 개시"
+	hud.hint_text = "AI 부관을 조준 후 좌클릭: 정비/청구   ·   로비 엘리베이터 앞(노란 표시) 진입: 작업 개시"
 	camp_menu.set_summary(summary)
 	hud.push_log(summary.get_slice("\n", 0))
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -137,7 +140,7 @@ func _on_camp_menu_closed() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
-## 로비 입구 진입 = 하루 시작. 출근 이동 없이 작업층 엘리베이터 앞으로 바로 옮긴다.
+## 1층 로비 엘리베이터 앞 진입 = 하루 시작. 엘리베이터를 기다리지 않고 작업층 엘리베이터 앞으로 바로 옮긴다.
 func _start_work() -> void:
 	if state != State.CAMP or camp_menu.is_open() or GameState.current_floor < 0:
 		return
@@ -309,35 +312,48 @@ func _build_site() -> void:
 	# 캠프 (텐트 + 충전기)
 	_static_box(Vector3(-4, 1.0, 16), Vector3(4, 2, 3), Color(0.35, 0.4, 0.3))
 	_static_box(Vector3(3, 0.8, 16), Vector3(0.8, 1.6, 0.8), Color(0.2, 0.6, 0.9))
-	# 로비 입구 트리거 (건물 앞면 중앙, 계단홀 로비문 앞) — 들어서면 하루 시작
-	var door_z := Building.front_z() + 1.5
-	var marker := MeshInstance3D.new()
-	var marker_mesh := BoxMesh.new()
-	marker_mesh.size = Vector3(2.4, 0.05, 2.4)
-	var mm := StandardMaterial3D.new()
-	mm.albedo_color = Color(1, 0.8, 0.1)
-	mm.emission_enabled = true
-	mm.emission = Color(1, 0.7, 0.0)
-	marker_mesh.material = mm
-	marker.mesh = marker_mesh
-	marker.position = Vector3(0, 0.03, door_z)
-	add_child(marker)
+	# 로비문 간판 (건물 앞면 중앙). 하루 시작 트리거는 로비 안 엘리베이터 앞 (_build_lobby_trigger)
 	var label := Label3D.new()
 	label.text = "A-7동 로비"
 	label.font = UiKit.font()
 	label.font_size = 64
 	label.outline_size = 10
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.position = Vector3(0, 2.2, door_z)
+	label.position = Vector3(0, 2.2, Building.front_z() + 1.5)
+	add_child(label)
+
+
+## 하루 시작 트리거: 1층 로비(계단홀)의 엘리베이터 앞, 작업층 도착 지점과 같은 평면 위치. 들어서면 하루 시작.
+func _build_lobby_trigger() -> void:
+	var spot := building.floor_spawn(0)
+	spot.y = 0.0
+	var marker := MeshInstance3D.new()
+	var marker_mesh := BoxMesh.new()
+	marker_mesh.size = Vector3(LOBBY_TRIGGER_SIZE, 0.05, LOBBY_TRIGGER_SIZE)
+	var mm := StandardMaterial3D.new()
+	mm.albedo_color = Color(1, 0.8, 0.1)
+	mm.emission_enabled = true
+	mm.emission = Color(1, 0.7, 0.0)
+	marker_mesh.material = mm
+	marker.mesh = marker_mesh
+	marker.position = spot + Vector3(0, 0.03, 0)
+	add_child(marker)
+	var label := Label3D.new()
+	label.text = "작업층 이동"
+	label.font = UiKit.font()
+	label.font_size = 40
+	label.outline_size = 8
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.position = spot + Vector3(0, 2.0, 0)
 	add_child(label)
 
 	var area := Area3D.new()
 	area.collision_layer = 0
 	area.collision_mask = Layers.PLAYER
 	var shape := CollisionShape3D.new()
-	shape.shape = StaticGeo.box_shape(Vector3(2.4, 2.5, 2.4))
+	shape.shape = StaticGeo.box_shape(Vector3(LOBBY_TRIGGER_SIZE, 2.5, LOBBY_TRIGGER_SIZE))
 	area.add_child(shape)
-	area.position = Vector3(0, 1.25, door_z)
+	area.position = spot + Vector3(0, 1.25, 0)
 	add_child(area)
 	area.body_entered.connect(_on_entrance_body_entered)
 

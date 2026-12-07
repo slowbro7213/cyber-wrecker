@@ -83,7 +83,7 @@ static func floor_surface_y(f: int) -> float:
 	return f * Balance.FLOOR_HEIGHT
 
 
-## 층 f 의 계단홀 도착 지점 (전역 좌표)
+## 층 f 의 엘리베이터 앞 지점 (전역 좌표). 1층 = 하루 시작 트리거, 작업층 = 도착 지점
 func floor_spawn(f: int) -> Vector3:
 	var p := BuildingPlanDB.hall_spawn()
 	return global_position + Vector3(p.x, floor_surface_y(f) + 0.2, p.y)

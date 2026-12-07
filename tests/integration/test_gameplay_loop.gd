@@ -1,5 +1,5 @@
 extends GutTest
-## 하루 사이클 통합 테스트: 캠프 → 부관 클릭 → 계단/엘리베이터 → 로비 입구 → 작업층 엘리베이터 앞 → 작업/공격
+## 하루 사이클 통합 테스트: 캠프 → 부관 클릭 → 계단/엘리베이터 → 1층 로비 엘리베이터 앞 → 작업층 엘리베이터 앞 → 작업/공격
 ## → 외곽 이탈 차단 → ESC 일시정지 → 층 철거 → 에너지 0 → 저장/로드.
 ## 하나의 main 씬을 공유하는 **순서 의존** 흐름 테스트다. GUT 는 선언 순서대로 실행하므로 순서를 바꾸지 말 것.
 ## 주의: GUT 의 wait_seconds 는 _physics_process 기반이라 트리 일시정지 중에는 멈춘다.
@@ -107,11 +107,15 @@ func test_05b_elevator_carries_player() -> void:
 	el.speed = Balance.ELEVATOR_SPEED
 
 
-func test_05c_entrance_starts_day_at_top_floor_elevator() -> void:
-	# 로비 입구 트리거 진입 = 하루 시작 + 작업층 엘리베이터 앞으로 바로 이동 (물리 이벤트 경로 검증)
+func test_05c_lobby_elevator_starts_day_at_top_floor_elevator() -> void:
+	# 건물 밖 로비문 앞은 트리거가 아니다
 	_main.player.teleport(Vector3(0, 0.2, Building.front_z() + 1.5))
 	await wait_physics_frames(5)
-	assert_eq(_main.state, _main.State.WORKING, "로비 입구 진입 → 작업 상태")
+	assert_eq(_main.state, _main.State.CAMP, "로비문 밖에서는 작업 시작 아님")
+	# 1층 로비 엘리베이터 앞 트리거 진입 = 하루 시작 + 작업층 엘리베이터 앞으로 바로 이동 (물리 이벤트 경로 검증)
+	_main.player.teleport(_main.building.floor_spawn(0))
+	await wait_physics_frames(5)
+	assert_eq(_main.state, _main.State.WORKING, "로비 엘리베이터 앞 진입 → 작업 상태")
 	assert_eq(GameState.day, 1, "DAY 1")
 	var p: Vector3 = _main.player.global_position
 	assert_almost_eq(p.y, Building.floor_surface_y(_top), 0.5, "최상층으로 바로 이동")
