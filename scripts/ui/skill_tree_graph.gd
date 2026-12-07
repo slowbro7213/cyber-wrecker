@@ -83,9 +83,31 @@ func edge_points(parent: String, child: String) -> PackedVector2Array:
 		return PackedVector2Array([Vector2(px, p.position.y), Vector2(px, below_child),
 			Vector2(cx, below_child), Vector2(cx, c.end.y)])
 	var above_parent := p.position.y - gap + off
-	var lane := px + (COL_W * 0.5 if cx >= px else -COL_W * 0.5)
+	var lane := _free_lane(px, 1.0 if cx >= px else -1.0, below_child, above_parent, [parent, child])
 	return PackedVector2Array([Vector2(px, p.position.y), Vector2(px, above_parent), Vector2(lane, above_parent),
 		Vector2(lane, below_child), Vector2(cx, below_child), Vector2(cx, c.end.y)])
+
+
+## 여러 레벨을 건너는 선의 세로 통로 x. 선행 옆 반 칸부터 시작해 1/4 칸씩 넓혀 가며
+## y_top ~ y_bottom 구간에서 어느 노드와도 겹치지 않는 x 를 찾는다 (dir 쪽 먼저).
+## 선행이 반 칸 위치(자식들 가운데)에 있으면 '반 칸 옆'이 다른 노드 열일 수 있어서 필요하다.
+func _free_lane(px: float, dir: float, y_top: float, y_bottom: float, skip: Array) -> float:
+	for k in range(2, 4 * columns() + 2):
+		for side: float in [dir, -dir]:
+			var x := px + side * COL_W * 0.25 * k
+			if _lane_is_free(x, y_top, y_bottom, skip):
+				return x
+	return px + dir * COL_W * 0.5
+
+
+func _lane_is_free(x: float, y_top: float, y_bottom: float, skip: Array) -> bool:
+	var seg := Rect2(Vector2(x, y_top), Vector2.ZERO).expand(Vector2(x, y_bottom))
+	for id: String in _slots:
+		if skip.has(id):
+			continue
+		if _node_rect(_slots[id]).grow(2.0).intersects(seg, true):
+			return false
+	return true
 
 
 ## 툴팁을 띄울 곳 (캠프 메뉴가 화면 맨 위에 두고 넘겨준다)

@@ -236,6 +236,41 @@ func test_06a3_overclock_triggers_and_shows_text() -> void:
 	GameState.refill_energy()
 
 
+func test_06a4_weak_chain_hits_nearest_other_weak_spots() -> void:
+	# 연쇄 개방: 반경 넉넉히, 최대 2곳, 피해 = 피해량 × 50%
+	GameState.stats.add_modifiers({"add": {"weak_chain_radius": 6.0, "damage": 10}})
+	GameState.stats.recompute()
+	var center: Vector3 = _main.building.room_point(_top, "B", "living") + Vector3(0, Balance.CEILING_HEIGHT, 0)
+	var pieces := AttackController.query_pieces(_main.player, center, 4.0)
+	pieces = pieces.filter(func(p: Destructible) -> bool: return p.hp == p.max_hp and not p.has_weak_spot())
+	assert_gte(pieces.size(), 4, "주변 멀쩡한 조각 4개 이상")
+	var group: Array[Destructible] = []
+	for i in 4:
+		var p: Destructible = pieces[i]
+		p.take_hit(1, false, p.global_position, true, false, true)   # 약점 띄우기 (피해 1)
+		assert_true(p.has_weak_spot())
+		group.append(p)
+	var primary := group[0]
+	var origin := primary.weak_spot_position()
+	var hp_before := {}
+	for p in group:
+		hp_before[p] = p.hp
+	var chain_dmg := Combat.weak_chain_damage(GameState.stats)
+	watch_signals(EventBus)
+	_main.player.attack.weak_chain(primary, origin)
+	assert_signal_emitted(EventBus, "weak_chain_triggered", "연쇄 발동")
+	var params: Array = get_signal_parameters(EventBus, "weak_chain_triggered")
+	assert_eq((params[1] as Array).size(), 2, "최대 연쇄 2곳")
+	assert_eq(primary.hp, int(hp_before[primary]), "직접 맞힌 약점은 연쇄 대상 아님")
+	var hit := 0
+	for p in group.slice(1):
+		if is_instance_valid(p) and p.hp < int(hp_before[p]):
+			assert_eq(p.hp, int(hp_before[p]) - chain_dmg, "연쇄 피해 = 피해량 × 50%")
+			hit += 1
+	assert_lte(hit, 2, "그룹 안 연쇄 대상은 최대 2곳")
+	GameState.recalc_stats()
+
+
 func test_06b_cannot_leave_building_through_broken_wall() -> void:
 	# A호 남측 외벽(창 포함)을 모두 부수고 밖으로 걸어 나가 본다 → 보이지 않는 벽에 막힘
 	for piece: Destructible in _main.building._alive[_top].duplicate():

@@ -55,6 +55,35 @@ static func shockwave_damage(stats: StatBlock) -> int:
 	return hit_amount(stats, stats.get_value("shockwave_damage_ratio"))
 
 
+## 이번 공격의 공격 반경. weak_success = 약점 적중 성공(약점 조준 + 주 타격이 빗맞지 않음)이면 weak_hit_radius_bonus 가산.
+static func attack_radius(stats: StatBlock, weak_success: bool) -> float:
+	var r := stats.get_value("attack_radius")
+	if weak_success:
+		r += stats.get_value("weak_hit_radius_bonus")
+	return r
+
+
+## 약점 연쇄가 개방됐는지 (반경과 최대 개수가 모두 있어야 한다)
+static func weak_chain_enabled(stats: StatBlock) -> bool:
+	return stats.get_value("weak_chain_radius") > 0.0 and int(stats.get_value("weak_chain_count")) >= 1
+
+
+## 약점 연쇄가 약점 하나에 주는 피해 (기본 피해량 × 비율, 최소 1)
+static func weak_chain_damage(stats: StatBlock) -> int:
+	return hit_amount(stats, stats.get_value("weak_chain_damage_ratio"))
+
+
+## 연쇄 대상 고르기: origin 에서 radius 안의 지점 중 가까운 순으로 최대 count 개의 인덱스
+static func pick_chain_targets(origin: Vector3, points: Array[Vector3], radius: float, count: int) -> Array[int]:
+	var inside: Array[int] = []
+	for i in points.size():
+		if origin.distance_to(points[i]) <= radius:
+			inside.append(i)
+	inside.sort_custom(func(a: int, b: int) -> bool:
+		return origin.distance_squared_to(points[a]) < origin.distance_squared_to(points[b]))
+	return inside.slice(0, maxi(0, count))
+
+
 ## 약점이 없는 조각을 직접 때렸을 때 약점이 생기는지.
 static func roll_weak_spot(stats: StatBlock, rng: RandomNumberGenerator) -> bool:
 	return rng.randf() < stats.get_value("weak_spot_chance")

@@ -97,6 +97,7 @@ func _ready() -> void:
 	EventBus.damage_dealt.connect(_on_damage_dealt)
 	EventBus.hit_missed.connect(_on_hit_missed)
 	EventBus.shockwave_triggered.connect(_on_shockwave_triggered)
+	EventBus.weak_chain_triggered.connect(_on_weak_chain_triggered)
 	EventBus.floor_cleared.connect(_on_floor_cleared)
 	EventBus.building_demolished.connect(_on_building_demolished)
 
@@ -324,6 +325,13 @@ func _on_hit_missed(pos: Vector3) -> void:
 
 func _on_shockwave_triggered(pos: Vector3, radius: float) -> void:
 	Fx.shockwave(self, pos, radius)
+
+
+func _on_weak_chain_triggered(origin: Vector3, targets: Array[Vector3]) -> void:
+	var from := origin
+	for p in targets:   # 가까운 순으로 이어지는 번개
+		Fx.chain_bolt(self, from, p)
+		from = p
 
 
 # ================================================================ 헬퍼

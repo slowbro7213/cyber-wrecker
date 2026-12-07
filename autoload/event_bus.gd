@@ -25,3 +25,4 @@ signal hit_missed(world_pos: Vector3)   # 조각 하나에 대한 타격이 빗�
 signal shockwave_triggered(world_pos: Vector3, radius: float)   # 치명타 충격파 발동
 signal overclock_started(duration: float)   # 오버클럭 발동
 signal overclock_ended
+signal weak_chain_triggered(origin: Vector3, targets: Array[Vector3])   # 약점 연쇄: 조준점 → 연쇄로 맞은 약점들

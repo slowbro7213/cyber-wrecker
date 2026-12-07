@@ -55,6 +55,29 @@ func test_drop_bonuses_from_stats() -> void:
 	assert_eq(Combat.drop_bonuses(s), {"rebar": 0.15}, "자기 공명 탐지 → 철근 +15%p")
 
 
+func test_weak_chain_rules() -> void:
+	var s := StatBlock.new()
+	assert_false(Combat.weak_chain_enabled(s), "기본은 연쇄 없음 (반경 0)")
+	assert_eq(int(s.get_value("weak_chain_count")), 2, "최대 연쇄 기본 2곳")
+	s.add_modifiers({"add": {"damage": 20, "weak_chain_radius": 3.0}})
+	s.recompute()
+	assert_true(Combat.weak_chain_enabled(s))
+	assert_eq(Combat.weak_chain_damage(s), 10, "피해량 20 × 50%")
+	var pts: Array[Vector3] = [Vector3(2.5, 0, 0), Vector3(0.5, 0, 0), Vector3(5, 0, 0), Vector3(0, 1, 0)]
+	assert_eq(Combat.pick_chain_targets(Vector3.ZERO, pts, 3.0, 2), [1, 3] as Array[int], "반경 안에서 가까운 순 2곳")
+	assert_eq(Combat.pick_chain_targets(Vector3.ZERO, pts, 3.0, 6), [1, 3, 0] as Array[int], "반경 밖(5m)은 제외")
+	assert_true(Combat.pick_chain_targets(Vector3.ZERO, pts, 0.1, 2).is_empty(), "반경 안에 없으면 없음")
+
+
+func test_weak_hit_radius_bonus() -> void:
+	var s := StatBlock.new()
+	s.add_modifiers({"add": {"weak_hit_radius_bonus": 0.3}})
+	s.recompute()
+	var r := s.get_value("attack_radius")
+	assert_almost_eq(Combat.attack_radius(s, false), r, 0.0001, "약점 적중 아니면 그대로")
+	assert_almost_eq(Combat.attack_radius(s, true), r + 0.3, 0.0001, "약점 적중 성공 → +0.3m")
+
+
 func test_weak_spot_chance_default_and_roll() -> void:
 	var s := StatBlock.new()
 	assert_almost_eq(s.get_value("weak_spot_chance"), 0.05, 0.0001, "약점 발생 기본 확률 5%")

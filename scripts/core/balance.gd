@@ -50,6 +50,14 @@ const BASE_STATS := {
 	"overclock_attack_speed": 0.25,
 	"overclock_attack_radius": 0.0,
 	"overclock_energy_per_attack": 0.5,
+	# 약점 적중 성공(약점 조준 + 빗맞지 않음) 시 그 공격의 공격 반경 가산(m). 기본 0 (스킬 '약점 파열').
+	"weak_hit_radius_bonus": 0.0,
+	# 약점 연쇄: 약점 적중 성공 시 조준점에서 weak_chain_radius(m) 안의 다른 약점 중 가까운 것부터
+	# 최대 weak_chain_count 개에 기본 피해량 × weak_chain_damage_ratio (최소 1, 치명타·빗맞음 없음).
+	# 반경 기본 0 = 연쇄 없음 (스킬 '약점 연쇄 타격'으로 개방).
+	"weak_chain_radius": 0.0,
+	"weak_chain_damage_ratio": 0.5,
+	"weak_chain_count": 2.0,
 }
 
 ## 자원 id → 드랍 확률 가산 스탯 키
@@ -97,6 +105,10 @@ const STAT_LABELS := {
 	"overclock_attack_speed": "오버클럭 공격 속도",
 	"overclock_attack_radius": "오버클럭 공격 반경",
 	"overclock_energy_per_attack": "오버클럭 공격당 에너지",
+	"weak_hit_radius_bonus": "약점 적중 시 공격 반경",
+	"weak_chain_radius": "약점 연쇄 반경",
+	"weak_chain_damage_ratio": "약점 연쇄 피해 비율",
+	"weak_chain_count": "약점 연쇄 최대 개수",
 }
 
 ## 스탯 하한 (디버프 누적으로 0/음수가 되는 것 방지)
@@ -129,12 +141,16 @@ const STAT_MIN := {
 	"overclock_attack_speed": 0.0,
 	"overclock_attack_radius": 0.0,
 	"overclock_energy_per_attack": 0.0,
+	"weak_hit_radius_bonus": 0.0,
+	"weak_chain_radius": 0.0,
+	"weak_chain_damage_ratio": 0.0,
+	"weak_chain_count": 0.0,
 }
 
 const PERCENT_STATS := ["crit_chance", "miss_chance", "weak_spot_chance", "drone_miss_chance",
 	"shockwave_chance", "shockwave_damage_ratio",
 	"drop_chance_rebar", "drop_chance_wood", "drop_chance_copper", "drop_chance_glass", "drop_chance_rubber",
-	"overclock_chance", "overclock_chance_ramp", "overclock_attack_speed"]
+	"overclock_chance", "overclock_chance_ramp", "overclock_attack_speed", "weak_chain_damage_ratio"]
 ## 드론 스탯 (상태 탭에서 로봇 스탯과 따로 묶어 보여 준다)
 const DRONE_STATS := ["drone_count", "drone_damage_ratio", "drone_miss_chance"]
 ## 충격파 스탯 (상태 탭에서 따로 묶어 보여 준다)
@@ -142,6 +158,9 @@ const SHOCKWAVE_STATS := ["shockwave_chance", "shockwave_radius_mult", "shockwav
 ## 오버클럭 스탯 (상태 탭에서 따로 묶어 보여 준다)
 const OVERCLOCK_STATS := ["overclock_chance", "overclock_chance_ramp", "overclock_duration",
 	"overclock_attack_speed", "overclock_attack_radius", "overclock_energy_per_attack"]
+## 약점 스탯 (상태 탭에서 따로 묶어 보여 준다)
+const WEAK_STATS := ["weak_spot_chance", "weak_hit_radius_bonus", "weak_chain_radius",
+	"weak_chain_damage_ratio", "weak_chain_count"]
 ## 오버클럭: 대기 중 이 번째 공격부터 발동 판정
 const OVERCLOCK_MIN_HITS := 5
 ## 오버클럭: 이 공격 수마다 발동 확률이 overclock_chance_ramp 만큼 오른다

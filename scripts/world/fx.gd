@@ -69,6 +69,30 @@ static func shockwave(parent: Node, pos: Vector3, radius: float) -> void:
 	tw.chain().tween_callback(mi.queue_free)
 
 
+## 약점 연쇄: from → to 로 잠깐 번쩍이는 노란 선
+static func chain_bolt(parent: Node, from: Vector3, to: Vector3) -> void:
+	var length := from.distance_to(to)
+	if length < 0.01:
+		return
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(0.04, 0.04, length)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(1.0, 0.92, 0.3, 0.9)
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	var mid := (from + to) * 0.5
+	var up := Vector3.UP if absf((to - from).normalized().dot(Vector3.UP)) < 0.99 else Vector3.RIGHT
+	mi.global_transform = Transform3D(Basis.IDENTITY, mid).looking_at(to, up)
+	var tw := mi.create_tween()
+	tw.tween_property(mat, "albedo_color:a", 0.0, 0.25)
+	tw.tween_callback(mi.queue_free)
+
+
 static func debris(parent: Node, pos: Vector3, color: Color, amount := 14) -> void:
 	if _debris_mesh == null:
 		_debris_mesh = BoxMesh.new()

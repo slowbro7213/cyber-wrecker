@@ -80,6 +80,11 @@ func has_weak_spot() -> bool:
 	return _weak_spot.visible
 
 
+## 약점(노란 구)의 월드 위치. 약점이 없으면 의미 없음 (has_weak_spot 먼저 확인)
+func weak_spot_position() -> Vector3:
+	return _weak_spot.global_position
+
+
 func is_weak_spot_hit(world_point: Vector3) -> bool:
 	return _weak_spot.visible and _weak_spot.global_position.distance_to(world_point) <= Balance.WEAK_SPOT_RADIUS
 

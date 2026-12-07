@@ -7,7 +7,7 @@ extends RefCounted
 ## - 각 노드는 1회 습득, 비용은 철거 경험치(demolition_xp). 효과(mods)는 노드마다 독립이다 (부모 효과를 물려받지 않음).
 ## - desc 는 툴팁에 보이는 짧은 설명, 상세 능력치는 mods 에서 만든다.
 ## - unlocks(선택): 습득하면 열리는 기능 id (FEATURE_*). 표시 문구는 FEATURE_LABELS.
-## TODO(기획): Level 11 ~ MAX_LEVEL 스킬 미정 (UI 에는 잠긴 빈 칸으로 표시).
+## TODO(기획): Level 11~12 는 약점 계열만 있다. 다른 계열의 Level 11~12 는 미정 (UI 에는 잠긴 빈 칸으로 표시).
 ## 에너지 계열(최대 에너지): 보조 배터리 셀(L2) → 고밀도 셀 팩(L3) → 전고체 전지(L4) → 슈퍼커패시터 뱅크(L5) → 마이크로 융합 셀(L6).
 ## 절전 계열(초당 에너지 소모 감소): 보조 배터리 셀(L2) → 저전력 회로(L3) → 폐열 회수 회로(L4) → 적응형 전력 관리(L5).
 ## 타격 절전 계열(공격당 에너지 감소): 반동 회수(L5, 선행 폐열 회수 회로 + 충격파 확산) → L6 → L7 → L8.
@@ -17,6 +17,9 @@ extends RefCounted
 ##   철근(L6) → 목재(L7) → 구리(L8) → 유리(L9) → 고무(L10). 골재 환산 가치가 낮은 자원부터.
 ## 오버클럭(L5): 자동 실행이 아니라 발동형 (규칙은 Overclock). 오버클럭에서 네 갈래가 L6 → L9 로 이어진다:
 ##   발동 확률 증가(5타마다 가산) / 발동 시 공격 속도 / 발동 시 공격 반경 / 지속시간.
+## 약점 계열: 응력 지도 작성(L7, 선행 운동에너지 버퍼 + 스윙 리듬 + 적응형 전력 관리) → L8 → L9 → L10 (약점 발생 확률).
+##   L9 초음파 탐상에서 약점 연쇄 타격(L10) → 반경 / 피해 비율 / 최대 개수(각 L11 → L12),
+##   약점 파열(L10, 약점 적중 시 공격 반경) → L11 → L12 로 갈라진다.
 ## TODO(기획): Level 3 이상 노드의 부모 배정은 임시안.
 
 const MAX_LEVEL := 12
@@ -171,6 +174,10 @@ const LEVELS := [
 			{"id": "ln2_loop", "name": "액체 질소 순환", "parents": ["heat_sink_fins"], "cost": 900,
 				"desc": "관절마다 액체 질소를 돌려 과열 차단 시점을 늦춘다.",
 				"mods": {"add": {"overclock_duration": 1.0}}},
+			{"id": "stress_mapping", "name": "응력 지도 작성", "parents": ["kinetic_buffer", "swing_rhythm", "adaptive_power"],
+				"cost": 900,
+				"desc": "타격 리듬과 전력 흐름으로 구조물의 응력 분포를 실시간으로 그린다. 약점(주황색 구)이 더 자주 드러난다.",
+				"mods": {"add": {"weak_spot_chance": 0.03}}},
 		],
 	},
 	{   # Level 8
@@ -202,6 +209,9 @@ const LEVELS := [
 			{"id": "thermal_mass", "name": "상변화 축열체", "parents": ["ln2_loop"], "cost": 1200,
 				"desc": "녹으면서 열을 삼키는 상변화 물질을 몸통에 채워 오버클럭을 더 길게 유지한다.",
 				"mods": {"add": {"overclock_duration": 1.5}}},
+			{"id": "fatigue_scanner", "name": "피로 균열 스캐너", "parents": ["stress_mapping"], "cost": 1200,
+				"desc": "콘크리트 속 미세 피로 균열을 스캔해 약점이 될 지점을 먼저 찾아낸다.",
+				"mods": {"add": {"weak_spot_chance": 0.03}}},
 		],
 	},
 	{   # Level 9
@@ -227,6 +237,9 @@ const LEVELS := [
 			{"id": "sustained_clock", "name": "지속 클럭 인증", "parents": ["thermal_mass"], "cost": 1600,
 				"desc": "장시간 오버클럭 인증을 받았다. 보증 기간은 포기했다. 비용 효율 측면에서 합리적이다.",
 				"mods": {"add": {"overclock_duration": 2.0}}},
+			{"id": "ultrasonic_probe", "name": "초음파 탐상", "parents": ["fatigue_scanner"], "cost": 1600,
+				"desc": "타격마다 초음파를 흘려 내부 공극과 부식 철근을 짚어 낸다. 약점이 훨씬 자주 드러난다.",
+				"mods": {"add": {"weak_spot_chance": 0.04}}},
 		],
 	},
 	{   # Level 10
@@ -237,6 +250,47 @@ const LEVELS := [
 			{"id": "polymer_catalyst", "name": "고분자 회수 촉매", "parents": ["silicate_separator"], "cost": 2200,
 				"desc": "창호 실링과 바닥재의 고분자 사슬을 촉매로 풀어 고무를 되살린다. 22세기에도 고무는 귀하다.",
 				"mods": {"add": {"drop_chance_rubber": 0.02}}},
+			{"id": "collapse_forecast", "name": "붕괴 예측 모델", "parents": ["ultrasonic_probe"], "cost": 2200,
+				"desc": "하위 AI 에 붕괴 예측 모델을 올렸다. 이 건물이 어디서부터 무너질지 미리 안다.",
+				"mods": {"add": {"weak_spot_chance": 0.05}}},
+			{"id": "weak_chain", "name": "약점 연쇄 타격", "parents": ["ultrasonic_probe"], "cost": 2200,
+				"desc": "약점을 맞히면 충격이 균열을 타고 번진다. 맞힌 약점에서 반경 3m 안의 다른 약점 중 가까운 2곳을 기본 피해량의 50%로 함께 때린다.",
+				"mods": {"add": {"weak_chain_radius": 3.0}}},
+			{"id": "weak_burst", "name": "약점 파열", "parents": ["ultrasonic_probe"], "cost": 2200,
+				"desc": "약점을 맞히는 순간 구조물이 안쪽부터 터져 나간다. 약점 적중 시 그 타격의 공격 반경이 넓어진다.",
+				"mods": {"add": {"weak_hit_radius_bonus": 0.3}}},
+		],
+	},
+	{   # Level 11
+		"nodes": [
+			{"id": "chain_leap_coil", "name": "연쇄 도약 코일", "parents": ["weak_chain"], "cost": 3000,
+				"desc": "균열 사이를 건너뛰는 방전 코일로 연쇄가 더 먼 약점까지 닿는다.",
+				"mods": {"add": {"weak_chain_radius": 1.0}}},
+			{"id": "resonant_conductor", "name": "공명 전도체", "parents": ["weak_chain"], "cost": 3000,
+				"desc": "연쇄 충격을 약점의 고유 진동수에 맞춰 보내 연쇄 피해를 키운다.",
+				"mods": {"add": {"weak_chain_damage_ratio": 0.15}}},
+			{"id": "multi_target_calc", "name": "다중 표적 연산", "parents": ["weak_chain"], "cost": 3000,
+				"desc": "연쇄 경로를 병렬로 계산해 한 번에 더 많은 약점으로 충격을 나눈다. 최대 연쇄 4곳.",
+				"mods": {"add": {"weak_chain_count": 2}}},
+			{"id": "burst_amplifier", "name": "파열 증폭", "parents": ["weak_burst"], "cost": 3000,
+				"desc": "약점 파열의 압력을 키워 약점 적중 시 공격 반경이 더 넓어진다.",
+				"mods": {"add": {"weak_hit_radius_bonus": 0.3}}},
+		],
+	},
+	{   # Level 12
+		"nodes": [
+			{"id": "chain_long_link", "name": "장거리 연쇄 링크", "parents": ["chain_leap_coil"], "cost": 4000,
+				"desc": "골조 철근을 도체 삼아 연쇄 충격을 층 반대편 약점까지 이어 보낸다.",
+				"mods": {"add": {"weak_chain_radius": 1.5}}},
+			{"id": "resonance_overload", "name": "공명 폭주", "parents": ["resonant_conductor"], "cost": 4000,
+				"desc": "연쇄로 맞은 약점이 스스로 공명하며 무너진다. 연쇄 피해가 크게 오른다.",
+				"mods": {"add": {"weak_chain_damage_ratio": 0.25}}},
+			{"id": "swarm_collapse", "name": "군집 붕괴 프로토콜", "parents": ["multi_target_calc"], "cost": 4000,
+				"desc": "주변 약점을 하나의 군집으로 묶어 동시에 무너뜨린다. 최대 연쇄 6곳.",
+				"mods": {"add": {"weak_chain_count": 2}}},
+			{"id": "structural_rupture", "name": "구조 파쇄 공명", "parents": ["burst_amplifier"], "cost": 4000,
+				"desc": "약점 하나를 터뜨려 주변 구조 전체를 함께 찢는다. 약점 적중 시 공격 반경이 크게 넓어진다.",
+				"mods": {"add": {"weak_hit_radius_bonus": 0.4}}},
 		],
 	},
 ]

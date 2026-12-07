@@ -57,14 +57,18 @@ func _perform_attack() -> void:
 	var point := aim_point
 	var weak_hit := primary.is_weak_spot_hit(point)
 	var reveal_weak := not primary.has_weak_spot() and Combat.roll_weak_spot(GameState.stats, GameState.rng)
-	var targets := query_pieces(_player, point, GameState.stat("attack_radius"))
+	# 빗맞음은 조각마다 따로 판정. 약점을 맞힌 주 타격은 확률 절반.
+	# 주 타격을 먼저 판정한다: 약점 적중 성공 여부가 이번 공격 반경과 약점 연쇄에 쓰인다.
+	var primary_missed := Combat.roll_miss(GameState.stats, GameState.rng, weak_hit)
+	var weak_success := weak_hit and not primary_missed
+	var targets := query_pieces(_player, point, Combat.attack_radius(GameState.stats, weak_success))
 	if not targets.has(primary):
 		targets.append(primary)
 	var any_crit := false
 	for t in targets:
 		var is_primary := t == primary
-		# 빗맞음은 조각마다 따로 판정. 약점을 맞힌 주 타격은 확률 절반.
-		if Combat.roll_miss(GameState.stats, GameState.rng, is_primary and weak_hit):
+		var missed := primary_missed if is_primary else Combat.roll_miss(GameState.stats, GameState.rng)
+		if missed:
 			t.take_miss(point, is_primary)
 			continue
 		var hit := Combat.roll_hit(GameState.stats, GameState.rng, is_primary and weak_hit)
@@ -73,7 +77,31 @@ func _perform_attack() -> void:
 	_player.play_swing(any_crit)
 	if any_crit and Combat.roll_shockwave(GameState.stats, GameState.rng):
 		_shockwave(point)
+	if weak_success and Combat.weak_chain_enabled(GameState.stats):
+		weak_chain(primary, point)
 	attacked.emit()
+
+
+## 약점 연쇄: 조준점에서 연쇄 반경 안의 다른 조각 약점 중 가까운 것부터 최대 개수만큼 피해. 치명타·빗맞음 없음.
+## 연쇄로 맞은 약점은 옮겨지지 않는다 (직접 맞힌 약점만 이동).
+func weak_chain(primary: Destructible, origin: Vector3) -> void:
+	var radius := GameState.stat("weak_chain_radius")
+	var pieces: Array[Destructible] = []
+	var points: Array[Vector3] = []
+	for t in query_pieces(_player, origin, radius, Balance.SHOCKWAVE_MAX_PIECES):
+		if t != primary and t.has_weak_spot():
+			pieces.append(t)
+			points.append(t.weak_spot_position())
+	var picks := Combat.pick_chain_targets(origin, points, radius, int(GameState.stat("weak_chain_count")))
+	if picks.is_empty():
+		return
+	var hit_points: Array[Vector3] = []
+	for i in picks:
+		hit_points.append(points[i])
+	EventBus.weak_chain_triggered.emit(origin, hit_points)
+	var amount := Combat.weak_chain_damage(GameState.stats)
+	for i in picks:
+		pieces[i].take_hit(amount, false, points[i], false)
 
 
 ## 충격파: 조준점 중심 구(반지름 = 공격 반경 × 배율) 안의 현재 층 조각 전부에 같은 피해. 빗맞음 판정 없음.

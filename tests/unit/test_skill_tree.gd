@@ -101,6 +101,37 @@ func test_drop_chance_chain_level_6_to_10() -> void:
 			assert_lt(int(Res.VALUE[chain[i - 1][1]]), int(Res.VALUE[chain[i][1]]), "가치가 낮은 자원부터")
 
 
+func test_weak_spot_branches_level_7_to_12() -> void:
+	assert_eq(SkillTreeDB.parents_of("stress_mapping"),
+		["kinetic_buffer", "swing_rhythm", "adaptive_power"] as Array[String], "L7 선행 3개 (첫 선행은 L6)")
+	assert_false(SkillTreeDB.is_unlocked("stress_mapping", ["kinetic_buffer", "swing_rhythm"]), "선행 하나라도 없으면 잠김")
+	var chance := ["stress_mapping", "fatigue_scanner", "ultrasonic_probe", "collapse_forecast"]
+	for i in chance.size():
+		assert_eq(SkillTreeDB.level_of(chance[i]), 7 + i)
+		assert_gt(float(SkillTreeDB.get_node_def(chance[i])["mods"]["add"]["weak_spot_chance"]), 0.0, "약점 발생 확률 증가")
+	for id in ["weak_chain", "weak_burst"]:
+		assert_eq(SkillTreeDB.level_of(id), 10)
+		assert_eq(SkillTreeDB.parents_of(id), ["ultrasonic_probe"] as Array[String], "%s 선행 = L9 초음파 탐상" % id)
+	var branches := {
+		"weak_chain_radius": ["chain_leap_coil", "chain_long_link"],
+		"weak_chain_damage_ratio": ["resonant_conductor", "resonance_overload"],
+		"weak_chain_count": ["multi_target_calc", "swarm_collapse"],
+		"weak_hit_radius_bonus": ["burst_amplifier", "structural_rupture"],
+	}
+	for stat: String in branches:
+		var chain: Array = branches[stat]
+		var root: String = "weak_burst" if stat == "weak_hit_radius_bonus" else "weak_chain"
+		assert_eq(SkillTreeDB.parents_of(chain[0]), [root] as Array[String])
+		assert_eq(SkillTreeDB.parents_of(chain[1]), [chain[0]] as Array[String])
+		assert_eq(SkillTreeDB.level_of(chain[0]), 11)
+		assert_eq(SkillTreeDB.level_of(chain[1]), 12)
+	var s := StatBlock.new()
+	for id in ["weak_chain", "multi_target_calc", "swarm_collapse"]:
+		s.add_modifiers(SkillTreeDB.get_node_def(id)["mods"])
+	s.recompute()
+	assert_eq(int(s.get_value("weak_chain_count")), 6, "최대 연쇄 2 → 4 → 6")
+
+
 func test_every_node_has_valid_parent_and_desc() -> void:
 	var ids: Array[String] = []
 	var bad: Array[String] = []
@@ -155,11 +186,15 @@ func test_graph_states_and_tooltip() -> void:
 	assert_not_null(g.node_button("actuator_stability"), "스킬 노드 버튼 생성")
 	assert_gt(g.node_rect("actuator_stability").position.y, g.node_rect("battery_cell").position.y, "Level 1 이 Level 2 보다 아래")
 	assert_gt(g.node_rect("heavy_blow").position.y, g.node_rect("overclock").position.y, "레벨이 오를수록 위")
-	assert_gt(g.node_rect("actuator_stability").position.y, g.placeholder_button(SkillTreeDB.MAX_LEVEL).position.y,
-		"최대 레벨이 맨 위")
-	assert_not_null(g.placeholder_button(SkillTreeDB.MAX_LEVEL), "빈 레벨(최대 레벨) 칸 생성")
-	assert_null(g.placeholder_button(SkillTreeDB.LEVELS.size()), "스킬이 있는 레벨에는 빈 칸 없음")
-	assert_eq(g.placeholder_button(SkillTreeDB.MAX_LEVEL).text, "", "미정 칸도 글자 없음")
+	assert_gt(g.node_rect("actuator_stability").position.y, g.node_rect("swarm_collapse").position.y,
+		"최대 레벨(Level 12)이 맨 위")
+	# 모든 레벨에 스킬이 있으면 빈 칸이 없다. 빈 레벨이 생기면 그 칸은 글자 없이 만들어진다.
+	for lv in range(1, SkillTreeDB.MAX_LEVEL + 1):
+		if lv <= SkillTreeDB.LEVELS.size():
+			assert_null(g.placeholder_button(lv), "스킬이 있는 Level %d 에는 빈 칸 없음" % lv)
+		else:
+			assert_not_null(g.placeholder_button(lv), "빈 Level %d 칸 생성" % lv)
+			assert_eq(g.placeholder_button(lv).text, "", "미정 칸도 글자 없음")
 	# 선행 연결선이 다른 노드를 가로지르지 않음 (여러 레벨을 건너는 선은 열 사이 통로로)
 	for node in SkillTreeDB.all_nodes():
 		var id: String = node["id"]

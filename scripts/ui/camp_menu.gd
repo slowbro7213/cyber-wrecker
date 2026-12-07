@@ -218,6 +218,24 @@ static func shockwave_status_lines(stats: StatBlock) -> PackedStringArray:
 	return lines
 
 
+## 상태 탭 [약점] 묶음
+static func weak_status_lines(stats: StatBlock) -> PackedStringArray:
+	var lines: PackedStringArray = ["[약점]"]
+	lines.append("  발생 확률: %s  (약점 적중 = 확정 치명타, 빗맞을 확률 절반)" % UiKit.format_stat(
+		"weak_spot_chance", stats.get_value("weak_spot_chance")))
+	var bonus := stats.get_value("weak_hit_radius_bonus")
+	if bonus > 0.0:
+		lines.append("  적중 시 공격 반경: +%.2fm" % bonus)
+	if Combat.weak_chain_enabled(stats):
+		lines.append("  연쇄: 반경 %.1fm 안의 약점 최대 %d개에 %d 피해  (피해량 × %s)" % [
+			stats.get_value("weak_chain_radius"), int(stats.get_value("weak_chain_count")),
+			Combat.weak_chain_damage(stats),
+			UiKit.format_stat("weak_chain_damage_ratio", stats.get_value("weak_chain_damage_ratio"))])
+	else:
+		lines.append("  연쇄: 스킬 '%s' 필요" % SkillTreeDB.get_node_def("weak_chain")["name"])
+	return lines
+
+
 ## 상태 탭 [오버클럭] 묶음
 static func overclock_status_lines(stats: StatBlock) -> PackedStringArray:
 	var lines: PackedStringArray = ["[오버클럭]"]
@@ -238,14 +256,17 @@ static func overclock_status_lines(stats: StatBlock) -> PackedStringArray:
 func _build_status() -> void:
 	var lines: PackedStringArray = ["[로봇 스탯]", "  장착 무기: %s" % WeaponDB.get_weapon(GameState.equipped_weapon)["name"]]
 	for k in Balance.BASE_STATS:
-		if Balance.DRONE_STATS.has(k) or Balance.SHOCKWAVE_STATS.has(k) or Balance.OVERCLOCK_STATS.has(k):
+		if Balance.DRONE_STATS.has(k) or Balance.SHOCKWAVE_STATS.has(k) or Balance.OVERCLOCK_STATS.has(k) \
+				or Balance.WEAK_STATS.has(k):
 			continue
 		# 드랍 확률 가산은 스킬로 얻었을 때만 보인다
 		if Balance.DROP_CHANCE_STATS.values().has(k) and GameState.stat(k) <= 0.0:
 			continue
 		lines.append("  %s: %s" % [Balance.STAT_LABELS.get(k, k), UiKit.format_stat(k, GameState.stat(k))])
 	_status_label.text = "\n".join(lines)
-	lines = shockwave_status_lines(GameState.stats)
+	lines = weak_status_lines(GameState.stats)
+	lines.append("")
+	lines.append_array(shockwave_status_lines(GameState.stats))
 	lines.append("")
 	lines.append_array(overclock_status_lines(GameState.stats))
 	lines.append("")
