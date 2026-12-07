@@ -255,6 +255,25 @@ func test_attack_radius_nodes() -> void:
 		"공격 반경 +0.1 / +0.15 / +0.2")
 
 
+func test_execute_chain_level_8_to_10() -> void:
+	assert_eq(SkillTreeDB.parents_of("singularity_strike"), ["resonance_amplifier", "fusion_leg_drive"] as Array[String],
+		"L8 일격 = 역장 축전 코일 + 융합 각부 구동기 선행")
+	var chain := ["singularity_strike", "critical_fracture_calc", "structural_erasure"]
+	var s := StatBlock.new()
+	var prev := 0.0
+	for i in chain.size():
+		assert_eq(SkillTreeDB.level_of(chain[i]), 8 + i)
+		if i > 0:
+			assert_eq(SkillTreeDB.parents_of(chain[i]), [chain[i - 1]] as Array[String])
+		s.add_modifiers(SkillTreeDB.get_node_def(chain[i])["mods"])
+		s.recompute()
+		assert_gt(s.get_value("execute_chance"), prev, "레벨이 오를수록 일격 확률 상승")
+		prev = s.get_value("execute_chance")
+		if i == 0:
+			assert_almost_eq(prev, 0.03, 0.0001, "초기 일격률 3%")
+	assert_almost_eq(prev, 0.08, 0.0001, "3 + 2 + 3 = 8%")
+
+
 func test_every_node_has_valid_parent_and_desc() -> void:
 	var ids: Array[String] = []
 	var bad: Array[String] = []

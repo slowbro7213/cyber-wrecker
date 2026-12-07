@@ -8,6 +8,8 @@ static var _debris_mesh: BoxMesh
 const MISS_TEXT := "빗나감!"
 const MISS_COLOR := Color(0.7, 0.72, 0.75)
 const LUCK_COLOR := Color(1.0, 0.85, 0.2)
+const EXECUTE_TEXT := "일격!"
+const EXECUTE_COLOR := Color(1.0, 0.3, 0.25)
 
 
 static func damage_number(parent: Node, pos: Vector3, amount: int, crit: bool, from_drone := false) -> void:
@@ -22,6 +24,11 @@ static func damage_number(parent: Node, pos: Vector3, amount: int, crit: bool, f
 ## 빗맞음 표시 (피해 숫자 자리에 "빗나감!")
 static func miss_text(parent: Node, pos: Vector3) -> void:
 	_float_text(parent, pos, MISS_TEXT, 24, MISS_COLOR)
+
+
+## 일격 발동 표시 (붉은 "일격!")
+static func execute_text(parent: Node, pos: Vector3) -> void:
+	_float_text(parent, pos, EXECUTE_TEXT, 36, EXECUTE_COLOR)
 
 
 ## 행운 발동 표시 (부서진 조각 자리에 금색 "행운! ×N")

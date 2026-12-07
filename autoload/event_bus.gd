@@ -26,4 +26,5 @@ signal shockwave_triggered(world_pos: Vector3, radius: float)   # 치명타 충�
 signal overclock_started(duration: float)   # 오버클럭 발동
 signal overclock_ended
 signal weak_chain_triggered(origin: Vector3, targets: Array[Vector3])   # 약점 연쇄: 조준점 → 연쇄로 맞은 약점들
+signal execute_triggered(world_pos: Vector3)   # 일격: 조각이 피해량과 상관없이 즉시 파괴됨
 signal luck_triggered(world_pos: Vector3, yield_mult: float)   # 행운: 부서진 조각의 습득 자원 × yield_mult

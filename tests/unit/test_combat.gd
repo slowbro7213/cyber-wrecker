@@ -79,6 +79,19 @@ func test_luck_multiplies_yield() -> void:
 	assert_eq(Combat.roll_luck(s, _rng), 5.0)
 
 
+func test_execute_roll() -> void:
+	var s := StatBlock.new()
+	for i in 200:
+		assert_false(Combat.roll_execute(s, _rng), "기본은 일격 없음")
+	s.add_modifiers(SkillTreeDB.get_node_def("singularity_strike")["mods"])
+	s.recompute()
+	var n := 0
+	for i in 10000:
+		if Combat.roll_execute(s, _rng):
+			n += 1
+	assert_between(n, 230, 370, "10000회 중 약 3%% (%d회)" % n)
+
+
 func test_miss_damage() -> void:
 	var s := _stats_with_damage(20)
 	assert_eq(Combat.miss_damage(s), 0, "기본은 빗나가면 피해 없음")

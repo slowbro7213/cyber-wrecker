@@ -73,6 +73,10 @@ func _perform_attack() -> void:
 			# 빗나가도 스킬로 얻은 비율만큼 피해 (약점은 생기거나 옮겨지지 않는다)
 			t.take_hit(Combat.miss_damage(GameState.stats), false, point, false)
 			continue
+		if Combat.roll_execute(GameState.stats, GameState.rng):   # 일격: 남은 HP 전부
+			EventBus.execute_triggered.emit(point if is_primary else t.global_position)
+			t.take_hit(t.hp, false, point, is_primary)
+			continue
 		var hit := Combat.roll_hit(GameState.stats, GameState.rng, is_primary and weak_hit)
 		any_crit = any_crit or hit["crit"]
 		t.take_hit(hit["amount"], hit["crit"], point, is_primary, false, is_primary and reveal_weak)

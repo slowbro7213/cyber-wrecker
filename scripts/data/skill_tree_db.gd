@@ -33,6 +33,8 @@ extends RefCounted
 ##   → 스침 공명(L9, 선행 장거리 파동 + 잔류 충격 유도). 각 기본 피해량의 10%.
 ## 공격 반경: 하중 경로 타격(L4, 선행 구조 해석 + 충격파 확산) / 융합 충격장(L10, 선행 초음파 탐상 + 마이크로 융합 셀)
 ##   → 플라스마 충격 외피(L11).
+## 일격(execute_chance, 피해량 무관 즉시 파괴): 특이점 일격(L8, 선행 역장 축전 코일 + 융합 각부 구동기, 3%)
+##   → 임계 파단 연산(L9, +2%p) → 구조 소멸 타격(L10, +3%p).
 ## 궤도 파쇄 드론 계열: 드론 출력 동기화(L6, 선행 적응형 전력 관리 + 역장 충격파, 드론 피해 50% → 75%)
 ##   → 드론 피해 L7 → L8 → L9. L7 드론 충격 코어 + 역장 위상 동기화 → 드론 작업 반경 L8 → L9 → L10.
 ## TODO(기획): Level 3 이상 노드의 부모 배정은 임시안.
@@ -262,6 +264,10 @@ const LEVELS := [
 				"cost": 1200,
 				"desc": "역장 위상에 맞춰 드론 추진기를 키워, 로봇에게서 더 멀리 떨어진 구조물까지 날아가 때린다.",
 				"mods": {"add": {"drone_range": 1.5}}},
+			{"id": "singularity_strike", "name": "특이점 일격", "parents": ["resonance_amplifier", "fusion_leg_drive"],
+				"cost": 1200,
+				"desc": "축전 코일에 모은 역장과 융합 구동기의 출력을 한 점에 몰아 넣는다. 피해량과 상관없이 3% 확률로 조각을 일격에 부순다.",
+				"mods": {"add": {"execute_chance": 0.03}}},
 		],
 	},
 	{   # Level 9
@@ -307,6 +313,9 @@ const LEVELS := [
 			{"id": "graze_resonance", "name": "스침 공명", "parents": ["long_wave", "residual_impact"], "cost": 1600,
 				"desc": "빗나간 타격의 진동을 장거리 파동에 실어 구조물 전체를 울린다. 빗나갈 때 주는 피해가 기본 피해량의 10%만큼 더 늘어난다.",
 				"mods": {"add": {"miss_damage_ratio": 0.10}}},
+			{"id": "critical_fracture_calc", "name": "임계 파단 연산", "parents": ["singularity_strike"], "cost": 1600,
+				"desc": "구조물이 단번에 끊어지는 임계 파단점을 타격 순간마다 다시 계산한다. 일격 확률이 2%p 오른다.",
+				"mods": {"add": {"execute_chance": 0.02}}},
 		],
 	},
 	{   # Level 10
@@ -343,6 +352,9 @@ const LEVELS := [
 				"cost": 2200,
 				"desc": "융합 셀 출력을 초음파 탐상 헤드로 돌려, 타격 순간 해머 둘레에 충격장을 펼친다. 타격 범위가 넓어진다.",
 				"mods": {"add": {"attack_radius": 0.15}}},
+			{"id": "structural_erasure", "name": "구조 소멸 타격", "parents": ["critical_fracture_calc"], "cost": 2200,
+				"desc": "맞은 자리부터 구조물이 존재하지 않았던 것처럼 무너진다. 상부는 이 기능의 특허를 출원했다. 일격 확률이 3%p 오른다.",
+				"mods": {"add": {"execute_chance": 0.03}}},
 		],
 	},
 	{   # Level 11

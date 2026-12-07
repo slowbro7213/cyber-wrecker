@@ -16,6 +16,7 @@ extends RefCounted
 ## - 오버클럭: 켜져 있는 시간 비율(Overclock.uptime, 기대 대기 공격 수 기준)만큼 '지속 중 스탯'으로 작업한다고 보고
 ##   피해·에너지 소모를 시간 가중 평균한다.
 ## - 플레이어 타격은 빗맞을 확률(Combat.miss_chance, 약점 아님 기준), 드론은 Combat.drone_miss_chance 만큼 피해가 줄어든다.
+## - 일격: 맞은 조각 중 execute_chance 비율이 남은 HP 를 한 번에 잃는다. 남은 HP 는 조각 HP × EXECUTE_REMAINING_HP_RATIO 로 근사.
 ## - 행운: 조각당 습득 자원에 평균 배율 Combat.expected_luck_mult 를 곱한다.
 ## - 커터 드론: 피해는 궤도 파쇄 드론과 같고, 부서지는 조각 중 커터 드론 피해 비율만큼 철근 드랍 가산을 받는다고 본다.
 ## 이 모델이 모르는 것: 약점 치명타(실력)와 약점 적중 시 빗맞을 확률 절반·약점 치명타로 터지는 충격파,
@@ -33,6 +34,9 @@ const PIECES_PER_HIT := [
 const SHOCKWAVE_PIECES := [
 	[2.0, 11.9], [4.0, 33.7], [6.0, 61.6], [8.0, 91.4], [12.0, 142.5], [16.0, 189.3], [24.0, 234.1],
 ]
+
+## 일격이 터질 때 조각에 남아 있던 HP 비율 (평균 근사)
+const EXECUTE_REMAINING_HP_RATIO := 0.5
 
 ## 카드 임계치 기본 파라미터 (Balance 값). params 로 덮어써 후보값을 비교한다.
 static var default_params := {
@@ -200,6 +204,11 @@ func _damage_rate(s: StatBlock) -> float:
 	var per_hit := pieces_per_hit(s.get_value("attack_radius"))
 	var damage := attacks * per_hit * _expected_hit(s, 1.0) * (1.0 - Combat.miss_chance(s))
 	damage += attacks * per_hit * Combat.miss_chance(s) * Combat.miss_damage(s)   # 빗나가도 주는 피해
+	# 일격: 맞은 조각 중 execute_chance 만큼은 남은 HP(평균 조각 HP 의 절반으로 근사)를 한 번에 잃는다
+	var execute := clampf(s.get_value("execute_chance"), 0.0, 1.0)
+	if execute > 0.0:
+		damage += attacks * per_hit * (1.0 - Combat.miss_chance(s)) * execute \
+			* float(floor_model()["hp_per_piece"]) * EXECUTE_REMAINING_HP_RATIO
 	damage += attacks * _expected_shockwave(s, per_hit)
 	damage += _drone_total(s) * _drone_damage_each(s)
 	return damage
