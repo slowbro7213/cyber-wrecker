@@ -274,6 +274,16 @@ func test_execute_chain_level_8_to_10() -> void:
 	assert_almost_eq(prev, 0.08, 0.0001, "3 + 2 + 3 = 8%")
 
 
+func test_omni_reclaim_raises_all_drop_chances() -> void:
+	assert_eq(SkillTreeDB.level_of("omni_reclaim"), 12)
+	assert_eq(SkillTreeDB.parents_of("omni_reclaim"), ["stride_overdrive", "polymer_catalyst"] as Array[String])
+	var s := StatBlock.new()
+	s.add_modifiers(SkillTreeDB.get_node_def("omni_reclaim")["mods"])
+	s.recompute()
+	for res_id: String in Balance.DROP_CHANCE_STATS:
+		assert_almost_eq(s.get_value(Balance.DROP_CHANCE_STATS[res_id]), 0.05, 0.0001, "%s 드랍 +5%%p" % res_id)
+
+
 func test_every_node_has_valid_parent_and_desc() -> void:
 	var ids: Array[String] = []
 	var bad: Array[String] = []
@@ -297,13 +307,14 @@ func test_every_node_has_valid_parent_and_desc() -> void:
 		elif parents.is_empty():
 			bad.append("%s: 선행 없음" % id)
 		else:
-			if SkillTreeDB.level_of(parents[0]) != lv - 1:
-				bad.append("%s: 첫 선행 %s 가 바로 아래 레벨이 아님" % [id, parents[0]])
+			for p in parents:
+				if SkillTreeDB.level_of(p) > SkillTreeDB.level_of(parents[0]):
+					bad.append("%s: 첫 선행 %s 가 선행 중 가장 높은 레벨이 아님" % [id, parents[0]])
 			for p in parents:
 				var plv := SkillTreeDB.level_of(p)
 				if plv == 0 or plv >= lv:
 					bad.append("%s: 선행 %s 가 없거나 더 아래 레벨이 아님" % [id, p])
-	assert_eq(bad, [] as Array[String], "모든 노드: id 고유, 설명 있음, 첫 선행은 바로 아래 레벨, 나머지 선행은 더 아래")
+	assert_eq(bad, [] as Array[String], "모든 노드: id 고유, 설명 있음, 첫 선행은 선행 중 가장 높은 레벨, 선행은 모두 더 아래")
 
 
 func test_layout_has_no_overlap_and_parents_above_children() -> void:
@@ -316,7 +327,7 @@ func test_layout_has_no_overlap_and_parents_above_children() -> void:
 		seen[s] = true
 		var parents := SkillTreeDB.parents_of(id)
 		if not parents.is_empty():
-			assert_eq((slots[parents[0]] as Vector2).y + 1.0, s.y, "%s 는 첫 선행 바로 다음 행(레벨)" % id)
+			assert_lt((slots[parents[0]] as Vector2).y, s.y, "%s 는 첫 선행보다 위 행(레벨)" % id)
 
 
 func test_graph_states_and_tooltip() -> void:

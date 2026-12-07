@@ -3,7 +3,7 @@ extends RefCounted
 ## 스킬트리: 레벨(Level 1 ~ MAX_LEVEL) 단위의 트리 노드 그래프.
 ## - LEVELS[0] = Level 1. Level 1 은 루트 스킬 1개뿐이다.
 ## - 각 노드는 parents(선행 노드 id 목록)를 가진다. 선행을 **모두** 습득해야 개방된다 (루트는 parents = []).
-##   parents[0] 은 바로 아래 레벨 노드여야 한다 (그래프 배치 기준). 나머지 선행은 더 아래 아무 레벨이어도 된다.
+##   parents[0] 은 선행 중 가장 높은 레벨이어야 한다 (그래프 배치 기준, 보통 바로 아래 레벨). 나머지 선행은 더 아래 아무 레벨이어도 된다.
 ## - 각 노드는 1회 습득, 비용은 철거 경험치(demolition_xp). 효과(mods)는 노드마다 독립이다 (부모 효과를 물려받지 않음).
 ## - desc 는 툴팁에 보이는 짧은 설명, 상세 능력치는 mods 에서 만든다.
 ## - unlocks(선택): 습득하면 열리는 기능 id (FEATURE_*). 표시 문구는 FEATURE_LABELS.
@@ -35,6 +35,7 @@ extends RefCounted
 ##   → 플라스마 충격 외피(L11).
 ## 일격(execute_chance, 피해량 무관 즉시 파괴): 특이점 일격(L8, 선행 역장 축전 코일 + 융합 각부 구동기, 3%)
 ##   → 임계 파단 연산(L9, +2%p) → 구조 소멸 타격(L10, +3%p).
+## 만물 회수 프로토콜(L12, 선행 과급 보행 프로토콜 + 고분자 회수 촉매, 둘 다 L10): 모든 자원 드랍 확률 +5%p.
 ## 궤도 파쇄 드론 계열: 드론 출력 동기화(L6, 선행 적응형 전력 관리 + 역장 충격파, 드론 피해 50% → 75%)
 ##   → 드론 피해 L7 → L8 → L9. L7 드론 충격 코어 + 역장 위상 동기화 → 드론 작업 반경 L8 → L9 → L10.
 ## TODO(기획): Level 3 이상 노드의 부모 배정은 임시안.
@@ -398,6 +399,10 @@ const LEVELS := [
 			{"id": "quantum_fluctuation", "name": "양자 요동 포착", "parents": ["uncertainty_amplifier"], "cost": 4000,
 				"desc": "진공의 양자 요동이 유리한 쪽으로 기우는 순간을 놓치지 않는다. '행운' 발생 확률이 0.25%p 오른다.",
 				"mods": {"add": {"luck_chance": 0.0025}}},
+			{"id": "omni_reclaim", "name": "만물 회수 프로토콜", "parents": ["stride_overdrive", "polymer_catalyst"], "cost": 4000,
+				"desc": "과급된 다리로 잔해 사이를 누비며, 고분자 촉매로 풀어낸 모든 재질을 하나도 남기지 않고 거둔다. 모든 자원의 드랍 확률이 5%p 오른다.",
+				"mods": {"add": {"drop_chance_rebar": 0.05, "drop_chance_wood": 0.05, "drop_chance_copper": 0.05,
+					"drop_chance_glass": 0.05, "drop_chance_rubber": 0.05}}},
 			{"id": "probability_bias", "name": "확률장 편향", "parents": ["uncertainty_amplifier"], "cost": 4000,
 				"desc": "주변 확률장을 아주 조금 비튼다. 하위 AI 는 이것을 오차라고 기록한다. '행운' 발생 확률이 0.25%p 오른다.",
 				"mods": {"add": {"luck_chance": 0.0025}}},
