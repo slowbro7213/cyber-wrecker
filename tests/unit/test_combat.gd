@@ -32,6 +32,29 @@ func test_drops_respect_harvest_list() -> void:
 	assert_does_not_have(drops, "rebar", "채취 불가 자원은 드랍 안 됨")
 
 
+func test_drop_chance_bonus_adds_to_unharvestable_resource() -> void:
+	var rebar := {"res": "rebar", "min": 1, "max": 1, "chance": 0.5}
+	assert_almost_eq(Combat.drop_chance(rebar, ["aggregate"]), 0.0, 0.0001, "오함마: 철근 0%")
+	assert_almost_eq(Combat.drop_chance(rebar, ["aggregate"], {"rebar": 0.15}), 0.15, 0.0001, "가산 → 0% + 15%")
+	assert_almost_eq(Combat.drop_chance(rebar, ["aggregate", "rebar"], {"rebar": 0.15}), 0.65, 0.0001, "채취 가능 → 50% + 15%")
+	assert_almost_eq(Combat.drop_chance(rebar, ["rebar"], {"rebar": 0.9}), 1.0, 0.0001, "최대 100%")
+	var n := 0
+	for i in 2000:
+		if Combat.roll_drops("ceiling", ["aggregate"], 1.0, _rng, {"rebar": 0.15}).has("rebar"):
+			n += 1
+	assert_between(n, 220, 380, "오함마 + 가산 15%%: 2000회 중 약 300회 (%d회)" % n)
+	assert_does_not_have(Combat.roll_drops("ceiling", ["aggregate"], 1.0, _rng, {"glass": 1.0}), "glass",
+		"드랍 표에 없는 재질에는 가산이 적용되지 않음")
+
+
+func test_drop_bonuses_from_stats() -> void:
+	var s := StatBlock.new()
+	assert_true(Combat.drop_bonuses(s).is_empty(), "기본은 가산 없음")
+	s.add_modifiers(SkillTreeDB.get_node_def("rebar_resonance")["mods"])
+	s.recompute()
+	assert_eq(Combat.drop_bonuses(s), {"rebar": 0.15}, "자기 공명 탐지 → 철근 +15%p")
+
+
 func test_weak_spot_chance_default_and_roll() -> void:
 	var s := StatBlock.new()
 	assert_almost_eq(s.get_value("weak_spot_chance"), 0.05, 0.0001, "약점 발생 기본 확률 5%")

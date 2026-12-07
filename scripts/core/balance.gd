@@ -33,6 +33,22 @@ const BASE_STATS := {
 	"shockwave_chance": 0.0,
 	"shockwave_radius_mult": 10.0,
 	"shockwave_damage_ratio": 0.05,
+	# 자원별 드랍 확률 가산(%p). 드랍 테이블에 그 자원이 있는 재질에만 적용한다.
+	# 무기가 채취할 수 있는 자원이면 표 확률 + 가산, 채취할 수 없는 자원이면 0 + 가산 (Combat.drop_chance).
+	"drop_chance_rebar": 0.0,
+	"drop_chance_wood": 0.0,
+	"drop_chance_copper": 0.0,
+	"drop_chance_glass": 0.0,
+	"drop_chance_rubber": 0.0,
+}
+
+## 자원 id → 드랍 확률 가산 스탯 키
+const DROP_CHANCE_STATS := {
+	"rebar": "drop_chance_rebar",
+	"wood": "drop_chance_wood",
+	"copper": "drop_chance_copper",
+	"glass": "drop_chance_glass",
+	"rubber": "drop_chance_rubber",
 }
 
 ## 조각 재질 표시 이름과 결과 화면 표시 순서
@@ -60,6 +76,11 @@ const STAT_LABELS := {
 	"shockwave_radius_mult": "충격파 범위 배율",
 	"shockwave_damage_ratio": "충격파 피해 비율",
 	"resource_yield": "자원 획득 배율",
+	"drop_chance_rebar": "철근 드랍 확률",
+	"drop_chance_wood": "목재 드랍 확률",
+	"drop_chance_copper": "구리 드랍 확률",
+	"drop_chance_glass": "유리 드랍 확률",
+	"drop_chance_rubber": "고무 드랍 확률",
 }
 
 ## 스탯 하한 (디버프 누적으로 0/음수가 되는 것 방지)
@@ -81,10 +102,16 @@ const STAT_MIN := {
 	"energy_drain": 0.1,
 	"pickup_radius": 0.5,
 	"resource_yield": 0.1,
+	"drop_chance_rebar": 0.0,
+	"drop_chance_wood": 0.0,
+	"drop_chance_copper": 0.0,
+	"drop_chance_glass": 0.0,
+	"drop_chance_rubber": 0.0,
 }
 
 const PERCENT_STATS := ["crit_chance", "miss_chance", "weak_spot_chance", "drone_miss_chance",
-	"shockwave_chance", "shockwave_damage_ratio"]
+	"shockwave_chance", "shockwave_damage_ratio",
+	"drop_chance_rebar", "drop_chance_wood", "drop_chance_copper", "drop_chance_glass", "drop_chance_rubber"]
 ## 드론 스탯 (상태 탭에서 로봇 스탯과 따로 묶어 보여 준다)
 const DRONE_STATS := ["drone_count", "drone_damage_ratio", "drone_miss_chance"]
 ## 충격파 스탯 (상태 탭에서 따로 묶어 보여 준다)
@@ -126,7 +153,8 @@ const DEMOLITION_PER_PIECE := {
 ## 층 붕괴로 자동 처리된 조각은 철거량만 이 비율로 지급 (자원 없음)
 const COLLAPSE_DEMOLITION_RATIO := 0.5
 
-## 재질별 드랍 테이블. 무기의 harvest 목록에 없는 자원은 드랍되지 않는다.
+## 재질별 드랍 테이블. 무기의 harvest 목록에 없는 자원은 드랍되지 않는다
+## (단, 드랍 확률 가산 스탯 DROP_CHANCE_STATS 가 있으면 그 확률만큼 드랍된다).
 const DROP_TABLES := {
 	"ceiling": [
 		{"res": "aggregate", "min": 2, "max": 4, "chance": 1.0},

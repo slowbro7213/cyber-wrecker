@@ -60,15 +60,16 @@ static func roll_weak_spot(stats: StatBlock, rng: RandomNumberGenerator) -> bool
 	return rng.randf() < stats.get_value("weak_spot_chance")
 
 
-## 드랍 테이블 굴림. harvest 에 없는 자원은 제외. 반환: {res_id: amount}
-static func roll_drops(material_id: String, harvest: Array, yield_mult: float, rng: RandomNumberGenerator) -> Dictionary:
+## 드랍 테이블 굴림. 반환: {res_id: amount}
+## drop_bonus = {res_id: 확률 가산} (drop_bonuses). 확률 규칙은 drop_chance.
+static func roll_drops(material_id: String, harvest: Array, yield_mult: float, rng: RandomNumberGenerator,
+		drop_bonus: Dictionary = {}) -> Dictionary:
 	var out := {}
 	var table: Array = Balance.DROP_TABLES.get(material_id, [])
-	for entry in table:
+	for entry: Dictionary in table:
 		var res_id: String = entry["res"]
-		if not harvest.has(res_id):
-			continue
-		if rng.randf() >= float(entry["chance"]):
+		var chance := drop_chance(entry, harvest, drop_bonus)
+		if chance <= 0.0 or rng.randf() >= chance:
 			continue
 		var base_amount := rng.randi_range(int(entry["min"]), int(entry["max"]))
 		var scaled := base_amount * yield_mult
@@ -77,4 +78,22 @@ static func roll_drops(material_id: String, harvest: Array, yield_mult: float, r
 			amount += 1
 		if amount > 0:
 			out[res_id] = int(out.get(res_id, 0)) + amount
+	return out
+
+
+## 드랍 표 항목 하나의 실제 드랍 확률 (게임·시뮬레이터 공용).
+## 채취 가능한 자원 = 표 확률 + 가산, 채취 불가 자원 = 0 + 가산. 0~1 로 자른다.
+static func drop_chance(entry: Dictionary, harvest: Array, drop_bonus: Dictionary = {}) -> float:
+	var res_id: String = entry["res"]
+	var base: float = float(entry["chance"]) if harvest.has(res_id) else 0.0
+	return clampf(base + float(drop_bonus.get(res_id, 0.0)), 0.0, 1.0)
+
+
+## 스탯의 자원별 드랍 확률 가산 {res_id: 가산} (0 인 자원은 뺀다)
+static func drop_bonuses(stats: StatBlock) -> Dictionary:
+	var out := {}
+	for res_id: String in Balance.DROP_CHANCE_STATS:
+		var v := stats.get_value(Balance.DROP_CHANCE_STATS[res_id])
+		if v > 0.0:
+			out[res_id] = v
 	return out

@@ -152,16 +152,17 @@ static func floor_model() -> Dictionary:
 	return _floor_model
 
 
-## 조각 1개당 기대 드랍 (자원 id -> 수량). 채취 가능 목록과 획득 배율 반영.
-static func expected_drops_per_piece(harvest: Array, yield_mult: float) -> Dictionary:
+## 조각 1개당 기대 드랍 (자원 id -> 수량). 채취 가능 목록, 획득 배율, 드랍 확률 가산 반영.
+static func expected_drops_per_piece(harvest: Array, yield_mult: float, drop_bonus: Dictionary = {}) -> Dictionary:
 	var fm := floor_model()
 	var out := {}
 	for m in fm["materials"]:
 		var share := float(fm["materials"][m]) / int(fm["pieces"])
 		for e in Balance.DROP_TABLES.get(m, []):
-			if not harvest.has(e["res"]):
+			var chance := Combat.drop_chance(e, harvest, drop_bonus)
+			if chance <= 0.0:
 				continue
-			var avg := float(e["chance"]) * (int(e["min"]) + int(e["max"])) * 0.5 * yield_mult
+			var avg := chance * (int(e["min"]) + int(e["max"])) * 0.5 * yield_mult
 			out[e["res"]] = float(out.get(e["res"], 0.0)) + avg * share
 	return out
 
@@ -186,7 +187,8 @@ func _work(seconds: float) -> float:
 	var broken := damage / float(fm["hp_per_piece"])   # 피해가 조각에 고르게 간다고 보고 재질별 HP 평균을 쓴다
 	var per_floor := float(fm["pieces"])
 	var clear_at := per_floor * Balance.FLOOR_CLEAR_RATIO
-	var drops := expected_drops_per_piece(WeaponDB.get_weapon(weapon)["harvest"], s.get_value("resource_yield"))
+	var drops := expected_drops_per_piece(WeaponDB.get_weapon(weapon)["harvest"], s.get_value("resource_yield"),
+		Combat.drop_bonuses(s))
 	var gained := 0.0
 	while broken > 0.0 and not done:
 		var take := minf(broken, clear_at - floor_broken)

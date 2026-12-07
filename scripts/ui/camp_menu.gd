@@ -221,8 +221,12 @@ static func shockwave_status_lines(stats: StatBlock) -> PackedStringArray:
 func _build_status() -> void:
 	var lines: PackedStringArray = ["[로봇 스탯]", "  장착 무기: %s" % WeaponDB.get_weapon(GameState.equipped_weapon)["name"]]
 	for k in Balance.BASE_STATS:
-		if not Balance.DRONE_STATS.has(k) and not Balance.SHOCKWAVE_STATS.has(k):
-			lines.append("  %s: %s" % [Balance.STAT_LABELS.get(k, k), UiKit.format_stat(k, GameState.stat(k))])
+		if Balance.DRONE_STATS.has(k) or Balance.SHOCKWAVE_STATS.has(k):
+			continue
+		# 드랍 확률 가산은 스킬로 얻었을 때만 보인다
+		if Balance.DROP_CHANCE_STATS.values().has(k) and GameState.stat(k) <= 0.0:
+			continue
+		lines.append("  %s: %s" % [Balance.STAT_LABELS.get(k, k), UiKit.format_stat(k, GameState.stat(k))])
 	_status_label.text = "\n".join(lines)
 	lines = shockwave_status_lines(GameState.stats)
 	lines.append("")

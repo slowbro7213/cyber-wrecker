@@ -77,6 +77,30 @@ func test_attack_energy_and_shockwave_chains() -> void:
 	assert_eq(SkillTreeDB.level_of("collapse_resonance"), 10, "피해는 Level 10 까지")
 
 
+func test_resource_yield_chain_level_4_to_8() -> void:
+	var chain := ["recycler", "nano_crusher", "atomic_sieve", "plasma_refinery", "matter_resynth"]
+	assert_eq(SkillTreeDB.get_node_def("recycler")["name"], "분광 선별 회수", "선별 재활용 → SF 이름")
+	for i in chain.size():
+		assert_eq(SkillTreeDB.level_of(chain[i]), 4 + i, "%s 는 Level %d" % [chain[i], 4 + i])
+		assert_gt(float(SkillTreeDB.get_node_def(chain[i])["mods"]["mul"]["resource_yield"]), 0.0, "자원 획득 배율 증가")
+		if i > 0:
+			assert_eq(SkillTreeDB.parents_of(chain[i]), [chain[i - 1]] as Array[String], "%s 의 선행 = %s" % [chain[i], chain[i - 1]])
+
+
+func test_drop_chance_chain_level_6_to_10() -> void:
+	var chain := [["rebar_resonance", "rebar"], ["fiber_scan", "wood"], ["conductor_tracer", "copper"],
+		["silicate_separator", "glass"], ["polymer_catalyst", "rubber"]]
+	assert_eq(SkillTreeDB.parents_of("rebar_resonance"), ["nano_crusher"] as Array[String], "철근 = 회수 계열 L5 선행")
+	for i in chain.size():
+		var id: String = chain[i][0]
+		var stat: String = Balance.DROP_CHANCE_STATS[chain[i][1]]
+		assert_eq(SkillTreeDB.level_of(id), 6 + i, "%s 는 Level %d" % [id, 6 + i])
+		assert_gt(float(SkillTreeDB.get_node_def(id)["mods"]["add"][stat]), 0.0, "%s 드랍 확률 증가" % chain[i][1])
+		if i > 0:
+			assert_eq(SkillTreeDB.parents_of(id), [chain[i - 1][0]] as Array[String], "%s 의 선행" % id)
+			assert_lt(int(Res.VALUE[chain[i - 1][1]]), int(Res.VALUE[chain[i][1]]), "가치가 낮은 자원부터")
+
+
 func test_every_node_has_valid_parent_and_desc() -> void:
 	var ids: Array[String] = []
 	var bad: Array[String] = []

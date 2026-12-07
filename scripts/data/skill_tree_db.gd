@@ -12,6 +12,9 @@ extends RefCounted
 ## 절전 계열(초당 에너지 소모 감소): 보조 배터리 셀(L2) → 저전력 회로(L3) → 폐열 회수 회로(L4) → 적응형 전력 관리(L5).
 ## 타격 절전 계열(공격당 에너지 감소): 반동 회수(L5, 선행 폐열 회수 회로 + 충격파 확산) → L6 → L7 → L8.
 ## 충격파 계열: 역장 충격파(L5, 선행 중타격 + 구조 해석) → 역장 위상 동기화(L6, 확률) → 확률(L7) / 범위(L7~9) / 피해(L7~10).
+## 회수 계열(자원 획득 배율): 분광 선별 회수(L4) → 나노 분쇄 회수기(L5) → 원자 분리막(L6) → 플라스마 정련로(L7) → 물질 재합성기(L8).
+## 드랍 계열(자원별 드랍 확률 가산, 채취 못 하는 무기도 가산만큼 드랍): 나노 분쇄 회수기(L5) →
+##   철근(L6) → 목재(L7) → 구리(L8) → 유리(L9) → 고무(L10). 골재 환산 가치가 낮은 자원부터.
 ## TODO(기획): Level 3 이상 노드의 부모 배정은 임시안.
 
 const MAX_LEVEL := 12
@@ -76,8 +79,8 @@ const LEVELS := [
 			{"id": "heavy_blow", "name": "중타격", "parents": ["wide_impact"], "cost": 100,
 				"desc": "치명타 순간 출력을 끌어올려 피해를 키운다.",
 				"mods": {"add": {"crit_mult": 0.5}}},
-			{"id": "recycler", "name": "선별 재활용", "parents": ["precision"], "cost": 100,
-				"desc": "잔해에서 재활용할 수 있는 자원을 골라내 회수량을 늘린다.",
+			{"id": "recycler", "name": "분광 선별 회수", "parents": ["precision"], "cost": 100,
+				"desc": "잔해를 분광 스캔해 재활용할 수 있는 성분만 골라내 회수량을 늘린다.",
 				"mods": {"mul": {"resource_yield": 0.25}}},
 		],
 	},
@@ -98,6 +101,9 @@ const LEVELS := [
 			{"id": "shockwave", "name": "역장 충격파", "parents": ["heavy_blow", "precision"], "cost": 400,
 				"desc": "치명타 순간 해머 머리의 역장 발생기를 터뜨려, 공격 반경의 10배 안에 있는 천장과 벽 전부에 기본 피해량 5%의 충격파를 보낸다.",
 				"mods": {"add": {"shockwave_chance": 0.15}}},
+			{"id": "nano_crusher", "name": "나노 분쇄 회수기", "parents": ["recycler"], "cost": 300,
+				"desc": "잔해를 나노 단위로 분쇄해 덩어리 속에 갇혀 있던 자원까지 회수한다.",
+				"mods": {"mul": {"resource_yield": 0.15}}},
 		],
 	},
 	{   # Level 6
@@ -111,6 +117,12 @@ const LEVELS := [
 			{"id": "resonance_tuning", "name": "역장 위상 동기화", "parents": ["shockwave"], "cost": 700,
 				"desc": "역장 발생기의 위상을 타격 순간에 맞춰 충격파가 더 자주 터진다.",
 				"mods": {"add": {"shockwave_chance": 0.05}}},
+			{"id": "atomic_sieve", "name": "원자 분리막", "parents": ["nano_crusher"], "cost": 700,
+				"desc": "원자 크기 구멍의 분리막으로 분쇄 잔해를 걸러 버리는 양을 줄인다.",
+				"mods": {"mul": {"resource_yield": 0.15}}},
+			{"id": "rebar_resonance", "name": "자기 공명 탐지", "parents": ["nano_crusher"], "cost": 700,
+				"desc": "콘크리트 속 강재의 자기 공명을 읽어 철근을 통째로 뽑아낸다. 철근을 못 캐는 장비로도 일부를 건진다.",
+				"mods": {"add": {"drop_chance_rebar": 0.15}}},
 		],
 	},
 	{   # Level 7
@@ -127,6 +139,12 @@ const LEVELS := [
 			{"id": "wave_focus", "name": "파동 집속", "parents": ["resonance_tuning"], "cost": 900,
 				"desc": "흩어지던 파동을 모아 충격파 한 번의 파괴력을 키운다.",
 				"mods": {"add": {"shockwave_damage_ratio": 0.03}}},
+			{"id": "plasma_refinery", "name": "플라스마 정련로", "parents": ["atomic_sieve"], "cost": 900,
+				"desc": "휴대용 플라스마 토치로 섞인 잔해를 녹여 성분별로 다시 뽑아낸다.",
+				"mods": {"mul": {"resource_yield": 0.20}}},
+			{"id": "fiber_scan", "name": "섬유 조직 판독", "parents": ["rebar_resonance"], "cost": 900,
+				"desc": "목재 섬유의 결을 판독해 쪼개지지 않게 떼어 낸다. 문틀은 생각보다 비싸게 팔린다.",
+				"mods": {"add": {"drop_chance_wood": 0.20}}},
 		],
 	},
 	{   # Level 8
@@ -140,6 +158,12 @@ const LEVELS := [
 			{"id": "pressure_wave", "name": "고압 파동", "parents": ["wave_focus"], "cost": 1200,
 				"desc": "충격파 앞머리의 압력을 높여 균열을 더 깊게 낸다.",
 				"mods": {"add": {"shockwave_damage_ratio": 0.03}}},
+			{"id": "matter_resynth", "name": "물질 재합성기", "parents": ["plasma_refinery"], "cost": 1200,
+				"desc": "회수한 원소를 그 자리에서 쓸 만한 자재로 재합성한다. 버려지는 것은 없다. 비용 효율 최상.",
+				"mods": {"mul": {"resource_yield": 0.25}}},
+			{"id": "conductor_tracer", "name": "전도체 추적기", "parents": ["fiber_scan"], "cost": 1200,
+				"desc": "벽 속 전류의 잔향을 따라가 매립된 구리 배선을 찾아낸다.",
+				"mods": {"add": {"drop_chance_copper": 0.05}}},
 		],
 	},
 	{   # Level 9
@@ -150,6 +174,9 @@ const LEVELS := [
 			{"id": "shatter_wave", "name": "파쇄 파동", "parents": ["pressure_wave"], "cost": 1600,
 				"desc": "철근과 콘크리트의 접합부를 노리는 파형으로 충격파 피해를 끌어올린다.",
 				"mods": {"add": {"shockwave_damage_ratio": 0.04}}},
+			{"id": "silicate_separator", "name": "규산염 결정 분리", "parents": ["conductor_tracer"], "cost": 1600,
+				"desc": "깨지는 순간의 유리를 결정 구조째 붙잡아 재가공할 수 있는 상태로 남긴다.",
+				"mods": {"add": {"drop_chance_glass": 0.05}}},
 		],
 	},
 	{   # Level 10
@@ -157,6 +184,9 @@ const LEVELS := [
 			{"id": "collapse_resonance", "name": "임계 붕괴 펄스", "parents": ["shatter_wave"], "cost": 2200,
 				"desc": "구조물이 스스로 무너지는 임계 하중점을 계산해 펄스를 맞춘다. 충격파 한 번이 망치질 여러 번 몫을 한다.",
 				"mods": {"add": {"shockwave_damage_ratio": 0.05}}},
+			{"id": "polymer_catalyst", "name": "고분자 회수 촉매", "parents": ["silicate_separator"], "cost": 2200,
+				"desc": "창호 실링과 바닥재의 고분자 사슬을 촉매로 풀어 고무를 되살린다. 22세기에도 고무는 귀하다.",
+				"mods": {"add": {"drop_chance_rubber": 0.02}}},
 		],
 	},
 ]
