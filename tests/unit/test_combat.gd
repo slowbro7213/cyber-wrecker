@@ -55,6 +55,23 @@ func test_drop_bonuses_from_stats() -> void:
 	assert_eq(Combat.drop_bonuses(s), {"rebar": 0.15}, "자기 공명 탐지 → 철근 +15%p")
 
 
+func test_cutter_drone_rebar_bonus() -> void:
+	var s := StatBlock.new()
+	assert_eq(Combat.cutter_drop_bonus(s), {"rebar": 0.3}, "커터 드론 기본 철근 가산 30%p")
+	assert_eq(Combat.drop_bonuses(s, Combat.cutter_drop_bonus(s)), {"rebar": 0.3}, "스킬 없이도 커터 몫만 가산")
+	s.add_modifiers(SkillTreeDB.get_node_def("rebar_resonance")["mods"])
+	s.add_modifiers(ShopDB.get_item("cutter_drone")["mods"])
+	s.recompute()
+	assert_almost_eq(float(Combat.drop_bonuses(s, Combat.cutter_drop_bonus(s))["rebar"]), 0.45, 0.0001,
+		"스킬 15%p + 커터 30%p")
+	assert_almost_eq(float(Combat.drop_bonuses(s)["rebar"]), 0.15, 0.0001, "궤도 파쇄 드론·로봇 타격은 스킬 가산만")
+	assert_eq(int(s.get_value("cutter_drone_count")), 1, "커터 드론 +1")
+	assert_eq(int(s.get_value("drone_count")), 0, "궤도 파쇄 드론과 따로 센다")
+	var item := ShopDB.get_item("cutter_drone")
+	assert_eq(item["category"], "automation")
+	assert_has(ShopDB.ORDER, "cutter_drone", "청구 탭 목록에 있음")
+
+
 func test_weak_chain_rules() -> void:
 	var s := StatBlock.new()
 	assert_false(Combat.weak_chain_enabled(s), "기본은 연쇄 없음 (반경 0)")
@@ -154,7 +171,8 @@ func test_drone_status_lines() -> void:
 	var s := _stats_with_damage(4)
 	var text := "\n".join(CampMenu.drone_status_lines(s))
 	assert_string_contains(text, "[궤도 파쇄 드론]")
-	assert_string_contains(text, "보유: 0기")
+	assert_string_contains(text, "궤도 파쇄 0기 + 커터 0기")
+	assert_string_contains(text, "철근 드랍 +30.0%")
 	assert_string_contains(text, "1타 피해: 2", "피해량 4 × 0.5")
 	assert_string_contains(text, "드론 빗맞을 확률: 15.0%")
 	assert_string_contains(text, "타격 주기")

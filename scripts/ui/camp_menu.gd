@@ -189,7 +189,11 @@ func _purchase(ok: bool) -> void:
 static func drone_status_lines(stats: StatBlock) -> PackedStringArray:
 	var count := int(round(stats.get_value("drone_count")))
 	var lines: PackedStringArray = ["[궤도 파쇄 드론]"]
-	lines.append("  보유: %d기%s" % [count, "  (청구 탭에서 배치)" if count == 0 else ""])
+	var cutters := int(round(stats.get_value("cutter_drone_count")))
+	lines.append("  보유: 궤도 파쇄 %d기 + 커터 %d기%s" % [count, cutters,
+		"  (청구 탭에서 배치)" if count + cutters == 0 else ""])
+	lines.append("  커터 드론이 부순 조각: 철근 드랍 +%s" % UiKit.format_stat("cutter_drone_rebar_bonus",
+		stats.get_value("cutter_drone_rebar_bonus")))
 	lines.append("  1타 피해: %d  (피해량 × %s)" % [
 		Combat.hit_amount(stats, stats.get_value("drone_damage_ratio")),
 		UiKit.format_stat("drone_damage_ratio", stats.get_value("drone_damage_ratio"))])

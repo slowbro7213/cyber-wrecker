@@ -118,11 +118,22 @@ static func drop_chance(entry: Dictionary, harvest: Array, drop_bonus: Dictionar
 	return clampf(base + float(drop_bonus.get(res_id, 0.0)), 0.0, 1.0)
 
 
-## 스탯의 자원별 드랍 확률 가산 {res_id: 가산} (0 인 자원은 뺀다)
-static func drop_bonuses(stats: StatBlock) -> Dictionary:
+## 스탯의 자원별 드랍 확률 가산 {res_id: 가산} (0 인 자원은 뺀다).
+## extra: 마지막 타격 출처가 주는 추가 가산 (예: 커터 드론 → cutter_drop_bonus). 같은 자원이면 더한다.
+static func drop_bonuses(stats: StatBlock, extra: Dictionary = {}) -> Dictionary:
 	var out := {}
 	for res_id: String in Balance.DROP_CHANCE_STATS:
 		var v := stats.get_value(Balance.DROP_CHANCE_STATS[res_id])
 		if v > 0.0:
 			out[res_id] = v
+	for res_id: String in extra:
+		var add := float(extra[res_id])
+		if add > 0.0:
+			out[res_id] = float(out.get(res_id, 0.0)) + add
 	return out
+
+
+## 커터 드론의 타격으로 부서진 조각에 붙는 추가 드랍 가산
+static func cutter_drop_bonus(stats: StatBlock) -> Dictionary:
+	var v := stats.get_value("cutter_drone_rebar_bonus")
+	return {"rebar": v} if v > 0.0 else {}

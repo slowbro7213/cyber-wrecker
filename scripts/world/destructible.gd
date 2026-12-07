@@ -17,6 +17,7 @@ var _damaged_material: Material
 var _flash_material: Material
 var _weak_spot: MeshInstance3D
 var _is_broken := false
+var _kill_drop_bonus: Dictionary = {}
 
 
 func setup(id: String, floor_i: int, mat_id: String, box_size: Vector3, mesh: Mesh, shape: Shape3D,
@@ -53,13 +54,15 @@ func setup(id: String, floor_i: int, mat_id: String, box_size: Vector3, mesh: Me
 
 ## 피해 적용. primary(조준점으로 직접 때림)일 때 이미 약점이 있으면 hit_point 면으로 옮기고,
 ## 없으면 reveal_weak(확률 판정은 호출부, Combat.roll_weak_spot)일 때만 새로 만든다.
+## drop_bonus: 이 타격으로 부서지면 드랍 확률에 더할 가산 {res_id: 가산} (예: 커터 드론). kill_drop_bonus 로 읽는다.
 func take_hit(amount: int, crit: bool, hit_point: Vector3, primary: bool, from_drone := false,
-		reveal_weak := false) -> void:
+		reveal_weak := false, drop_bonus: Dictionary = {}) -> void:
 	if _is_broken or amount <= 0:
 		return
 	hp -= amount
 	EventBus.damage_dealt.emit(hit_point if primary else global_position, amount, crit, from_drone)
 	if hp <= 0:
+		_kill_drop_bonus = drop_bonus
 		break_piece(true)
 		return
 	_play_hit_feedback()
@@ -74,6 +77,11 @@ func take_miss(hit_point: Vector3, primary: bool) -> void:
 	if _is_broken:
 		return
 	EventBus.hit_missed.emit(hit_point if primary else global_position)
+
+
+## 마지막 타격(부순 타격)이 준 추가 드랍 가산. 붕괴 등 타격 없이 부서지면 빈 dict.
+func kill_drop_bonus() -> Dictionary:
+	return _kill_drop_bonus
 
 
 func has_weak_spot() -> bool:

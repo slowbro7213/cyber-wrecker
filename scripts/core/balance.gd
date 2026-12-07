@@ -28,6 +28,10 @@ const BASE_STATS := {
 	"drone_count": 0.0,        # 궤도 파쇄 드론 수
 	"drone_damage_ratio": 0.5, # 드론 1타 피해 = 로봇 피해량 * 비율 (스킬 '드론 출력 동기화' 계열로 증가)
 	"drone_range": 8.0,        # 드론 작업 반경(m, 로봇 기준). 이 안의 조각을 표적으로 고른다
+	# 커터 드론: 궤도 파쇄 드론과 같이 돌고 같은 피해·반경·빗맞음으로 때리지만, 커터 드론의 타격으로 부서진 조각은
+	# 철근 드랍 확률에 cutter_drone_rebar_bonus 를 더한다 (철근을 못 캐는 무기여도 가산만큼 드랍).
+	"cutter_drone_count": 0.0,
+	"cutter_drone_rebar_bonus": 0.3,
 	"drone_miss_chance": 0.15, # 드론 타격이 빗맞을 확률 15% (플레이어 miss_chance 와 별개)
 	"resource_yield": 1.0,     # 자원 획득 배율
 	# 충격파: 플레이어 타격이 치명타일 때 shockwave_chance 확률로 발동. 기본 0 (스킬 '역장 충격파'로 개방).
@@ -92,6 +96,8 @@ const STAT_LABELS := {
 	"drone_count": "궤도 파쇄 드론",
 	"drone_damage_ratio": "드론 피해 비율",
 	"drone_range": "드론 작업 반경",
+	"cutter_drone_count": "커터 드론",
+	"cutter_drone_rebar_bonus": "커터 드론 철근 드랍 가산",
 	"drone_miss_chance": "드론 빗맞을 확률",
 	"shockwave_chance": "충격파 발동 확률",
 	"shockwave_radius_mult": "충격파 범위 배율",
@@ -123,6 +129,7 @@ const STAT_MIN := {
 	"drone_miss_chance": 0.0,
 	"drone_damage_ratio": 0.0,
 	"drone_range": 1.0,
+	"cutter_drone_rebar_bonus": 0.0,
 	"shockwave_chance": 0.0,
 	"shockwave_radius_mult": 1.0,
 	"shockwave_damage_ratio": 0.0,
@@ -152,12 +159,13 @@ const STAT_MIN := {
 	"weak_chain_count": 0.0,
 }
 
-const PERCENT_STATS := ["crit_chance", "miss_chance", "weak_spot_chance", "drone_miss_chance",
+const PERCENT_STATS := ["crit_chance", "miss_chance", "weak_spot_chance", "drone_miss_chance", "cutter_drone_rebar_bonus",
 	"shockwave_chance", "shockwave_damage_ratio",
 	"drop_chance_rebar", "drop_chance_wood", "drop_chance_copper", "drop_chance_glass", "drop_chance_rubber",
 	"overclock_chance", "overclock_chance_ramp", "overclock_attack_speed", "weak_chain_damage_ratio"]
 ## 드론 스탯 (상태 탭에서 로봇 스탯과 따로 묶어 보여 준다)
-const DRONE_STATS := ["drone_count", "drone_damage_ratio", "drone_range", "drone_miss_chance"]
+const DRONE_STATS := ["drone_count", "cutter_drone_count", "cutter_drone_rebar_bonus", "drone_damage_ratio",
+	"drone_range", "drone_miss_chance"]
 ## 충격파 스탯 (상태 탭에서 따로 묶어 보여 준다)
 const SHOCKWAVE_STATS := ["shockwave_chance", "shockwave_radius_mult", "shockwave_damage_ratio"]
 ## 오버클럭 스탯 (상태 탭에서 따로 묶어 보여 준다)

@@ -58,7 +58,7 @@ static func clear(node: Node) -> void:
 static func format_stat(key: String, value: float) -> String:
 	if Balance.PERCENT_STATS.has(key):
 		return "%.1f%%" % (value * 100.0)
-	if key == "damage" or key == "drone_count":
+	if key == "damage" or key == "drone_count" or key == "cutter_drone_count":
 		return str(int(round(value)))
 	return "%.2f" % value
 

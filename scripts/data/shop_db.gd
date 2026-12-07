@@ -6,7 +6,7 @@ extends RefCounted
 ##   "automation" → 자동화(엔딩 판정의 '자동화' 축)
 ##   "utility"    → 그 외
 
-const ORDER := ["battery_pack", "weapon_reinforce", "magnet_module", "auto_collector", "demolition_drone"]
+const ORDER := ["battery_pack", "weapon_reinforce", "magnet_module", "auto_collector", "demolition_drone", "cutter_drone"]
 
 const ITEMS := {
 	"battery_pack": {
@@ -53,6 +53,15 @@ const ITEMS := {
 		"base_cost": {"aggregate": 120},
 		"growth": 2.2,
 		"mods": {"add": {"drone_count": 1}},
+	},
+	"cutter_drone": {
+		"name": "커터 드론",
+		"desc": "궤도 파쇄 드론과 함께 돌며 구조물을 절단한다. 커터 드론이 부순 조각은 철근 드랍 확률 +30%p. 커터 드론 +1",
+		"category": "automation",
+		"max_level": 3,
+		"base_cost": {"aggregate": 200},
+		"growth": 2.2,
+		"mods": {"add": {"cutter_drone_count": 1}},
 	},
 }
 

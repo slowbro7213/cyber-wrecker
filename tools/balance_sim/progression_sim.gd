@@ -16,6 +16,7 @@ extends RefCounted
 ## - 오버클럭: 켜져 있는 시간 비율(Overclock.uptime, 기대 대기 공격 수 기준)만큼 '지속 중 스탯'으로 작업한다고 보고
 ##   피해·에너지 소모를 시간 가중 평균한다.
 ## - 플레이어 타격은 빗맞을 확률(Combat.miss_chance, 약점 아님 기준), 드론은 Combat.drone_miss_chance 만큼 피해가 줄어든다.
+## - 커터 드론: 피해는 궤도 파쇄 드론과 같고, 부서지는 조각 중 커터 드론 피해 비율만큼 철근 드랍 가산을 받는다고 본다.
 ## 이 모델이 모르는 것: 약점 치명타(실력)와 약점 적중 시 빗맞을 확률 절반·약점 치명타로 터지는 충격파,
 ## 약점 계열 스킬(발생 확률, 적중 시 반경, 약점 연쇄), 드론 작업 반경(drone_range, 드론은 늘 표적이 있다고 본다), 기록물 아이패드 에너지, 카드 리롤, 자원 줍기 실패.
 ## 출근(로비 → 계단/엘리베이터 → 작업층)은 에너지를 쓰지 않으므로 모델에 없다. 두 세대 사이 이동 손실은 work_efficiency 에 포함된다.
@@ -182,7 +183,7 @@ func _work_seconds() -> float:
 
 ## 작업 1초당 에너지 소모
 static func _drain(s: StatBlock) -> float:
-	return s.get_value("energy_drain") + s.get_value("attack_speed") * s.get_value("energy_per_attack") 		+ s.get_value("drone_count") * Balance.DRONE_ENERGY_PER_HIT / Balance.DRONE_INTERVAL
+	return s.get_value("energy_drain") + s.get_value("attack_speed") * s.get_value("energy_per_attack") 		+ _drone_total(s) * Balance.DRONE_ENERGY_PER_HIT / Balance.DRONE_INTERVAL
 
 
 ## 작업 시간 중 오버클럭이 켜져 있는 비율
@@ -198,8 +199,26 @@ func _damage_rate(s: StatBlock) -> float:
 	var per_hit := pieces_per_hit(s.get_value("attack_radius"))
 	var damage := attacks * per_hit * _expected_hit(s, 1.0) * (1.0 - Combat.miss_chance(s))
 	damage += attacks * _expected_shockwave(s, per_hit)
-	damage += s.get_value("drone_count") / Balance.DRONE_INTERVAL * _expected_hit(s, s.get_value("drone_damage_ratio")) 		* (1.0 - Combat.drone_miss_chance(s))
+	damage += _drone_total(s) * _drone_damage_each(s)
 	return damage
+
+
+## 배치된 드론 수 (궤도 파쇄 + 커터)
+static func _drone_total(s: StatBlock) -> float:
+	return s.get_value("drone_count") + s.get_value("cutter_drone_count")
+
+
+## 드론 1기의 작업 1초당 기대 피해
+static func _drone_damage_each(s: StatBlock) -> float:
+	return _expected_hit(s, s.get_value("drone_damage_ratio")) * (1.0 - Combat.drone_miss_chance(s)) 		/ Balance.DRONE_INTERVAL
+
+
+## 부서지는 조각 중 커터 드론이 마지막 타격을 하는 비율 ≈ 커터 드론 피해 / 전체 피해
+func _cutter_share(s: StatBlock) -> float:
+	var total := _damage_rate(s)
+	if total <= 0.0:
+		return 0.0
+	return clampf(s.get_value("cutter_drone_count") * _drone_damage_each(s) / total, 0.0, 1.0)
 
 
 ## 하루 작업 → 오늘 얻은 철거량
@@ -213,8 +232,14 @@ func _work(seconds: float) -> float:
 	var broken := damage / float(fm["hp_per_piece"])   # 피해가 조각에 고르게 간다고 보고 재질별 HP 평균을 쓴다
 	var per_floor := float(fm["pieces"])
 	var clear_at := per_floor * Balance.FLOOR_CLEAR_RATIO
-	var drops := expected_drops_per_piece(WeaponDB.get_weapon(weapon)["harvest"], s.get_value("resource_yield"),
-		Combat.drop_bonuses(s))
+	var harvest: Array = WeaponDB.get_weapon(weapon)["harvest"]
+	var drops := expected_drops_per_piece(harvest, s.get_value("resource_yield"), Combat.drop_bonuses(s))
+	var cutter := _cutter_share(s)
+	if cutter > 0.0:   # 커터 드론이 부순 몫만 철근 가산 드랍
+		var cut_drops := expected_drops_per_piece(harvest, s.get_value("resource_yield"),
+			Combat.drop_bonuses(s, Combat.cutter_drop_bonus(s)))
+		for r in cut_drops:
+			drops[r] = float(drops.get(r, 0.0)) * (1.0 - cutter) + float(cut_drops[r]) * cutter
 	var gained := 0.0
 	while broken > 0.0 and not done:
 		var take := minf(broken, clear_at - floor_broken)
