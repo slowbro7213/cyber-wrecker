@@ -9,6 +9,8 @@ const BASE_STATS := {
 	"damage": 0.0,             # 피해량 (정수로 반올림되어 적용)
 	"crit_chance": 0.01,       # 치명타 확률 1.0%
 	"crit_mult": 2.0,          # 치명타 배수
+	# 약점이 없는 조각을 직접 때렸을 때 약점이 생길 확률 5%. TODO(기획): 스킬트리 등으로 확률을 올리는 노드/카드 추가
+	"weak_spot_chance": 0.05,
 	"attack_speed": 1.2,       # 초당 공격 횟수
 	# 공격 반경(반지름, m). 기획서 원안 1.5 → 0.4 로 축소 (오함마 기준 1타에 벽이 한꺼번에 깨지지 않도록).
 	# 실측(1타당 함께 맞는 조각 평균): 1.5=13.2, 1.0=7.3, 0.75=5.3, 0.5=4.0, 0.4=3.2, 0.3=2.6
@@ -28,6 +30,7 @@ const STAT_LABELS := {
 	"damage": "피해량",
 	"crit_chance": "치명타 확률",
 	"crit_mult": "치명타 배수",
+	"weak_spot_chance": "약점 발생 확률",
 	"attack_speed": "공격 속도",
 	"attack_radius": "공격 반경",
 	"attack_range": "사거리",
@@ -46,6 +49,7 @@ const STAT_MIN := {
 	"damage": 0.0,
 	"crit_chance": 0.0,
 	"crit_mult": 1.0,
+	"weak_spot_chance": 0.0,
 	"attack_speed": 0.2,
 	"attack_radius": 0.2,
 	"attack_range": 1.0,
@@ -56,7 +60,7 @@ const STAT_MIN := {
 	"resource_yield": 0.1,
 }
 
-const PERCENT_STATS := ["crit_chance"]
+const PERCENT_STATS := ["crit_chance", "weak_spot_chance"]
 
 # ---------------------------------------------------------------- 건물
 const FLOOR_COUNT := 35           # 층수 (현재 층 + 아래층만 조각으로 생성, 그 아래는 외피)
@@ -114,7 +118,8 @@ const DROP_TABLES := {
 }
 
 # ---------------------------------------------------------------- 전투/실력 요소
-## 약점: 조각을 처음 때리면 표면에 약점이 생기고, 조준점이 약점 반경 안이면 확정 치명타.
+## 약점: 약점이 없는 조각을 직접 때리면 weak_spot_chance 확률로 표면에 약점이 생긴다.
+## 조준점이 약점 반경 안이면 확정 치명타. 약점이 있는 조각은 맞을 때마다 약점이 이동한다.
 const WEAK_SPOT_RADIUS := 0.35
 
 # ---------------------------------------------------------------- 자동화

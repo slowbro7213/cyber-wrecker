@@ -14,6 +14,11 @@ static func roll_hit(stats: StatBlock, rng: RandomNumberGenerator, force_crit :=
 	return {"amount": amount, "crit": crit}
 
 
+## 약점이 없는 조각을 직접 때렸을 때 약점이 생기는지.
+static func roll_weak_spot(stats: StatBlock, rng: RandomNumberGenerator) -> bool:
+	return rng.randf() < stats.get_value("weak_spot_chance")
+
+
 ## 드랍 테이블 굴림. harvest 에 없는 자원은 제외. 반환: {res_id: amount}
 static func roll_drops(material_id: String, harvest: Array, yield_mult: float, rng: RandomNumberGenerator) -> Dictionary:
 	var out := {}

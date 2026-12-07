@@ -53,6 +53,7 @@ func _perform_attack() -> void:
 	var primary := aim_piece
 	var point := aim_point
 	var weak_hit := primary.is_weak_spot_hit(point)
+	var reveal_weak := not primary.has_weak_spot() and Combat.roll_weak_spot(GameState.stats, GameState.rng)
 	var targets := query_pieces(_player, point, GameState.stat("attack_radius"))
 	if not targets.has(primary):
 		targets.append(primary)
@@ -61,7 +62,7 @@ func _perform_attack() -> void:
 		var is_primary := t == primary
 		var hit := Combat.roll_hit(GameState.stats, GameState.rng, is_primary and weak_hit)
 		any_crit = any_crit or hit["crit"]
-		t.take_hit(hit["amount"], hit["crit"], point, is_primary)
+		t.take_hit(hit["amount"], hit["crit"], point, is_primary, false, is_primary and reveal_weak)
 	_player.play_swing(any_crit)
 
 

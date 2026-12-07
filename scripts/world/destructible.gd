@@ -51,8 +51,10 @@ func setup(id: String, floor_i: int, mat_id: String, box_size: Vector3, mesh: Me
 	add_child(_weak_spot)
 
 
-## 피해 적용. hit_point 는 primary 타격일 때 약점 생성 위치 결정에 사용.
-func take_hit(amount: int, crit: bool, hit_point: Vector3, primary: bool, from_drone := false) -> void:
+## 피해 적용. primary(조준점으로 직접 때림)일 때 이미 약점이 있으면 hit_point 면으로 옮기고,
+## 없으면 reveal_weak(확률 판정은 호출부, Combat.roll_weak_spot)일 때만 새로 만든다.
+func take_hit(amount: int, crit: bool, hit_point: Vector3, primary: bool, from_drone := false,
+		reveal_weak := false) -> void:
 	if _is_broken or amount <= 0:
 		return
 	hp -= amount
@@ -63,8 +65,12 @@ func take_hit(amount: int, crit: bool, hit_point: Vector3, primary: bool, from_d
 	_play_hit_feedback()
 	if hp * 2 <= max_hp:
 		_mesh.material_override = _damaged_material
-	if primary:
+	if primary and (_weak_spot.visible or reveal_weak):
 		_relocate_weak_spot(hit_point)
+
+
+func has_weak_spot() -> bool:
+	return _weak_spot.visible
 
 
 func is_weak_spot_hit(world_point: Vector3) -> bool:

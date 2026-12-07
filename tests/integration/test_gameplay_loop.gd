@@ -125,9 +125,13 @@ func test_06_aiming_ceiling_auto_attacks() -> void:
 	_main.player.teleport(_main.building.room_point(_top, "A", "living"))
 	_main.player.head.rotation.x = deg_to_rad(85)
 	var e0: float = GameState.energy
+	# 약점 발생은 확률(기본 5%) → 이 단계에서는 100% 로 올려 첫 등장 힌트 흐름을 확인한다
+	GameState.stats.add_modifiers({"add": {"weak_spot_chance": 1.0}})
+	GameState.stats.recompute()
 	await wait_physics_frames(10)
 	assert_true(_main.player.attack.aim_valid, "천장 조준 시 유효 타깃")
 	await wait_seconds(2.0)
+	GameState.recalc_stats()
 	assert_lt(GameState.energy, e0 - float(Balance.BASE_STATS["energy_per_attack"]), "공격/상시 에너지 소모")
 	assert_true(GameState.demolition_total > 0.0 or _any_damaged(_top), "공격이 구조물에 피해")
 	assert_true(GameState.hints_seen.has(HintDB.WEAK_SPOT), "약점 첫 등장 기록")

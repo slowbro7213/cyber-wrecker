@@ -32,6 +32,22 @@ func test_drops_respect_harvest_list() -> void:
 	assert_does_not_have(drops, "rebar", "채취 불가 자원은 드랍 안 됨")
 
 
+func test_weak_spot_chance_default_and_roll() -> void:
+	var s := StatBlock.new()
+	assert_almost_eq(s.get_value("weak_spot_chance"), 0.05, 0.0001, "약점 발생 기본 확률 5%")
+	var n := 0
+	for i in 2000:
+		if Combat.roll_weak_spot(s, _rng):
+			n += 1
+	assert_between(n, 60, 140, "2000회 중 약 5%% (%d회)" % n)
+	s.add_modifiers({"add": {"weak_spot_chance": -1.0}})
+	s.recompute()
+	assert_false(Combat.roll_weak_spot(s, _rng), "확률 0 이면 생기지 않음 (하한 0)")
+	s.add_modifiers({"add": {"weak_spot_chance": 2.0}})
+	s.recompute()
+	assert_true(Combat.roll_weak_spot(s, _rng), "확률 1 이상이면 항상 생김")
+
+
 func _stats_with_damage(amount: int) -> StatBlock:
 	var s := StatBlock.new()
 	s.add_modifiers({"add": {"damage": amount}})
