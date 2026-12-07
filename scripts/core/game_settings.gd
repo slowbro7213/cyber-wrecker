@@ -1,6 +1,6 @@
 class_name GameSettings
 extends RefCounted
-## 사용자 환경 설정 (화면 모드/해상도). 세이브 데이터와 분리된 user://settings.cfg 에 저장.
+## 사용자 환경 설정 (화면 모드/해상도, 마우스 감도). 세이브 데이터와 분리된 user://settings.cfg 에 저장.
 ## 정적 클래스: 어디서든 GameSettings.load_settings() / apply() 로 사용.
 
 const MODE_WINDOWED := 0
@@ -18,10 +18,16 @@ const RESOLUTIONS: Array[Vector2i] = [
 ## 기본값: 개발/테스트용으로 2560×1440 창 모드 (project.godot 의 window_*_override 와 일치시킬 것)
 const DEFAULT_WINDOW_MODE := MODE_WINDOWED
 const DEFAULT_RESOLUTION := Vector2i(2560, 1440)
+## 마우스 감도 배율 (Player.MOUSE_SENS 에 곱한다)
+const SENSITIVITY_MIN := 0.1
+const SENSITIVITY_MAX := 3.0
+const SENSITIVITY_STEP := 0.05
+const DEFAULT_SENSITIVITY := 1.0
 
 static var path := "user://settings.cfg"  # 테스트에서 교체 가능
 static var window_mode := DEFAULT_WINDOW_MODE
 static var resolution := DEFAULT_RESOLUTION
+static var mouse_sensitivity := DEFAULT_SENSITIVITY
 
 
 ## 창 모드로 현재 모니터의 사용 가능 영역(작업 표시줄 제외)에 들어가는 해상도 목록.
@@ -46,12 +52,14 @@ static func load_settings() -> void:
 	window_mode = clampi(int(cfg.get_value("display", "window_mode", DEFAULT_WINDOW_MODE)), MODE_WINDOWED, MODE_FULLSCREEN)
 	var r: Variant = cfg.get_value("display", "resolution", DEFAULT_RESOLUTION)
 	resolution = r if r is Vector2i else DEFAULT_RESOLUTION
+	set_mouse_sensitivity(float(cfg.get_value("input", "mouse_sensitivity", DEFAULT_SENSITIVITY)))
 
 
 static func save_settings() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("display", "window_mode", window_mode)
 	cfg.set_value("display", "resolution", resolution)
+	cfg.set_value("input", "mouse_sensitivity", mouse_sensitivity)
 	var err := cfg.save(path)
 	if err != OK:
 		push_error("settings save failed: %s" % error_string(err))
@@ -60,6 +68,12 @@ static func save_settings() -> void:
 static func reset_to_defaults() -> void:
 	window_mode = DEFAULT_WINDOW_MODE
 	resolution = DEFAULT_RESOLUTION
+	mouse_sensitivity = DEFAULT_SENSITIVITY
+
+
+## 감도 배율 설정 (허용 범위로 제한).
+static func set_mouse_sensitivity(value: float) -> void:
+	mouse_sensitivity = clampf(value, SENSITIVITY_MIN, SENSITIVITY_MAX)
 
 
 ## 창 모드/크기 변경이 가능한 실행 환경인지.

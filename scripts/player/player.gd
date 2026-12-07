@@ -5,7 +5,7 @@ extends CharacterBody3D
 const SPEED := 5.5
 const JUMP_VELOCITY := 4.5
 const GRAVITY := 14.0
-const MOUSE_SENS := 0.0025
+const MOUSE_SENS := 0.0025  # 감도 배율 1.0 기준 (GameSettings.mouse_sensitivity 를 곱함)
 const INTERACT_DIST := 2.2
 const CLICK_RANGE := 4.0
 
@@ -91,8 +91,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not controls_enabled or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		return
 	if event is InputEventMouseMotion:
-		rotate_y(-event.relative.x * MOUSE_SENS)
-		head.rotate_x(-event.relative.y * MOUSE_SENS)
+		var sens := MOUSE_SENS * GameSettings.mouse_sensitivity
+		rotate_y(-event.relative.x * sens)
+		head.rotate_x(-event.relative.y * sens)
 		head.rotation.x = clampf(head.rotation.x, deg_to_rad(-89), deg_to_rad(89))
 	elif event.is_action_pressed("interact") and nearby_interactable != null:
 		nearby_interactable.interact()
