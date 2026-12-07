@@ -292,6 +292,12 @@ func test_sweep_barrage_raises_speed_and_radius() -> void:
 	assert_gt(float(add["attack_radius"]), 0.0, "공격 반경 증가")
 
 
+func test_signal_amplifier_widens_pickup_radius() -> void:
+	assert_eq(SkillTreeDB.level_of("signal_amplifier"), 3)
+	assert_eq(SkillTreeDB.parents_of("signal_amplifier"), ["scavenger"] as Array[String])
+	assert_gt(float(SkillTreeDB.get_node_def("signal_amplifier")["mods"]["add"]["pickup_radius"]), 0.0, "습득 반경 증가")
+
+
 func test_every_node_has_valid_parent_and_desc() -> void:
 	var ids: Array[String] = []
 	var bad: Array[String] = []
