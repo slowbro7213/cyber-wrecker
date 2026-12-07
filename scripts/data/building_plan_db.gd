@@ -2,6 +2,8 @@ class_name BuildingPlanDB
 extends RefCounted
 ## 동(棟) 평면 — 계단식(홀식) 아파트 한 층: 가운데 코어(계단홀 + 엘리베이터 + 계단실)와 양옆 2세대.
 ## 좌표: 건물 로컬 (x, z) 미터. +z = 남쪽(앞면, 캠프 방향). 세대 평면(UnitPlanDB)을 offset/mirror_x 로 배치한다.
+## 이 파일과 UnitPlanDB 의 수치는 실제 치수(도면 좌표)다. 월드 좌표 = 도면 좌표 × Balance.PLAN_SCALE (게임용 과장).
+## 도면 좌표 상수(_ 접두사)는 직접 쓰지 말고, 배율이 적용된 함수(hall(), shaft(), stair(), to_world() ...)를 쓴다.
 ##
 ##  x: -14.4            -2.4 -0.2   2.4    6.0            15.0
 ## z-4.8                 ┌────┬─────┬──────┬──────────────┐
@@ -16,27 +18,27 @@ extends RefCounted
 ##
 ## 코어는 파괴되지 않는 정적 구조(WORLD)다. 1층 로비에서 계단/엘리베이터로 작업층까지 올라간다.
 
-## 세대 배치. id 는 조각 id 에 들어간다 (f{층}_{id}_c_..). 순서·offset·mirror 를 바꾸면 세이브 호환이 깨진다.
+## 세대 배치 (offset 은 도면 좌표). id 는 조각 id 에 들어간다 (f{층}_{id}_c_..). 순서·offset·mirror 를 바꾸면 세이브 호환이 깨진다.
 const UNITS := [
 	{"id": "A", "name": "A호 (판상형)", "type": "flat", "offset": Vector2(-8.4, 0.6), "mirror_x": false},
 	{"id": "B", "name": "B호 (타워형)", "type": "tower_l", "offset": Vector2(8.7, 0.0), "mirror_x": true},
 ]
 
 ## 계단홀 바닥 (층마다 슬래브)
-const HALL: Array[Rect2] = [
+const _HALL: Array[Rect2] = [
 	Rect2(-2.4, -2.6, 4.8, 7.4),
 	Rect2(-0.2, -4.8, 2.6, 2.2),
 ]
 ## 엘리베이터 샤프트
-const SHAFT := Rect2(-2.4, -4.8, 2.2, 2.2)
+const _SHAFT := Rect2(-2.4, -4.8, 2.2, 2.2)
 ## 계단실 (B 세대 ㄴ자의 빈 칸). 첫 계단은 동쪽 칸(x 4.2~6.0), 둘째 계단은 서쪽 칸(x 2.4~4.2)
-const STAIR := Rect2(2.4, -4.8, 3.6, 4.8)
-const STAIR_SPLIT_X := 4.2
-const STAIR_LANDING_DEPTH := 1.2   # 층 참(남쪽 끝) 과 중간 참(북쪽 끝)의 깊이
+const _STAIR := Rect2(2.4, -4.8, 3.6, 4.8)
+const _STAIR_SPLIT_X := 4.2
+const _STAIR_LANDING_DEPTH := 1.2   # 층 참(남쪽 끝) 과 중간 참(북쪽 끝)의 깊이
 const STAIR_STEPS := 8             # 계단 한 번(반 층)의 단 수 (시각용, 충돌은 경사로)
 
 ## 코어 벽 (세대 벽이 맡지 않는 면). when: always / ground(1층만) / stops(엘리베이터가 서는 층 = 1층과 작업층)
-const CORE_WALLS := [
+const _CORE_WALLS := [
 	{"a": Vector2(-2.4, -4.8), "b": Vector2(6.0, -4.8), "openings": []},                   # 북측
 	{"a": Vector2(-2.4, -4.8), "b": Vector2(-2.4, -3.6), "openings": []},                  # 승강기 서측 (A 세대 뒤)
 	{"a": Vector2(-2.4, -2.6), "b": Vector2(-0.2, -2.6), "openings": [                     # 승강기 문
@@ -48,10 +50,68 @@ const CORE_WALLS := [
 		{"at": 0.0, "w": 1.8, "when": "ground"}]},
 ]
 ## 승강기 문 앞 호출 버튼 위치 (홀 쪽)
-const ELEVATOR_CALL_PANEL := Vector2(-0.45, -2.45)
+const _ELEVATOR_CALL_PANEL := Vector2(-0.45, -2.45)
 
 ## 작업층 도착 지점: 엘리베이터 앞 (로비 입구에 들어서면 여기로 바로 이동)
-const HALL_SPAWN := Vector2(-1.3, -1.6)
+const _HALL_SPAWN := Vector2(-1.3, -1.6)
+
+
+# ---------------------------------------------------------------- 도면 → 월드 (배율 적용)
+static func scaled(p: Vector2) -> Vector2:
+	return p * Balance.PLAN_SCALE
+
+
+static func scaled_rect(r: Rect2) -> Rect2:
+	return Rect2(r.position * Balance.PLAN_SCALE, r.size * Balance.PLAN_SCALE)
+
+
+## 계단홀 바닥 (층마다 슬래브)
+static func hall() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	for r in _HALL:
+		out.append(scaled_rect(r))
+	return out
+
+
+## 엘리베이터 샤프트
+static func shaft() -> Rect2:
+	return scaled_rect(_SHAFT)
+
+
+## 계단실. 첫 계단은 동쪽 칸, 둘째 계단은 서쪽 칸 (경계 = stair_split_x())
+static func stair() -> Rect2:
+	return scaled_rect(_STAIR)
+
+
+static func stair_split_x() -> float:
+	return _STAIR_SPLIT_X * Balance.PLAN_SCALE
+
+
+## 층 참(남쪽 끝)과 중간 참(북쪽 끝)의 깊이
+static func stair_landing_depth() -> float:
+	return _STAIR_LANDING_DEPTH * Balance.PLAN_SCALE
+
+
+## 코어 벽 (a, b, 개구부 at/w 에 배율 적용, when 유지)
+static func core_walls() -> Array:
+	var out := []
+	for w: Dictionary in _CORE_WALLS:
+		var openings := []
+		for o: Dictionary in w["openings"]:
+			openings.append({"at": float(o["at"]) * Balance.PLAN_SCALE, "w": float(o["w"]) * Balance.PLAN_SCALE,
+				"when": o["when"]})
+		out.append({"a": scaled(w["a"]), "b": scaled(w["b"]), "openings": openings})
+	return out
+
+
+## 승강기 문 앞 호출 버튼 위치 (홀 쪽)
+static func elevator_call_panel() -> Vector2:
+	return scaled(_ELEVATOR_CALL_PANEL)
+
+
+## 작업층 도착 지점: 엘리베이터 앞
+static func hall_spawn() -> Vector2:
+	return scaled(_HALL_SPAWN)
 
 
 static func get_unit(unit_id: String) -> Dictionary:
@@ -61,16 +121,16 @@ static func get_unit(unit_id: String) -> Dictionary:
 	return {}
 
 
-## 세대 로컬 좌표 → 건물 로컬 좌표
+## 세대 로컬 좌표(도면) → 건물 로컬 좌표(월드, 배율 적용)
 static func to_world(unit: Dictionary, p: Vector2) -> Vector2:
 	var q := Vector2(-p.x, p.y) if unit["mirror_x"] else p
-	return q + (unit["offset"] as Vector2)
+	return scaled(q + (unit["offset"] as Vector2))
 
 
 static func rect_to_world(unit: Dictionary, r: Rect2) -> Rect2:
 	var a := to_world(unit, r.position)
 	var b := to_world(unit, r.end)
-	return Rect2(Vector2(minf(a.x, b.x), minf(a.y, b.y)), r.size)
+	return Rect2(Vector2(minf(a.x, b.x), minf(a.y, b.y)), r.size * Balance.PLAN_SCALE)
 
 
 ## 세대 벽을 건물 좌표로 변환 (a<b 유지, 반전 시 x 방향 벽의 개구부 좌표도 반전)
@@ -86,7 +146,8 @@ static func unit_walls(unit: Dictionary) -> Array:
 			if on_x and unit["mirror_x"]:
 				at = -at
 			at += (unit["offset"] as Vector2).x if on_x else (unit["offset"] as Vector2).y
-			openings.append({"at": at, "w": o["w"], "type": o["type"]})
+			openings.append({"at": at * Balance.PLAN_SCALE, "w": float(o["w"]) * Balance.PLAN_SCALE,
+				"type": o["type"]})
 		if (on_x and a.x > b.x) or (not on_x and a.y > b.y):
 			var t := a
 			a = b
@@ -113,8 +174,8 @@ static func footprint() -> Array[Rect2]:
 
 ## 동 전체 외곽 (세대 + 코어)
 static func bounds() -> Rect2:
-	var r := STAIR.merge(SHAFT)
-	for h in HALL:
+	var r := stair().merge(shaft())
+	for h in hall():
 		r = r.merge(h)
 	for f in footprint():
 		r = r.merge(f)
@@ -141,9 +202,9 @@ static func unit_at(p: Vector2) -> String:
 ## 동 전체(세대 + 코어) 바닥 직사각형
 static func all_rects() -> Array[Rect2]:
 	var out: Array[Rect2] = footprint()
-	out.append_array(HALL)
-	out.append(SHAFT)
-	out.append(STAIR)
+	out.append_array(hall())
+	out.append(shaft())
+	out.append(stair())
 	return out
 
 
@@ -201,7 +262,7 @@ static func _scan(out: Array, cuts: Array, at: Callable, n: Vector2) -> void:
 
 
 static func is_in_hall(p: Vector2) -> bool:
-	for h in HALL:
+	for h in hall():
 		if h.has_point(p):
 			return true
 	return false

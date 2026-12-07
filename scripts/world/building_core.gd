@@ -2,10 +2,10 @@ class_name BuildingCore
 extends Node3D
 ## 계단식 아파트의 코어 (계단홀 + 계단실 + 엘리베이터). 파괴되지 않는 정적 구조(WORLD)다.
 ## - 1층부터 작업층(GameState.current_floor)까지 층마다 홀 슬래브·코어 벽을 만들고, 작업층 아래 층에는 계단을 놓는다.
-## - 작업층에는 지붕(임시 덮개)을 씌운다. 하루 시작 시 플레이어는 작업층 엘리베이터 앞(HALL_SPAWN)으로 바로 온다.
+## - 작업층에는 지붕(임시 덮개)을 씌운다. 하루 시작 시 플레이어는 작업층 엘리베이터 앞(hall_spawn())으로 바로 온다.
 ## - 작업층 외곽선을 따라 보이지 않는 벽(Boundary)을 둔다: 벽·창이 뚫려도 건물 밖으로 나가거나 떨어질 수 없다.
 ## - 계단은 반 층마다 꺾이는 2단 경사로(충돌) + 계단 모양(시각, MultiMesh). CharacterBody3D 는 단차를 못 오르기 때문이다.
-## 평면 데이터는 BuildingPlanDB. 노드 원점 = 건물 로컬 원점.
+## 평면 데이터는 BuildingPlanDB (배율이 적용된 함수만 쓴다). 노드 원점 = 건물 로컬 원점.
 
 const STEP_COLOR := Color(0.6, 0.6, 0.58)
 ## 작업층 외곽 보이지 않는 벽 높이 (바닥 아래 0.5m 부터)
@@ -34,7 +34,7 @@ func build(top_floor: int) -> void:
 	elevator.name = "Elevator"
 	add_child(elevator)
 	var door := _elevator_door()
-	elevator.setup(BuildingPlanDB.SHAFT, door[0], door[1], BuildingPlanDB.ELEVATOR_CALL_PANEL, self)
+	elevator.setup(BuildingPlanDB.shaft(), door[0], door[1], BuildingPlanDB.elevator_call_panel(), self)
 	set_top_floor(top_floor)
 
 
@@ -65,7 +65,8 @@ func top_floor() -> int:
 
 
 ## 층 f 의 계단홀 위 한 점 (건물 로컬, 바닥 위 0.2m)
-func hall_point(f: int, p: Vector2 = BuildingPlanDB.HALL_SPAWN) -> Vector3:
+func hall_point(f: int) -> Vector3:
+	var p := BuildingPlanDB.hall_spawn()
 	return Vector3(p.x, floor_y(f) + 0.2, p.y)
 
 
@@ -75,9 +76,9 @@ static func floor_y(f: int) -> float:
 
 ## 계단 경사로 [칸 x0, x1, 시작 z, 끝 z, 시작 높이(층 기준), 끝 높이] — 층 f 에서 f+1 로
 static func flights() -> Array:
-	var s := BuildingPlanDB.STAIR
-	var d := BuildingPlanDB.STAIR_LANDING_DEPTH
-	var split := BuildingPlanDB.STAIR_SPLIT_X
+	var s := BuildingPlanDB.stair()
+	var d := BuildingPlanDB.stair_landing_depth()
+	var split := BuildingPlanDB.stair_split_x()
 	var z_floor := s.end.y - d          # 층 참 북쪽 끝
 	var z_mid := s.position.y + d       # 중간 참 남쪽 끝
 	var half := Balance.FLOOR_HEIGHT * 0.5
@@ -97,15 +98,16 @@ func _build_floor(f: int) -> void:
 	_floors[f] = body
 	var y := floor_y(f)
 	var t := Balance.SLAB_THICKNESS
-	var stair := BuildingPlanDB.STAIR
-	var d := BuildingPlanDB.STAIR_LANDING_DEPTH
+	var stair := BuildingPlanDB.stair()
+	var d := BuildingPlanDB.stair_landing_depth()
+	var halls := BuildingPlanDB.hall()
 	# 슬래브 (1층은 지면)
 	if f > 0:
-		for h: Rect2 in BuildingPlanDB.HALL:
+		for h: Rect2 in halls:
 			_slab(body, h, y - t)
 		_slab(body, Rect2(stair.position.x, stair.end.y - d, stair.size.x, d), y - t)   # 층 참
 	# 벽
-	for w: Dictionary in BuildingPlanDB.CORE_WALLS:
+	for w: Dictionary in BuildingPlanDB.core_walls():
 		_wall(body, w, f)
 	if f < _top:
 		# 중간 참 + 경사로 2개
@@ -115,10 +117,10 @@ func _build_floor(f: int) -> void:
 	if f == _top:
 		# 작업층 지붕 (위층이 철거된 자리의 임시 덮개)
 		var roof_y := y + Balance.CEILING_HEIGHT
-		for h: Rect2 in BuildingPlanDB.HALL:
+		for h: Rect2 in halls:
 			_slab(body, h, roof_y)
 		_slab(body, stair, roof_y)
-		_slab(body, BuildingPlanDB.SHAFT, roof_y)
+		_slab(body, BuildingPlanDB.shaft(), roof_y)
 
 
 func _slab(body: StaticBody3D, r: Rect2, y_bottom: float) -> void:
@@ -203,11 +205,11 @@ func _rebuild_steps() -> void:
 
 
 func _elevator_door() -> Array:
-	for w: Dictionary in BuildingPlanDB.CORE_WALLS:
+	for w: Dictionary in BuildingPlanDB.core_walls():
 		for o: Dictionary in w["openings"]:
 			if o["when"] == "stops":
 				return [Vector2(o["at"], (w["a"] as Vector2).y), float(o["w"])]
-	push_error("BuildingPlanDB.CORE_WALLS 에 승강기 문(when=stops)이 없음")
+	push_error("BuildingPlanDB 코어 벽에 승강기 문(when=stops)이 없음")
 	return [Vector2.ZERO, 1.0]
 
 

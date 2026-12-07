@@ -11,7 +11,7 @@ enum State { CAMP, WORKING, ENDING }
 
 const CAMP_SPAWN := Vector3(0, 0.2, 13.0)
 const ADJUTANT_POS := Vector3(2.5, 0.0, 10.5)
-const SITE_HALF := 22.0
+const SITE_HALF := 30.0  # 동 울타리 반폭 (건물 외곽 x ±21m 바깥)
 const INTRO_TEXT := "A-7동 철거 임무. 비용 최적화를 위해 단독 작업, 현장 자원 재활용으로 진행합니다."
 
 var state := State.CAMP

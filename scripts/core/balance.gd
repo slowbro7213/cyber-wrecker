@@ -61,16 +61,21 @@ const PERCENT_STATS := ["crit_chance"]
 # ---------------------------------------------------------------- 건물
 const FLOOR_COUNT := 35           # 층수 (현재 층 + 아래층만 조각으로 생성, 그 아래는 외피)
 ## 평면은 BuildingPlanDB(계단식 동: 코어 + 2세대/층) · UnitPlanDB(세대 유형). 여기에는 단면 치수와 분할 규칙만 둔다.
-const CEILING_HEIGHT := 2.3       # 바닥 → 천장 (천장고)
+## 게임용 과장 배율. 평면 데이터는 실제 32평형 치수(m)로 두고, 월드에 놓을 때 배율을 곱한다.
+## 수평 배율은 BuildingPlanDB(세대 배치·코어) 가 적용한다. 1.4² ≈ 2 → 바닥 면적 약 2배.
+## 조각 분할 기준(CEILING_TILE_MAX, WALL_SEG_MAX)도 같은 배율이라 조각 수와 조각 id 는 배율과 무관하다.
+const PLAN_SCALE := 1.4
+const HEIGHT_SCALE := 1.25        # 세로 배율: 천장고 2.3m → 2.875m
+const CEILING_HEIGHT := 2.3 * HEIGHT_SCALE  # 바닥 → 천장 (천장고)
 const SLAB_THICKNESS := 0.2
 const FLOOR_HEIGHT := CEILING_HEIGHT + SLAB_THICKNESS  # 층고
 const WALL_THICKNESS := 0.2
-const DOOR_HEIGHT := 2.1          # 문/큰 창 높이 (위는 인방 벽)
-const SILL_HEIGHT := 0.9          # 허리창 창대 높이
-const CEILING_TILE_MAX := 2.0     # 천장 타일 최대 한 변
-const WALL_SEG_MAX := 2.0         # 벽 조각 최대 폭
+const DOOR_HEIGHT := 2.1 * HEIGHT_SCALE   # 문/큰 창 높이 (위는 인방 벽)
+const SILL_HEIGHT := 0.9 * HEIGHT_SCALE   # 허리창 창대 높이
+const CEILING_TILE_MAX := 2.0 * PLAN_SCALE  # 천장 타일 최대 한 변
+const WALL_SEG_MAX := 2.0 * PLAN_SCALE      # 벽 조각 최대 폭
 const WALL_ROWS := 2              # 개구부 없는 벽은 높이 방향 2분할
-const ELEVATOR_SPEED := 10.0       # 엘리베이터 속도 (m/s). 1층 → 35층 약 8.5초 (작업 시작 시에는 작업층으로 바로 이동하므로 출근 이동에는 안 씀)
+const ELEVATOR_SPEED := 10.0       # 엘리베이터 속도 (m/s). 1층 → 35층 약 10.5초 (작업 시작 시에는 작업층으로 바로 이동하므로 출근 이동에는 안 씀)
 const PIECE_HP := 10
 ## 재질별 조각 HP (없으면 PIECE_HP). 문은 쉽게 깨지게
 const PIECE_HP_BY_MATERIAL := {"door": 5}

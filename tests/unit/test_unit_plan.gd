@@ -29,7 +29,7 @@ func test_master_has_balcony_and_ensuite() -> void:
 func test_unit_shapes_and_area() -> void:
 	for t in TYPE_IDS:
 		var area := UnitPlanDB.floor_area(t)
-		assert_between(area, 84.0, 110.0, "%s 32평형 규모 (전용 84㎡ + 발코니/대피공간): %.1f㎡" % [t, area])
+		assert_between(area, 84.0, 110.0, "%s 도면은 32평형 규모 (전용 84㎡ + 발코니/대피공간): %.1f㎡" % [t, area])
 	assert_eq(UnitPlanDB.footprint("flat").size(), 1, "판상형 = 직사각형 1개 (1자)")
 	assert_eq(UnitPlanDB.footprint("tower_l").size(), 2, "타워형 = 직사각형 2개 (ㄴ자)")
 	assert_lt(UnitPlanDB.floor_area("tower_l"), UnitPlanDB.bounds("tower_l").get_area(), "ㄴ자는 외곽 사각형보다 작음")
@@ -42,9 +42,19 @@ func test_unit_shapes_and_area() -> void:
 	assert_eq(south_rooms, 3, "판상형 3베이: 안방·거실·침실2 가 남쪽 면에 접함")
 
 
+func test_world_plan_is_exaggerated() -> void:
+	# 게임용 과장: 도면(32평형) 대비 월드 바닥 면적 약 2배, 천장고 1.25배
+	for u in BuildingPlanDB.UNITS:
+		var world_area := 0.0
+		for r in BuildingPlanDB.unit_footprint(u):
+			world_area += r.get_area()
+		var ratio := world_area / UnitPlanDB.floor_area(u["type"])
+		assert_between(ratio, 1.9, 2.1, "%s 세대 면적 배율 %.2f" % [u["id"], ratio])
+	assert_almost_eq(Balance.CEILING_HEIGHT, 2.3 * 1.25, 0.0001, "천장고 2.3m × 1.25")
+
+
 func test_ceiling_height() -> void:
-	assert_almost_eq(Balance.CEILING_HEIGHT, 2.3, 0.0001)
-	assert_almost_eq(Balance.FLOOR_HEIGHT - Balance.SLAB_THICKNESS, 2.3, 0.0001, "바닥~천장 2.3m")
+	assert_almost_eq(Balance.FLOOR_HEIGHT - Balance.SLAB_THICKNESS, Balance.CEILING_HEIGHT, 0.0001, "바닥~천장 = 천장고")
 	for piece in Building.wall_layout():
 		assert_true(piece["y1"] <= Balance.CEILING_HEIGHT + 0.0001, "벽이 천장 위로 나가지 않음")
 
@@ -97,9 +107,9 @@ func test_two_units_flat_and_tower() -> void:
 
 func test_units_and_core_do_not_overlap() -> void:
 	var zones: Array[Rect2] = []
-	zones.append_array(BuildingPlanDB.HALL)
-	zones.append(BuildingPlanDB.SHAFT)
-	zones.append(BuildingPlanDB.STAIR)
+	zones.append_array(BuildingPlanDB.hall())
+	zones.append(BuildingPlanDB.shaft())
+	zones.append(BuildingPlanDB.stair())
 	zones.append_array(BuildingPlanDB.footprint())
 	var overlaps := []
 	for i in zones.size():
@@ -112,7 +122,7 @@ func test_units_and_core_do_not_overlap() -> void:
 
 func test_unit_front_doors_open_onto_core_hall() -> void:
 	# 계단과 엘리베이터를 가운데 두고 양옆 두 집의 현관문이 계단홀로 난다
-	var hall_center_x := BuildingPlanDB.HALL[0].get_center().x
+	var hall_center_x := BuildingPlanDB.hall()[0].get_center().x
 	for u in BuildingPlanDB.UNITS:
 		var found := false
 		var entry := UnitPlanDB.get_room(u["type"], "entry")
@@ -131,7 +141,7 @@ func test_unit_front_doors_open_onto_core_hall() -> void:
 					var local := _to_local(u, unit_side)
 					found = (entry["rects"][0] as Rect2).has_point(local)
 		assert_true(found, "%s 세대 현관문이 계단홀 ↔ 현관으로 연결" % u["id"])
-	var spawn := BuildingPlanDB.HALL_SPAWN
+	var spawn := BuildingPlanDB.hall_spawn()
 	assert_true(BuildingPlanDB.is_in_hall(spawn), "작업층 도착 지점은 계단홀")
 
 
@@ -237,5 +247,5 @@ func _check_walls(label: String, walls: Array) -> Array:
 
 ## 건물 좌표 → 세대 로컬 (to_world 의 역변환)
 func _to_local(unit: Dictionary, p: Vector2) -> Vector2:
-	var q := p - (unit["offset"] as Vector2)
+	var q := p / Balance.PLAN_SCALE - (unit["offset"] as Vector2)
 	return Vector2(-q.x, q.y) if unit["mirror_x"] else q

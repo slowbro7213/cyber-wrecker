@@ -67,13 +67,13 @@ func test_04_no_click_target_when_looking_away() -> void:
 
 func test_05a_stairs_climb() -> void:
 	# 계단실 1층 참에서 북쪽(첫 계단)으로 걸어 올라간다 (경사로 충돌 + 실제 이동 입력)
-	var s := BuildingPlanDB.STAIR
-	var start := Vector3((BuildingPlanDB.STAIR_SPLIT_X + s.end.x) * 0.5, 0.2, s.end.y - 0.6)
+	var s := BuildingPlanDB.stair()
+	var start := Vector3((BuildingPlanDB.stair_split_x() + s.end.x) * 0.5, 0.2, s.end.y - 0.6)
 	_main.player.teleport(start)
 	_main.player.rotation = Vector3.ZERO
 	await wait_physics_frames(3)
 	Input.action_press("move_forward")
-	await wait_seconds(0.45)
+	await wait_seconds(0.6)
 	Input.action_release("move_forward")
 	await wait_physics_frames(3)
 	assert_gt(_main.player.global_position.y, 0.6, "계단을 올라감 (y=%.2f)" % _main.player.global_position.y)
@@ -85,7 +85,7 @@ func test_05b_elevator_carries_player() -> void:
 	el.speed = 40.0
 	assert_true(el.is_open_at(0), "처음엔 카가 1층에 서 있고 문이 열려 있음")
 	assert_false(el.is_open_at(_top), "작업층 승강장 문은 닫힘 (빈 샤프트)")
-	var c := BuildingPlanDB.SHAFT.get_center()
+	var c := BuildingPlanDB.shaft().get_center()
 	_main.player.teleport(Vector3(c.x, 0.2, c.y))
 	await wait_physics_frames(5)
 	el.car_panel().click()
@@ -115,7 +115,7 @@ func test_05c_entrance_starts_day_at_top_floor_elevator() -> void:
 	assert_eq(GameState.day, 1, "DAY 1")
 	var p: Vector3 = _main.player.global_position
 	assert_almost_eq(p.y, Building.floor_surface_y(_top), 0.5, "최상층으로 바로 이동")
-	var door := Vector2(-1.3, BuildingPlanDB.SHAFT.end.y)
+	var door := Vector2(BuildingPlanDB.shaft().get_center().x, BuildingPlanDB.shaft().end.y)
 	assert_lt(Vector2(p.x, p.z).distance_to(door), 1.5, "엘리베이터 앞")
 	assert_true(_main.building.core.elevator.is_open_at(_top), "엘리베이터가 작업층에 서 있음")
 

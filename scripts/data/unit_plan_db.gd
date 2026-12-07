@@ -1,6 +1,7 @@
 class_name UnitPlanDB
 extends RefCounted
 ## 세대 평면 유형 (서울 32평형 = 전용 84㎡급, 방 3 · 욕실 2 · 거실~주방~화재 대피공간, 천장고 2.3m).
+## 수치는 실제 치수(도면 좌표)다. 게임에서는 Balance.PLAN_SCALE / HEIGHT_SCALE 로 과장해서 놓는다 (BuildingPlanDB).
 ## 좌표: 세대 로컬 (x, z) 미터. +z = 남쪽(앞면, 캠프 방향), -z = 북쪽.
 ## 세대를 건물 어디에 어떤 방향으로 놓는지는 BuildingPlanDB(동 평면)가 정한다.
 ##

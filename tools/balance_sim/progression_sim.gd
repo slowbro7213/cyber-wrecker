@@ -19,7 +19,7 @@ extends RefCounted
 ## 공격 반경(m) → 1타당 함께 맞는 조각 수 평균 (벽 조준). HitCalibrator 실측값.
 ## 평면(BuildingPlanDB/UnitPlanDB)이나 조각 분할 규칙을 바꾸면 `run_sim.gd -- --mode=calibrate` 로 다시 재서 갱신한다.
 const PIECES_PER_HIT := [
-	[0.3, 2.6], [0.4, 3.2], [0.5, 3.6], [0.75, 5.4], [1.0, 7.3], [1.5, 12.8],
+	[0.3, 2.2], [0.4, 2.6], [0.5, 2.9], [0.75, 4.0], [1.0, 5.3], [1.5, 8.4],
 ]
 
 ## 카드 임계치 기본 파라미터 (Balance 값). params 로 덮어써 후보값을 비교한다.
