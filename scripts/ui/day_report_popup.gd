@@ -8,10 +8,12 @@ signal closed
 const LABEL_COLOR := Color(0.7, 0.72, 0.75)
 const VALUE_COLOR := Color(1, 1, 1)
 const GAIN_COLOR := Color(0.5, 1.0, 0.6)
+const NONE_COLOR := Color(0.45, 0.47, 0.5)
+const HEADER_COLOR := Color(1, 0.85, 0.3)
 
 var _title: Label
 var _left: GridContainer    # 철거 + 파괴한 조각
-var _right: GridContainer   # 습득 자원 + 보유 자원
+var _right: GridContainer   # 자원 | 습득 | 보유 (3열)
 var _line: Label
 var _button: Button
 var _rows := {}   # 항목 키 -> 값 Label (테스트·확인용)
@@ -39,9 +41,9 @@ func _ready() -> void:
 	var cols := HBoxContainer.new()
 	cols.add_theme_constant_override("separation", 48)
 	v.add_child(cols)
-	_left = _make_grid(cols)
+	_left = _make_grid(cols, 2)
 	cols.add_child(VSeparator.new())
-	_right = _make_grid(cols)
+	_right = _make_grid(cols, 3)
 	v.add_child(HSeparator.new())
 	_line = UiKit.label("", 15, Color(0.6, 0.9, 1.0))
 	_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -69,19 +71,16 @@ func open(report: Dictionary, adjutant_line := "") -> void:
 	var broken: Dictionary = report["broken"]
 	for mat: String in Balance.MATERIAL_ORDER:
 		_row(_left, "broken_" + mat, Balance.MATERIAL_LABELS[mat], "%d개" % int(broken.get(mat, 0)))
-	_section(_right, "습득 자원")
+	_section(_right, "자원")
+	_right.add_child(_cell("습득", 17, HEADER_COLOR))
+	_right.add_child(_cell("보유", 17, HEADER_COLOR))
 	var res: Dictionary = report["resources"]
-	var any := false
-	for id in Res.ALL:
-		if int(res.get(id, 0)) > 0:
-			_row(_right, "res_" + id, Res.NAMES[id], "+%d" % int(res[id]), GAIN_COLOR)
-			any = true
-	if not any:
-		_row(_right, "res_none", "없음", "")
-	_section(_right, "보유 자원")
 	var held: Dictionary = report["resources_total"]
 	for id in Res.ALL:
-		_row(_right, "held_" + id, Res.NAMES[id], "%d" % int(held.get(id, 0)))
+		var gained := int(res.get(id, 0))
+		_row(_right, "res_" + id, Res.NAMES[id], "+%d" % gained if gained > 0 else "-",
+			GAIN_COLOR if gained > 0 else NONE_COLOR)
+		_add_value(_right, "held_" + id, "%d" % int(held.get(id, 0)), VALUE_COLOR)
 	_line.text = "AI 부관: " + adjutant_line
 	_line.visible = not adjutant_line.is_empty()
 	visible = true
@@ -108,9 +107,9 @@ func value_text(key: String) -> String:
 	return l.text if l != null else ""
 
 
-static func _make_grid(parent: Control) -> GridContainer:
+static func _make_grid(parent: Control, columns: int) -> GridContainer:
 	var g := GridContainer.new()
-	g.columns = 2
+	g.columns = columns
 	g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	g.add_theme_constant_override("h_separation", 32)
 	g.add_theme_constant_override("v_separation", 8)
@@ -119,14 +118,24 @@ static func _make_grid(parent: Control) -> GridContainer:
 
 
 func _section(grid: GridContainer, text: String) -> void:
-	grid.add_child(UiKit.label(text, 17, Color(1, 0.85, 0.3)))
-	grid.add_child(Control.new())
+	grid.add_child(UiKit.label(text, 17, HEADER_COLOR))
+	if grid.columns == 2:
+		grid.add_child(Control.new())
 
 
 func _row(grid: GridContainer, key: String, label: String, value: String, value_color := VALUE_COLOR) -> void:
 	grid.add_child(UiKit.label("   " + label, 16, LABEL_COLOR))
-	var v := UiKit.label(value, 16, value_color)
-	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_add_value(grid, key, value, value_color)
+
+
+func _add_value(grid: GridContainer, key: String, value: String, value_color: Color) -> void:
+	var v := _cell(value, 16, value_color)
 	grid.add_child(v)
 	_rows[key] = v
+
+
+static func _cell(text: String, font_size: int, color: Color) -> Label:
+	var l := UiKit.label(text, font_size, color)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return l

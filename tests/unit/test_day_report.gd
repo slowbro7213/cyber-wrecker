@@ -57,7 +57,7 @@ func test_popup_shows_report_and_closes() -> void:
 	assert_eq(popup.value_text("broken_window"), "1개")
 	assert_eq(popup.value_text("broken_ceiling"), "0개", "안 깬 재질도 0개로 표시")
 	assert_eq(popup.value_text("res_" + Res.AGGREGATE), "+4")
-	assert_eq(popup.value_text("res_" + Res.REBAR), "", "얻지 않은 자원은 줄 없음")
+	assert_eq(popup.value_text("res_" + Res.REBAR), "-", "얻지 않은 자원은 -")
 	assert_eq(popup.value_text("held_" + Res.AGGREGATE), "4", "보유 자원")
 	assert_eq(popup.value_text("held_" + Res.REBAR), "9", "이번에 안 얻은 자원도 보유량 표시")
 	for id in Res.ALL:
