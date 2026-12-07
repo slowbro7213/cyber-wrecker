@@ -13,9 +13,10 @@ scripts/
   data/             *_db.gd — 무기, 스킬트리, 영감 카드, 부관 청구 품목, 기록물, 부관 대사, 첫 등장 힌트(hint_db), 엔딩 판정,
                     동 평면(building_plan_db: 코어 + 세대 배치), 세대 평면(unit_plan_db: 판상형/타워형)
   world/            building(세대 조각 생성/층 진행), building_core(계단홀·계단·엘리베이터), elevator, click_panel,
-                    static_geo(정적 상자 헬퍼), destructible(조각), pickup(자원), lore_item, fx
+                    static_geo(정적 상자 헬퍼), destructible(조각), pickup(자원), lore_item, fx,
+                    adjutant_npc(AI 부관), fabricator(제조기, 무기 제조)
   player/           player(이동/시점/상호작용), attack_controller(조준 자동공격), drone_controller(자동화)
-  ui/               hud, crosshair, camp_menu, skill_tree_graph(스킬 노드 그래프), skill_tooltip, card_picker, text_popup, ui_kit
+  ui/               hud, crosshair, camp_menu, skill_tree_graph(스킬 노드 그래프), skill_tooltip, weapon_craft_menu(무기 제조), card_picker, text_popup, ui_kit
   main.gd           하루 사이클 상태 머신 + 씬 조립
 tests/              GUT 테스트 — unit/ 단위, integration/ 하루 사이클 흐름, hooks/ 세이브·설정 경로 격리 (.gutconfig.json)
 tools/balance_sim/  밸런스 시뮬레이터 (진행 모델, 플레이어 유형, 목표 점검, 임계치 탐색, 타격 실측) — 사용법은 AGENTS.md §8
@@ -44,7 +45,7 @@ CAMP(캠프 자유 이동) ─[1층 로비 엘리베이터 앞 진입 = 하루 �
   └─[AI 부관 좌클릭]→ 캠프 메뉴 (닫으면 다시 자유 이동)
                                             └─[전 층 철거]→ ENDING
 ```
-- CAMP: UI 없이 시작한다. 에너지 완충, 에너지 소모 없음. AI 부관(`AdjutantNpc`)을 조준하고 좌클릭하면 캠프 메뉴(스킬트리 / AI 부관 청구 / 상태)가 열린다. 하루 결산은 부관 로그와 메뉴 상단에 표시된다.
+- CAMP: UI 없이 시작한다. 에너지 완충, 에너지 소모 없음. AI 부관(`AdjutantNpc`)을 조준하고 좌클릭하면 캠프 메뉴(스킬트리 / 청구(아이템 구매) / 상태(플레이어))가 열린다. 부관 옆 제조기(`Fabricator`)를 좌클릭하면 무기 제조 메뉴(`WeaponCraftMenu`)가 열린다. 제조기는 스킬 '제조술'(`unlocks` = `weapon_crafting`)을 습득하기 전에는 잠겨 있고(빨간 램프, 클릭 시 부관 안내), 습득하면 초록 램프로 바뀐다. 하루 결산은 부관 로그와 메뉴 상단에 표시된다.
 - 조준점(흰 점)은 조작이 가능하면 항상 표시된다. 공격 반경 원은 WORKING일 때만 그린다. 헤드램프는 WORKING일 때만 켠다.
 - WORKING: 상시 에너지 소모(`energy_drain`/초) + 공격당 소모
 - 영감 카드, 기록물 열람은 모달로 띄우고 게임을 일시정지한다.
@@ -86,10 +87,10 @@ CAMP(캠프 자유 이동) ─[1층 로비 엘리베이터 앞 진입 = 하루 �
 
 | 시스템 | 재화 | 구조 |
 |---|---|---|
-| 스킬트리 | 철거 경험치 | **Level 1~12 트리**: 노드마다 부모(바로 아래 레벨 노드, `parent`)를 습득해야 열린다. Level 1은 루트 1개. 효과는 노드마다 독립. 옛 세이브 id `grip`은 `actuator_stability`로 옮긴다(`SkillTreeDB.RENAMED`) |
+| 스킬트리 | 철거 경험치 | **Level 1~12 트리**: 노드마다 부모(바로 아래 레벨 노드, `parent`)를 습득해야 열린다. Level 1은 루트 1개. 효과는 노드마다 독립(능력치 `mods` 또는 기능 해금 `unlocks`). 화면은 Level 1이 맨 아래인 아래→위 그래프이고, 메뉴를 열면 스크롤이 맨 아래에서 시작한다. 옛 세이브 id `grip`은 `actuator_stability`로 옮긴다(`SkillTreeDB.RENAMED`) |
 | 영감 카드 | 누적 철거량 임계치 | 3장 중 1장 필수 선택, 골재로 리롤 (비용은 리롤할 때마다 증가). **약 3일마다 1장**: 임계치 30, 150, 630, 2550… (`CARD_THRESHOLD_BASE` × `GROWTH`^k 누적) |
-| 무기 | 자원 | 오함마 → 모닝스타 → 워해머 → 해머드릴 |
-| 부관 청구 | 자원 | 레벨제. category = weapon / automation / utility |
+| 무기 제조 | 자원 | 캠프 제조기. 스킬 '제조술' 습득 후 해금. 오함마 → 모닝스타 → 워해머 → 해머드릴, 제조하면 바로 장착 |
+| 부관 청구 | 자원 | 아이템 구매. 레벨제. category = weapon / automation / utility |
 | 자동화 | — | 철거 드론(주기적 자동 타격), 회수 드론(거리와 무관하게 자동 습득) |
 
 ## 8. 엔딩 판정 (EndingResolver)

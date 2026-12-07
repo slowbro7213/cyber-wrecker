@@ -5,10 +5,17 @@ extends RefCounted
 ## - 각 노드는 parent(바로 아래 레벨의 노드 id)를 가진다. 부모를 습득해야 자식이 개방된다 (루트는 parent = "").
 ## - 각 노드는 1회 습득, 비용은 철거 경험치(demolition_xp). 효과(mods)는 노드마다 독립이다 (부모 효과를 물려받지 않음).
 ## - desc 는 툴팁에 보이는 짧은 설명, 상세 능력치는 mods 에서 만든다.
+## - unlocks(선택): 습득하면 열리는 기능 id (FEATURE_*). 표시 문구는 FEATURE_LABELS.
 ## TODO(기획): Level 6 ~ MAX_LEVEL 스킬 미정 (UI 에는 잠긴 빈 칸으로 표시).
 ## TODO(기획): Level 3 이상 노드의 부모 배정은 임시안.
 
 const MAX_LEVEL := 12
+
+## 스킬로 해금되는 기능
+const FEATURE_WEAPON_CRAFTING := "weapon_crafting"
+const FEATURE_LABELS := {
+	FEATURE_WEAPON_CRAFTING: "'무기 제조' 해금 (캠프의 제조기)",
+}
 
 ## 이름이 바뀐 스킬 id (옛 세이브 호환). 옛 id → 새 id
 const RENAMED := {"grip": "actuator_stability"}
@@ -35,6 +42,9 @@ const LEVELS := [
 			{"id": "scavenger", "name": "수거 센서", "parent": "actuator_stability", "cost": 10,
 				"desc": "자원 신호를 감지해 더 먼 거리에서 잔해 속 자원을 회수한다.",
 				"mods": {"add": {"pickup_radius": 1.5}}},
+			{"id": "fabrication", "name": "제조술", "parent": "actuator_stability", "cost": 10,
+				"desc": "철거 장비를 직접 제조하는 공정을 익힌다. 캠프의 제조기로 새 장비를 만들 수 있다.",
+				"mods": {}, "unlocks": FEATURE_WEAPON_CRAFTING},
 		],
 	},
 	{   # Level 3
@@ -109,6 +119,22 @@ static func is_unlocked(id: String, owned: Array) -> bool:
 		return false
 	var parent: String = node["parent"]
 	return parent.is_empty() or owned.has(parent)
+
+
+## 습득한 스킬(owned) 중 feature 를 해금하는 것이 있는지 (게임·시뮬레이터 공용)
+static func has_feature(owned: Array, feature: String) -> bool:
+	for id in owned:
+		if get_node_def(str(id)).get("unlocks", "") == feature:
+			return true
+	return false
+
+
+## feature 를 해금하는 스킬 이름 (안내 문구용)
+static func feature_skill_name(feature: String) -> String:
+	for node in all_nodes():
+		if node.get("unlocks", "") == feature:
+			return node["name"]
+	return ""
 
 
 ## 옛 세이브의 스킬 id 를 현재 id 로 바꾼다 (없는 id 는 버림, 중복 제거)

@@ -2,7 +2,8 @@ extends Node3D
 ## 게임 흐름(하루 사이클) 상태 머신 + 씬 조립.
 ##
 ## CAMP(캠프/단지 안 자유 이동, 에너지 소모 없음)
-##   ├─ AI 부관 좌클릭 → 캠프 메뉴(정비/청구) 열기/닫기
+##   ├─ AI 부관 좌클릭 → 캠프 메뉴(스킬트리/청구/상태) 열기/닫기
+##   ├─ 제조기 좌클릭 → 무기 제조 메뉴 (스킬 '제조술' 습득 후)
 ##   └─ 1층 로비 엘리베이터 앞 진입 → 작업층 엘리베이터 앞으로 이동 + 하루 시작 → WORKING ──에너지 0──▶ CAMP (충전·저장)
 ##                                    └──전 층 철거──▶ ENDING
 ## ESC(자유 이동 중) → PauseMenu: SceneTree 일시정지 (상태와 무관한 오버레이)
@@ -11,6 +12,7 @@ enum State { CAMP, WORKING, ENDING }
 
 const CAMP_SPAWN := Vector3(0, 0.2, 13.0)
 const ADJUTANT_POS := Vector3(2.5, 0.0, 10.5)
+const FABRICATOR_POS := Vector3(4.8, 0.0, 10.9)
 ## 로비 엘리베이터 앞 하루 시작 트리거 한 변 (m). 승강기 문 앞 홀 안에 들어가는 크기
 const LOBBY_TRIGGER_SIZE := 2.0
 const SITE_HALF := 30.0  # 동 울타리 반폭 (건물 외곽 x ±21m 바깥)
@@ -20,8 +22,10 @@ var state := State.CAMP
 var player: Player
 var building: Building
 var adjutant: AdjutantNpc
+var fabricator: Fabricator
 var hud: Hud
 var camp_menu: CampMenu
+var craft_menu: WeaponCraftMenu
 var card_picker: CardPicker
 var popup: TextPopup
 var pause_menu: PauseMenu
@@ -48,6 +52,11 @@ func _ready() -> void:
 	adjutant.position = ADJUTANT_POS
 	adjutant.look_at(CAMP_SPAWN * Vector3(1, 0, 1), Vector3.UP)
 
+	fabricator = Fabricator.new()
+	add_child(fabricator)
+	fabricator.position = FABRICATOR_POS
+	fabricator.look_at(CAMP_SPAWN * Vector3(1, 0, 1), Vector3.UP)
+
 	player = Player.new()
 	add_child(player)
 
@@ -56,6 +65,8 @@ func _ready() -> void:
 	hud.bind(player, building)
 	camp_menu = CampMenu.new()
 	add_child(camp_menu)
+	craft_menu = WeaponCraftMenu.new()
+	add_child(craft_menu)
 	card_picker = CardPicker.new()
 	add_child(card_picker)
 	popup = TextPopup.new()
@@ -64,7 +75,9 @@ func _ready() -> void:
 	add_child(pause_menu)
 
 	adjutant.clicked.connect(_open_camp_menu)
+	fabricator.clicked.connect(_open_craft_menu)
 	camp_menu.closed.connect(_on_camp_menu_closed)
+	craft_menu.closed.connect(_on_camp_menu_closed)
 	camp_menu.reset_requested.connect(_reset_save)
 	card_picker.closed.connect(_on_modal_closed)
 	popup.closed.connect(_on_modal_closed)
@@ -93,7 +106,7 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	var free_roam := state != State.ENDING and not camp_menu.is_open() and not get_tree().paused
+	var free_roam := state != State.ENDING and not _is_station_menu_open() and not get_tree().paused
 	if event.is_action_pressed("ui_cancel") and free_roam:
 		get_viewport().set_input_as_handled()
 		pause_menu.open()
@@ -119,20 +132,38 @@ func _enter_camp(summary: String) -> void:
 	player.head.rotation = Vector3.ZERO
 	player.set_active(true, false)
 	hud.visible = true
-	hud.hint_text = "AI 부관을 조준 후 좌클릭: 정비/청구   ·   로비 엘리베이터 앞(노란 표시) 진입: 작업 개시"
+	hud.hint_text = "좌클릭: AI 부관 · 제조기   ·   로비 엘리베이터 앞(노란 표시): 작업 개시"
 	camp_menu.set_summary(summary)
 	hud.push_log(summary.get_slice("\n", 0))
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 func _open_camp_menu() -> void:
-	if state != State.CAMP or camp_menu.is_open():
+	if state != State.CAMP or _is_station_menu_open():
 		return
 	player.set_active(false, false)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	camp_menu.open()
 
 
+## 제조기 좌클릭: 제조술 미습득이면 부관 안내만, 습득했으면 무기 제조 메뉴
+func _open_craft_menu() -> void:
+	if state != State.CAMP or _is_station_menu_open():
+		return
+	if not fabricator.is_unlocked():
+		_say("fabricator_locked")
+		return
+	player.set_active(false, false)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	craft_menu.open()
+
+
+## 캠프 메뉴 또는 무기 제조 메뉴가 열려 있는지
+func _is_station_menu_open() -> bool:
+	return camp_menu.is_open() or craft_menu.is_open()
+
+
+## 캠프 메뉴·무기 제조 메뉴 닫힘 → 자유 이동 복귀
 func _on_camp_menu_closed() -> void:
 	if state != State.CAMP:
 		return
@@ -142,7 +173,7 @@ func _on_camp_menu_closed() -> void:
 
 ## 1층 로비 엘리베이터 앞 진입 = 하루 시작. 엘리베이터를 기다리지 않고 작업층 엘리베이터 앞으로 바로 옮긴다.
 func _start_work() -> void:
-	if state != State.CAMP or camp_menu.is_open() or GameState.current_floor < 0:
+	if state != State.CAMP or _is_station_menu_open() or GameState.current_floor < 0:
 		return
 	GameState.start_day()
 	_low_energy_warned = false
@@ -191,6 +222,7 @@ func _show_ending() -> void:
 	player.set_active(false, false)
 	hud.visible = false
 	camp_menu.close()
+	craft_menu.close()
 	var e: Dictionary = EndingResolver.ENDINGS[GameState.resolve_ending()]
 	var body := "%s\n\n— 총 %d일 / 자동화 %.0f%% / 무기강화 %.0f%% / 기록물 %d/%d" % [e["body"], GameState.day,
 		GameState.automation_ratio() * 100.0, GameState.weapon_ratio() * 100.0, GameState.lore_read.size(), LoreDB.ENTRIES.size()]
@@ -226,7 +258,7 @@ func _on_modal_closed() -> void:
 	if state == State.ENDING:
 		_reset_save()
 		return
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if camp_menu.is_open() else Input.MOUSE_MODE_CAPTURED
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if _is_station_menu_open() else Input.MOUSE_MODE_CAPTURED
 	# 대기 중인 카드가 더 있으면 연속 표시
 	_try_show_cards.call_deferred()
 

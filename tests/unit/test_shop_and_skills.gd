@@ -6,12 +6,25 @@ func before_each() -> void:
 	GameState.reset_new_game()
 
 
-func test_weapon_purchase() -> void:
-	assert_false(GameState.buy_weapon("morningstar"), "자원 부족 시 무기 구매 실패")
+func test_weapon_crafting_requires_fabrication_skill() -> void:
 	GameState.add_resource(Res.AGGREGATE, 1000)
-	assert_true(GameState.buy_weapon("morningstar"), "무기 구매 성공")
-	assert_eq(GameState.equipped_weapon, "morningstar", "구매 시 자동 장착")
-	assert_almost_eq(GameState.stat("damage"), 4.0, 0.0001, "모닝스타 피해량 4 (기본 0 + 4)")
+	assert_false(GameState.has_feature(SkillTreeDB.FEATURE_WEAPON_CRAFTING), "처음엔 무기 제조 잠김")
+	assert_false(GameState.craft_weapon("morningstar"), "제조술 없이 무기 제조 불가")
+	GameState.add_demolition(15.0)
+	assert_true(GameState.buy_skill("actuator_stability"), "Level 1 습득")
+	assert_true(GameState.buy_skill("fabrication"), "Level 2 제조술 습득")
+	assert_true(GameState.has_feature(SkillTreeDB.FEATURE_WEAPON_CRAFTING), "제조술 → 무기 제조 해금")
+
+
+func test_weapon_crafting() -> void:
+	GameState.skills.assign(["actuator_stability", "fabrication"])
+	GameState.recalc_stats()
+	assert_false(GameState.craft_weapon("morningstar"), "자원 부족 시 무기 제조 실패")
+	GameState.add_resource(Res.AGGREGATE, 1000)
+	assert_true(GameState.craft_weapon("morningstar"), "무기 제조 성공")
+	assert_false(GameState.craft_weapon("morningstar"), "이미 가진 무기는 다시 제조하지 않음")
+	assert_eq(GameState.equipped_weapon, "morningstar", "제조 시 자동 장착")
+	assert_almost_eq(GameState.stat("damage"), 5.0, 0.0001, "모닝스타 피해량 4 + 액츄에이터 안정성 강화 1")
 	assert_eq(GameState.get_res(Res.AGGREGATE), 850, "비용 차감")
 
 

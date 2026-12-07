@@ -14,6 +14,9 @@ func test_level_structure() -> void:
 	assert_eq(SkillTreeDB.MAX_LEVEL, 12, "최대 레벨 12")
 	assert_eq(SkillTreeDB.level_of("battery_cell"), 2, "보조 배터리 셀은 Level 2")
 	assert_eq(SkillTreeDB.get_node_def("battery_cell")["parent"], "actuator_stability", "배터리 셀의 부모 = 액츄에이터")
+	assert_eq(SkillTreeDB.level_of("fabrication"), 2, "제조술은 Level 2")
+	assert_eq(SkillTreeDB.get_node_def("fabrication")["unlocks"], SkillTreeDB.FEATURE_WEAPON_CRAFTING, "제조술 = 무기 제조 해금")
+	assert_eq(int(SkillTreeDB.get_node_def("fabrication")["cost"]), 10, "제조술 비용 10")
 
 
 func test_every_node_has_valid_parent_and_desc() -> void:
@@ -26,6 +29,11 @@ func test_every_node_has_valid_parent_and_desc() -> void:
 		ids.append(id)
 		if str(node.get("desc", "")).is_empty():
 			bad.append("%s: desc 없음" % id)
+		var feature: String = node.get("unlocks", "")
+		if not feature.is_empty() and not SkillTreeDB.FEATURE_LABELS.has(feature):
+			bad.append("%s: 해금 기능 %s 표시 문구 없음" % [id, feature])
+		if SkillTreeGraph.effect_text(node).is_empty():
+			bad.append("%s: 효과 없음" % id)
 		var parent: String = node["parent"]
 		var lv := SkillTreeDB.level_of(id)
 		if lv == 1:
@@ -46,7 +54,7 @@ func test_layout_has_no_overlap_and_parents_above_children() -> void:
 		seen[s] = true
 		var parent: String = SkillTreeDB.get_node_def(id)["parent"]
 		if not parent.is_empty():
-			assert_eq((slots[parent] as Vector2).y + 1.0, s.y, "%s 는 부모 바로 아래 행" % id)
+			assert_eq((slots[parent] as Vector2).y + 1.0, s.y, "%s 는 부모 바로 다음 행(레벨)" % id)
 
 
 func test_graph_states_and_tooltip() -> void:
@@ -56,8 +64,17 @@ func test_graph_states_and_tooltip() -> void:
 	g.setup(tip)
 	add_child_autofree(g)
 	assert_not_null(g.node_button("actuator_stability"), "스킬 노드 버튼 생성")
+	assert_gt(g.node_rect("actuator_stability").position.y, g.node_rect("battery_cell").position.y, "Level 1 이 Level 2 보다 아래")
+	assert_gt(g.node_rect("heavy_blow").position.y, g.node_rect("overclock").position.y, "레벨이 오를수록 위")
+	assert_gt(g.node_rect("actuator_stability").position.y, g.placeholder_button(SkillTreeDB.MAX_LEVEL).position.y,
+		"최대 레벨이 맨 위")
 	assert_not_null(g.placeholder_button(SkillTreeDB.MAX_LEVEL), "빈 레벨(최대 레벨) 칸 생성")
 	assert_null(g.placeholder_button(SkillTreeDB.LEVELS.size()), "스킬이 있는 레벨에는 빈 칸 없음")
+	var usable := SkillTreeGraph.NODE_SIZE.x - SkillTreeGraph.PADDING * 2
+	for node in SkillTreeDB.all_nodes():
+		var fs := SkillTreeGraph.fit_font_size(node["name"], usable - 4)
+		assert_lte(UiKit.font().get_string_size(node["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x, usable,
+			"%s 이름이 노드 한 줄에 들어감" % node["name"])
 
 	g.node_button("battery_cell").mouse_entered.emit()
 	assert_true(tip.visible, "마우스오버 → 설명창")
@@ -67,6 +84,9 @@ func test_graph_states_and_tooltip() -> void:
 	assert_string_contains(tip.body_text(), "선행 스킬 '액츄에이터 안정성 강화' 습득 필요", "잠김 사유")
 	assert_gte(tip.size.x, SkillTooltip.WIDTH, "팝업 크기 설명창")
 	g.node_button("battery_cell").mouse_exited.emit()
+	g.node_button("fabrication").mouse_entered.emit()
+	assert_string_contains(tip.body_text(), "무기 제조", "제조술 설명창에 해금 기능 표시")
+	g.node_button("fabrication").mouse_exited.emit()
 	assert_false(tip.visible, "마우스가 나가면 닫힘")
 
 	# 좌클릭 습득 → 자식 개방, 열린 설명창 내용 갱신

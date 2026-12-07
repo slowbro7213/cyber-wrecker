@@ -53,6 +53,8 @@ func test_03_click_adjutant_opens_camp_menu() -> void:
 	assert_eq(_main.player.aim_clickable, _main.adjutant, "AI 부관 조준 감지")
 	assert_true(_main.player.try_click(), "좌클릭 처리")
 	assert_true(_main.camp_menu.is_open(), "좌클릭 → 캠프 메뉴 열림")
+	await wait_process_frames(3)
+	assert_true(_main.camp_menu.is_skill_scroll_at_bottom(), "스킬트리 스크롤은 맨 아래(Level 1)에서 시작")
 	assert_false(_main.player.controls_enabled, "메뉴 중 조작 정지")
 	_main.camp_menu.close()
 	assert_false(_main.camp_menu.is_open(), "메뉴 닫힘")
@@ -63,6 +65,31 @@ func test_04_no_click_target_when_looking_away() -> void:
 	_face_adjutant(PI)
 	await wait_physics_frames(3)
 	assert_null(_main.player.aim_clickable, "부관을 보지 않으면 클릭 대상 없음")
+
+
+func test_04b_fabricator_locked_until_fabrication_skill() -> void:
+	_main.player.teleport(_main.FABRICATOR_POS + Vector3(0, 0.2, 2.0))
+	_main.player.rotation = Vector3.ZERO
+	_main.player.head.rotation = Vector3.ZERO
+	await wait_physics_frames(3)
+	assert_eq(_main.player.aim_clickable, _main.fabricator, "제조기 조준 감지")
+	assert_string_contains(_main.fabricator.click_prompt(), "잠김", "제조술 전에는 잠김 안내")
+	assert_true(_main.player.try_click(), "좌클릭 처리")
+	assert_false(_main.craft_menu.is_open(), "잠긴 제조기는 메뉴를 열지 않음")
+	assert_true(_main.player.controls_enabled, "조작 유지")
+	# 제조술 습득 (Level 1 → Level 2) — 경험치만 직접 넣어 카드 진행에 영향 없게
+	GameState.demolition_xp = 15.0
+	assert_true(GameState.buy_skill("actuator_stability"))
+	assert_true(GameState.buy_skill("fabrication"))
+	assert_string_contains(_main.fabricator.click_prompt(), "무기 제조", "해금 후 안내")
+	assert_true(_main.player.try_click(), "좌클릭 처리")
+	assert_true(_main.craft_menu.is_open(), "해금 후 좌클릭 → 무기 제조 메뉴")
+	assert_false(_main.player.controls_enabled, "메뉴 중 조작 정지")
+	assert_string_contains(_main.craft_menu.weapon_button_text("morningstar"), "제조", "미보유 무기는 제조 버튼")
+	assert_eq(_main.craft_menu.weapon_button_text(WeaponDB.DEFAULT_WEAPON), "장착 중", "기본 무기는 장착 중")
+	_main.craft_menu._unhandled_input(_esc())
+	assert_false(_main.craft_menu.is_open(), "Esc → 닫힘")
+	assert_true(_main.player.controls_enabled, "닫으면 조작 복귀")
 
 
 func test_05a_stairs_climb() -> void:

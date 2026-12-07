@@ -268,7 +268,7 @@ func _shop_ordered(strict: bool) -> void:
 
 
 func _all_targets() -> Array:
-	var out := ["weapon"] if not _next_weapon().is_empty() else []
+	var out := ["weapon"] if _target_available("weapon") else []
 	for id in ShopDB.ORDER:
 		if _target_available(id):
 			out.append(id)
@@ -276,8 +276,8 @@ func _all_targets() -> Array:
 
 
 func _target_available(target: String) -> bool:
-	if target == "weapon":
-		return not _next_weapon().is_empty()
+	if target == "weapon":   # 무기 제조는 제조술(무기 제조 해금) 습득 후
+		return not _next_weapon().is_empty() and SkillTreeDB.has_feature(skills, SkillTreeDB.FEATURE_WEAPON_CRAFTING)
 	return int(items.get(target, 0)) < int(ShopDB.get_item(target)["max_level"])
 
 

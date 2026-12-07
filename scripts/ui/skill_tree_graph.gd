@@ -1,17 +1,20 @@
 class_name SkillTreeGraph
 extends Control
-## 스킬트리 노드 그래프 (캠프 메뉴 스킬트리 탭). Level 1 루트가 맨 위, 아래로 갈수록 레벨이 올라간다.
+## 스킬트리 노드 그래프 (캠프 메뉴 스킬트리 탭). Level 1 루트가 맨 아래, 위로 갈수록 레벨이 올라간다 (아래에서 위로 읽는다).
 ## - 노드는 모서리가 둥근 네모 버튼(이름만 표시). 상태(습득/습득 가능/경험치 부족/잠김)는 색으로 구분한다.
 ## - 부모 → 자식은 꺾은선으로 잇는다. 마우스를 올리면 SkillTooltip 에 설명·효과·비용을 띄운다.
 ## - 데이터는 SkillTreeDB, 상태 변경은 GameState API(buy_skill)만 쓴다.
 ## - 스킬이 없는 레벨(~ SkillTreeDB.MAX_LEVEL)은 잠긴 빈 칸("미정")으로 그린다.
 
-const NODE_SIZE := Vector2(204, 64)
-const COL_W := 236.0
+const NODE_SIZE := Vector2(172, 64)
+const COL_W := 188.0
 const ROW_H := 108.0
-const LABEL_W := 100.0
+const LABEL_W := 76.0
 const TOP := 12.0
 const CORNER := 12
+const FONT_SIZE := 16
+const FONT_SIZE_MIN := 11
+const PADDING := 8
 
 const C_OWNED := [Color(0.14, 0.32, 0.2), Color(0.45, 0.9, 0.55), Color(0.85, 1.0, 0.88)]
 const C_BUYABLE := [Color(0.27, 0.23, 0.07), Color(1.0, 0.85, 0.3), Color(1.0, 0.95, 0.8)]
@@ -61,9 +64,10 @@ func _draw() -> void:
 			continue
 		var p := _node_rect(_slots[parent])
 		var c := _node_rect(_slots[node["id"]])
-		var mid_y := (p.end.y + c.position.y) * 0.5
-		var pts := PackedVector2Array([Vector2(p.get_center().x, p.end.y), Vector2(p.get_center().x, mid_y),
-			Vector2(c.get_center().x, mid_y), Vector2(c.get_center().x, c.position.y)])
+		# 부모(아래) 윗변 → 자식(위) 아랫변
+		var mid_y := (p.position.y + c.end.y) * 0.5
+		var pts := PackedVector2Array([Vector2(p.get_center().x, p.position.y), Vector2(p.get_center().x, mid_y),
+			Vector2(c.get_center().x, mid_y), Vector2(c.get_center().x, c.end.y)])
 		var col := EDGE_OFF
 		if GameState.has_skill(node["id"]):
 			col = EDGE_ON
@@ -108,6 +112,27 @@ func placeholder_button(level: int) -> Button:
 	return _placeholders.get(level)
 
 
+## 이름이 노드 한 줄에 들어가는 글자 크기 (FONT_SIZE 부터 FONT_SIZE_MIN 까지 줄임)
+static func fit_font_size(text: String, width: float) -> int:
+	var f := UiKit.font()
+	var size := FONT_SIZE
+	while size > FONT_SIZE_MIN and f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > width:
+		size -= 1
+	return size
+
+
+## 노드 효과 문구: 능력치 모디파이어 + 해금 기능
+static func effect_text(node: Dictionary) -> String:
+	var parts: PackedStringArray = []
+	var mods := UiKit.format_mods(node.get("mods", {}))
+	if not mods.is_empty():
+		parts.append(mods)
+	var feature: String = node.get("unlocks", "")
+	if not feature.is_empty():
+		parts.append(SkillTreeDB.FEATURE_LABELS.get(feature, feature))
+	return ", ".join(parts)
+
+
 ## 열 수 (잎 노드 수)
 static func columns() -> int:
 	var n := 0
@@ -141,8 +166,14 @@ static func _place(id: String, out: Dictionary, next_col: Array[float]) -> void:
 
 
 # ---------------------------------------------------------------- 내부
+## 행(레벨 - 1) → 화면 y. Level 1 이 맨 아래, MAX_LEVEL 이 맨 위
 func _row_y(row: float) -> float:
-	return TOP + row * ROW_H
+	return TOP + (SkillTreeDB.MAX_LEVEL - 1 - row) * ROW_H
+
+
+## 노드의 그래프 안 사각형 (테스트·배치 확인용)
+func node_rect(id: String) -> Rect2:
+	return _node_rect(_slots[id])
 
 
 func _node_rect(slot: Vector2) -> Rect2:
@@ -155,7 +186,7 @@ func _make_button(text: String, rect: Rect2) -> Button:
 	b.text = text
 	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_font_size_override("font_size", 16)
+	b.add_theme_font_size_override("font_size", fit_font_size(text, NODE_SIZE.x - PADDING * 2 - 4))
 	b.position = rect.position
 	b.size = rect.size
 	b.custom_minimum_size = rect.size
@@ -190,7 +221,7 @@ static func _box(bg: Color, border: Color) -> StyleBoxFlat:
 	sb.border_color = border
 	sb.set_border_width_all(2)
 	sb.set_corner_radius_all(CORNER)
-	sb.set_content_margin_all(8)
+	sb.set_content_margin_all(PADDING)
 	return sb
 
 
@@ -242,4 +273,4 @@ func _show_tooltip(key: String) -> void:
 	if not parent.is_empty():
 		sub += "  ·  선행: %s" % SkillTreeDB.get_node_def(parent)["name"]
 	_tooltip.show_at((_buttons[key] as Button).get_global_rect(), node["name"], sub, node["desc"],
-		"효과: " + UiKit.format_mods(node["mods"]), "비용: 철거 경험치 %d" % cost, hint, hint_color)
+		"효과: " + effect_text(node), "비용: 철거 경험치 %d" % cost, hint, hint_color)

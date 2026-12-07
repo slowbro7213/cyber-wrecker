@@ -206,8 +206,23 @@ func owns_weapon(id: String) -> bool:
 	return owned_weapons.has(id)
 
 
-func buy_weapon(id: String) -> bool:
+## 스킬로 해금된 기능 (SkillTreeDB.FEATURE_*)
+func has_feature(feature: String) -> bool:
+	return SkillTreeDB.has_feature(skills, feature)
+
+
+## 무기 제조 가능 여부: 제조술(무기 제조 해금) 습득 + 미보유 + 자원 충분
+func can_craft_weapon(id: String) -> bool:
+	if not has_feature(SkillTreeDB.FEATURE_WEAPON_CRAFTING):
+		return false
 	if owns_weapon(id) or not WeaponDB.WEAPONS.has(id):
+		return false
+	return can_afford(WeaponDB.get_weapon(id)["cost"])
+
+
+## 캠프 제조기에서 무기 제조 (자원 소모, 만들면 바로 장착)
+func craft_weapon(id: String) -> bool:
+	if not can_craft_weapon(id):
 		return false
 	if not spend(WeaponDB.get_weapon(id)["cost"]):
 		return false
