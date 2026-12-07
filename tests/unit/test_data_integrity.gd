@@ -18,9 +18,8 @@ func test_modifier_stat_keys_registered() -> void:
 	var all_mods: Array = []
 	for id in WeaponDB.WEAPONS:
 		all_mods.append(WeaponDB.WEAPONS[id]["mods"])
-	for tier in SkillTreeDB.TIERS:
-		for node in tier["nodes"]:
-			all_mods.append(node["mods"])
+	for node in SkillTreeDB.all_nodes():
+		all_mods.append(node["mods"])
 	for id in CardDB.CARDS:
 		all_mods.append(CardDB.CARDS[id]["mods"])
 	for id in ShopDB.ITEMS:

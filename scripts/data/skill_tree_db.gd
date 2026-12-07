@@ -1,59 +1,121 @@
 class_name SkillTreeDB
 extends RefCounted
-## 스킬트리: 노드 그래프 대신 "아파트 층" 구조.
-## - TIERS[0] = 1층. n층은 (n-1)층 노드를 하나 이상 습득해야 개방.
-## - 각 노드는 1회 습득, 비용은 철거 경험치(demolition_xp).
+## 스킬트리: 레벨(Level 1 ~ MAX_LEVEL) 단위의 트리 노드 그래프.
+## - LEVELS[0] = Level 1. Level 1 은 루트 스킬 1개뿐이다.
+## - 각 노드는 parent(바로 아래 레벨의 노드 id)를 가진다. 부모를 습득해야 자식이 개방된다 (루트는 parent = "").
+## - 각 노드는 1회 습득, 비용은 철거 경험치(demolition_xp). 효과(mods)는 노드마다 독립이다 (부모 효과를 물려받지 않음).
+## - desc 는 툴팁에 보이는 짧은 설명, 상세 능력치는 mods 에서 만든다.
+## TODO(기획): Level 6 ~ MAX_LEVEL 스킬 미정 (UI 에는 잠긴 빈 칸으로 표시).
+## TODO(기획): Level 3 이상 노드의 부모 배정은 임시안.
 
-const TIERS := [
-	{
-		"label": "1F 기초 공사",
+const MAX_LEVEL := 12
+
+## 이름이 바뀐 스킬 id (옛 세이브 호환). 옛 id → 새 id
+const RENAMED := {"grip": "actuator_stability"}
+
+const LEVELS := [
+	{   # Level 1 (루트)
 		"nodes": [
-			{"id": "grip", "name": "악력 보정", "cost": 5, "mods": {"add": {"damage": 1}}},
-			{"id": "battery_cell", "name": "보조 배터리 셀", "cost": 5, "mods": {"add": {"energy_max": 20}}},
+			{"id": "actuator_stability", "name": "액츄에이터 안정성 강화", "parent": "", "cost": 5,
+				"desc": "관절 액츄에이터의 떨림을 억제해 타격 에너지를 손실 없이 전달한다.",
+				"mods": {"add": {"damage": 1}}},
 		],
 	},
-	{
-		"label": "2F 골조",
+	{   # Level 2
 		"nodes": [
-			{"id": "swing_rhythm", "name": "스윙 리듬", "cost": 15, "mods": {"add": {"attack_speed": 0.15}}},
-			{"id": "low_power", "name": "저전력 회로", "cost": 15, "mods": {"mul": {"energy_drain": -0.15}}},
-			{"id": "scavenger", "name": "수거 센서", "cost": 10, "mods": {"add": {"pickup_radius": 1.5}}},
+			{"id": "battery_cell", "name": "보조 배터리 셀", "parent": "actuator_stability", "cost": 5,
+				"desc": "규격 외 보조 셀을 증설해 한 번 충전으로 더 오래 작업한다.",
+				"mods": {"add": {"energy_max": 20}}},
+			{"id": "swing_rhythm", "name": "스윙 리듬", "parent": "actuator_stability", "cost": 15,
+				"desc": "타격 후 복귀 동작을 최적화해 다음 스윙까지의 간격을 줄인다.",
+				"mods": {"add": {"attack_speed": 0.15}}},
+			{"id": "low_power", "name": "저전력 회로", "parent": "actuator_stability", "cost": 15,
+				"desc": "쓰지 않는 회로의 대기 전력을 끊어 상시 소모를 줄인다.",
+				"mods": {"mul": {"energy_drain": -0.15}}},
+			{"id": "scavenger", "name": "수거 센서", "parent": "actuator_stability", "cost": 10,
+				"desc": "자원 신호를 감지해 더 먼 거리에서 잔해 속 자원을 회수한다.",
+				"mods": {"add": {"pickup_radius": 1.5}}},
 		],
 	},
-	{
-		"label": "3F 설비",
+	{   # Level 3
 		"nodes": [
-			{"id": "wide_impact", "name": "충격파 확산", "cost": 40, "mods": {"add": {"attack_radius": 0.3}}},
-			{"id": "precision", "name": "구조 해석", "cost": 40, "mods": {"add": {"crit_chance": 0.03}}},
+			{"id": "wide_impact", "name": "충격파 확산", "parent": "swing_rhythm", "cost": 40,
+				"desc": "충격파를 넓게 퍼뜨려 한 번에 더 넓은 면적을 부순다.",
+				"mods": {"add": {"attack_radius": 0.3}}},
+			{"id": "precision", "name": "구조 해석", "parent": "scavenger", "cost": 40,
+				"desc": "구조 응력을 해석해 치명적인 지점을 더 자주 노린다.",
+				"mods": {"add": {"crit_chance": 0.03}}},
 		],
 	},
-	{
-		"label": "4F 마감",
+	{   # Level 4
 		"nodes": [
-			{"id": "heavy_blow", "name": "중타격", "cost": 100, "mods": {"add": {"crit_mult": 0.5}}},
-			{"id": "recycler", "name": "선별 재활용", "cost": 100, "mods": {"mul": {"resource_yield": 0.25}}},
+			{"id": "heavy_blow", "name": "중타격", "parent": "wide_impact", "cost": 100,
+				"desc": "치명타 순간 출력을 끌어올려 피해를 키운다.",
+				"mods": {"add": {"crit_mult": 0.5}}},
+			{"id": "recycler", "name": "선별 재활용", "parent": "precision", "cost": 100,
+				"desc": "잔해에서 재활용할 수 있는 자원을 골라내 회수량을 늘린다.",
+				"mods": {"mul": {"resource_yield": 0.25}}},
 		],
 	},
-	{
-		"label": "5F 옥상",
+	{   # Level 5
 		"nodes": [
-			{"id": "overclock", "name": "오버클럭", "cost": 250, "mods": {"mul": {"attack_speed": 0.25}, "add": {"energy_per_attack": 0.5}}},
+			{"id": "overclock", "name": "오버클럭", "parent": "heavy_blow", "cost": 250,
+				"desc": "구동 한계를 풀어 공격 속도를 크게 올린다. 타격마다 전력을 더 쓴다.",
+				"mods": {"mul": {"attack_speed": 0.25}, "add": {"energy_per_attack": 0.5}}},
 		],
 	},
 ]
 
 
 static func get_node_def(id: String) -> Dictionary:
-	for tier in TIERS:
-		for node in tier["nodes"]:
+	for lv in LEVELS:
+		for node in lv["nodes"]:
 			if node["id"] == id:
 				return node
 	return {}
 
 
-static func tier_of(id: String) -> int:
-	for i in TIERS.size():
-		for node in TIERS[i]["nodes"]:
+## 모든 노드 (레벨 오름차순, 레벨 안에서는 정의 순서)
+static func all_nodes() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for lv in LEVELS:
+		for node: Dictionary in lv["nodes"]:
+			out.append(node)
+	return out
+
+
+## 노드의 레벨 (1부터). 없으면 0
+static func level_of(id: String) -> int:
+	for i in LEVELS.size():
+		for node in LEVELS[i]["nodes"]:
 			if node["id"] == id:
-				return i
-	return -1
+				return i + 1
+	return 0
+
+
+## 부모 id 가 parent_id 인 노드 id 들 (정의 순서). parent_id = "" 이면 루트들
+static func children_of(parent_id: String) -> Array[String]:
+	var out: Array[String] = []
+	for node in all_nodes():
+		if node["parent"] == parent_id:
+			out.append(node["id"])
+	return out
+
+
+## 개방 규칙 (게임·시뮬레이터 공용): 루트이거나 부모를 습득했으면 개방
+static func is_unlocked(id: String, owned: Array) -> bool:
+	var node := get_node_def(id)
+	if node.is_empty():
+		return false
+	var parent: String = node["parent"]
+	return parent.is_empty() or owned.has(parent)
+
+
+## 옛 세이브의 스킬 id 를 현재 id 로 바꾼다 (없는 id 는 버림, 중복 제거)
+static func migrate_ids(ids: Array) -> Array[String]:
+	var out: Array[String] = []
+	for raw in ids:
+		var id: String = RENAMED.get(str(raw), str(raw))
+		if not get_node_def(id).is_empty() and not out.has(id):
+			out.append(id)
+	return out

@@ -1,14 +1,15 @@
 class_name CampMenu
 extends CanvasLayer
-## 캠프 메뉴 (AI 부관 좌클릭 시 열림): 최근 보고, 스킬트리(층 구조), AI 부관 청구(무기/아이템), 상태.
-## 작업 개시는 메뉴가 아니라 현관 진입으로 한다.
+## 캠프 메뉴 (AI 부관 좌클릭 시 열림): 최근 보고, 스킬트리(노드 그래프), AI 부관 청구(무기/아이템), 상태.
+## 작업 개시는 메뉴가 아니라 로비 엘리베이터 앞 진입으로 한다.
 
 signal closed
 signal reset_requested
 
 var _summary: Label
 var _xp_label: Label
-var _skill_box: VBoxContainer
+var _skill_graph: SkillTreeGraph
+var _skill_tooltip: SkillTooltip
 var _shop_box: VBoxContainer
 var _status_label: Label
 var _close_btn: Button
@@ -45,9 +46,18 @@ func _ready() -> void:
 	var skill_scroll := ScrollContainer.new()
 	skill_scroll.name = "스킬트리"
 	tabs.add_child(skill_scroll)
-	_skill_box = VBoxContainer.new()
-	_skill_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	skill_scroll.add_child(_skill_box)
+	var skill_box := VBoxContainer.new()
+	skill_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	skill_box.add_theme_constant_override("separation", 12)
+	skill_scroll.add_child(skill_box)
+	skill_box.add_child(UiKit.label("선행 스킬을 습득하면 이어진 다음 스킬이 열립니다. 노드에 마우스를 올리면 설명, 좌클릭하면 습득.",
+		14, Color(0.7, 0.7, 0.7)))
+	_skill_graph = SkillTreeGraph.new()
+	_skill_graph.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	skill_box.add_child(_skill_graph)
+	# 스크롤·탭 전환 시 노드가 마우스 아래에서 움직이므로 설명창을 닫는다
+	skill_scroll.get_v_scroll_bar().value_changed.connect(func(_v: float) -> void: _skill_graph.hide_tooltip())
+	tabs.tab_changed.connect(func(_t: int) -> void: _skill_graph.hide_tooltip())
 
 	var shop_scroll := ScrollContainer.new()
 	shop_scroll.name = "AI 부관 청구"
@@ -71,6 +81,11 @@ func _ready() -> void:
 	_close_btn = UiKit.button("닫기 (Esc)", close)
 	_close_btn.custom_minimum_size = Vector2(180, 40)
 	bottom.add_child(_close_btn)
+
+	# 설명창은 스크롤 영역에 잘리지 않도록 메뉴 맨 위에 둔다
+	_skill_tooltip = SkillTooltip.new()
+	add_child(_skill_tooltip)
+	_skill_graph.setup(_skill_tooltip)
 
 	EventBus.resources_changed.connect(_refresh_if_visible)
 	EventBus.progression_changed.connect(_refresh_if_visible)
@@ -101,6 +116,7 @@ func close() -> void:
 	if not visible:
 		return
 	visible = false
+	_skill_graph.hide_tooltip()
 	closed.emit()
 
 
@@ -114,32 +130,9 @@ func refresh() -> void:
 	for id in Res.ALL:
 		res_parts.append("%s %d" % [Res.NAMES[id], GameState.get_res(id)])
 	_xp_label.text = "철거 경험치 %.1f   |   %s" % [GameState.demolition_xp, "  ".join(res_parts)]
-	_build_skills()
+	_skill_graph.refresh()
 	_build_shop()
 	_build_status()
-
-
-# ---------------------------------------------------------------- 스킬트리 (위층이 위에 오도록 역순)
-func _build_skills() -> void:
-	UiKit.clear(_skill_box)
-	_skill_box.add_child(UiKit.label("층을 올라가며 습득합니다. 아래층 노드를 하나 이상 습득하면 위층이 개방됩니다.", 14, Color(0.7, 0.7, 0.7)))
-	for ti in range(SkillTreeDB.TIERS.size() - 1, -1, -1):
-		var tier: Dictionary = SkillTreeDB.TIERS[ti]
-		var unlocked := GameState.is_tier_unlocked(ti)
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 8)
-		var tl := UiKit.label(tier["label"] + ("" if unlocked else "  🔒"), 16, Color(1, 0.85, 0.3) if unlocked else Color(0.5, 0.5, 0.5))
-		tl.custom_minimum_size.x = 140
-		row.add_child(tl)
-		for node in tier["nodes"]:
-			var id: String = node["id"]
-			var owned := GameState.has_skill(id)
-			var text := "%s\n%s\n%s" % [node["name"], UiKit.format_mods(node["mods"]),
-				"습득 완료" if owned else "XP %d" % int(node["cost"])]
-			var b := UiKit.button(text, func() -> void: GameState.buy_skill(id), owned or not GameState.can_buy_skill(id))
-			b.custom_minimum_size = Vector2(220, 70)
-			row.add_child(b)
-		_skill_box.add_child(row)
 
 
 # ---------------------------------------------------------------- 상점

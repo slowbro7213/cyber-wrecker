@@ -54,7 +54,7 @@
 - 에너지: 기본 100. 초당 2.0씩 상시 소모되고, 공격할 때마다 추가로 소모된다. **0이 되면 하루가 끝난다.** 게임오버는 없다.
 - 하루가 끝나면 캠프에서 스킬트리(철거 경험치 소모)와 AI 부관 청구(자원 소모)를 한다.
 - 누적 철거량이 일정 값을 넘으면 영감 카드 3장이 나오고, 반드시 1장을 고른다. 자원을 써서 다시 뽑을 수 있다.
-- 스킬트리는 노드 그래프가 아니라 **아파트처럼 층(높이)으로** 구성한다.
+- 스킬트리는 **Level 1 ~ 12의 트리 노드 그래프**다. Level 1은 루트 스킬 1개(액츄에이터 안정성 강화)이고, 노드마다 부모(바로 아래 레벨)를 습득해야 열린다. 효과는 노드마다 독립이다. UI는 모서리가 둥근 네모 노드 + 연결선이고, 마우스를 올리면 큰 설명창(간략 설명 + 능력치 + 비용)이 뜬다.
 - 공격 속성 기본값: 피해량 0(정수), 치명타 1.0%, 치명타 배수 2.0, 공격 속도 1.2/s, 반경 1.5 → **0.4로 조정**(사용자 결정, 오함마로 벽이 한꺼번에 깨지지 않게), 사거리 5.0, 공격당 에너지 3.0
 - 자원 가치(골재 환산): 철근 5, 목재 10, 구리 100, 유리 500, 고무 1000
   - 골재·철근(일반): 아이템, 에너지 충전/확장, 무기 강화
@@ -76,7 +76,7 @@ scripts/core/  Balance(수치), StatBlock(스탯 계산), Combat(피해/드랍) 
 scripts/data/  *DB — 정적 데이터 정의 (무기/스킬/카드/상점/기록물/대사/힌트/엔딩/동 평면 BuildingPlanDB/세대 평면 UnitPlanDB)
 scripts/world/ Building, BuildingCore, Elevator, ClickPanel, StaticGeo, Destructible, Pickup, LoreItem, Fx
 scripts/player/Player, AttackController, DroneController
-scripts/ui/    Hud, Crosshair, CampMenu, CardPicker, TextPopup, UiKit
+scripts/ui/    Hud, Crosshair, CampMenu, SkillTreeGraph, SkillTooltip, CardPicker, TextPopup, UiKit
 scripts/main.gd 하루 사이클 상태 머신 + 씬 조립
 tests/         GUT 테스트 — unit/(순수 로직), integration/(하루 사이클 흐름), hooks/(세이브·설정 경로 격리)
 tools/balance_sim/  밸런스 시뮬레이터 (개발 도구, 게임 빌드에 포함하지 않음) — §8

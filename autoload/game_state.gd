@@ -176,20 +176,16 @@ func has_skill(id: String) -> bool:
 	return skills.has(id)
 
 
-func is_tier_unlocked(tier_index: int) -> bool:
-	if tier_index <= 0:
-		return true
-	for node in SkillTreeDB.TIERS[tier_index - 1]["nodes"]:
-		if skills.has(node["id"]):
-			return true
-	return false
+## 스킬 개방 여부: 루트이거나 부모 노드를 습득했으면 개방 (SkillTreeDB.is_unlocked)
+func is_skill_unlocked(id: String) -> bool:
+	return SkillTreeDB.is_unlocked(id, skills)
 
 
 func can_buy_skill(id: String) -> bool:
 	var node := SkillTreeDB.get_node_def(id)
 	if node.is_empty() or has_skill(id):
 		return false
-	if not is_tier_unlocked(SkillTreeDB.tier_of(id)):
+	if not is_skill_unlocked(id):
 		return false
 	return demolition_xp >= float(node["cost"])
 
@@ -346,7 +342,7 @@ func from_dict(d: Dictionary) -> void:
 	demolition_xp = float(d.get("demolition_xp", 0.0))
 	cards_taken.assign(d.get("cards_taken", []))
 	cards_claimed = int(d.get("cards_claimed", 0))
-	skills.assign(d.get("skills", []))
+	skills = SkillTreeDB.migrate_ids(d.get("skills", []))   # 옛 id(grip 등) → 현재 id
 	owned_weapons.assign(d.get("owned_weapons", [WeaponDB.DEFAULT_WEAPON]))
 	equipped_weapon = str(d.get("equipped_weapon", WeaponDB.DEFAULT_WEAPON))
 	item_levels = {}

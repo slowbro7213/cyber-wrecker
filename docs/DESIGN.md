@@ -15,7 +15,7 @@ scripts/
   world/            building(세대 조각 생성/층 진행), building_core(계단홀·계단·엘리베이터), elevator, click_panel,
                     static_geo(정적 상자 헬퍼), destructible(조각), pickup(자원), lore_item, fx
   player/           player(이동/시점/상호작용), attack_controller(조준 자동공격), drone_controller(자동화)
-  ui/               hud, crosshair, camp_menu, card_picker, text_popup, ui_kit
+  ui/               hud, crosshair, camp_menu, skill_tree_graph(스킬 노드 그래프), skill_tooltip, card_picker, text_popup, ui_kit
   main.gd           하루 사이클 상태 머신 + 씬 조립
 tests/              GUT 테스트 — unit/ 단위, integration/ 하루 사이클 흐름, hooks/ 세이브·설정 경로 격리 (.gutconfig.json)
 tools/balance_sim/  밸런스 시뮬레이터 (진행 모델, 플레이어 유형, 목표 점검, 임계치 탐색, 타격 실측) — 사용법은 AGENTS.md §8
@@ -86,7 +86,7 @@ CAMP(캠프 자유 이동) ─[1층 로비 엘리베이터 앞 진입 = 하루 �
 
 | 시스템 | 재화 | 구조 |
 |---|---|---|
-| 스킬트리 | 철거 경험치 | **층 구조**: n층은 (n-1)층 노드를 1개 이상 습득해야 열린다 |
+| 스킬트리 | 철거 경험치 | **Level 1~12 트리**: 노드마다 부모(바로 아래 레벨 노드, `parent`)를 습득해야 열린다. Level 1은 루트 1개. 효과는 노드마다 독립. 옛 세이브 id `grip`은 `actuator_stability`로 옮긴다(`SkillTreeDB.RENAMED`) |
 | 영감 카드 | 누적 철거량 임계치 | 3장 중 1장 필수 선택, 골재로 리롤 (비용은 리롤할 때마다 증가). **약 3일마다 1장**: 임계치 30, 150, 630, 2550… (`CARD_THRESHOLD_BASE` × `GROWTH`^k 누적) |
 | 무기 | 자원 | 오함마 → 모닝스타 → 워해머 → 해머드릴 |
 | 부관 청구 | 자원 | 레벨제. category = weapon / automation / utility |
@@ -119,6 +119,7 @@ CAMP(캠프 자유 이동) ─[1층 로비 엘리베이터 앞 진입 = 하루 �
 - 기본 공격 반경: 기획서 원안은 1.5m인데 **0.4m로 줄였다** (오함마로 벽이 한꺼번에 많이 깨지지 않게). 실측한 1타당 함께 맞는 조각 수(벽 조준, 평균, 과장된 2세대 평면)는 1.5m=8.4, 1.0m=5.3, 0.5m=2.9, 0.4m=2.6, 0.3m=2.2이다 (과장 전 0.4m=3.2). 맞닿은 조각(벽 윗단↔천장, 인방 등)이 같이 잡히므로 반경을 아주 작게 해도 1조각이 되지는 않는다. 반경 증가 성장치(카드 +0.25, 스킬 +0.3, 워해머/해머드릴 +0.2)는 아직 조정하지 않았다.
 - 사거리 밖 조준 시 원 표시 (기획서 문장이 끊김): 희미한 회색 원
 - 엔딩 2, 4(4.1) 본문 / 세력 친밀도 시스템
+- 스킬트리: Level 6~12 스킬 미정 (UI에 잠긴 "미정" 칸으로 표시). Level 3 이상 노드의 부모 배정(스윙 리듬→충격파 확산→중타격→오버클럭, 수거 센서→구조 해석→선별 재활용)은 임시안이다.
 - 약점 표현: 지금은 주황색 구체다. 추후 조각에서 금이 더 심하게 간 부분(균열 데칼/텍스처)으로 바꾼다 (`Destructible`, `Building`의 `TODO(기획)`).
 - 특수 자원(목재/구리/유리/고무)을 채취할 수 있는 무기가 아직 없다. 특수 강화/조합 시스템도 미구현.
 - 에너지는 작업층(WORKING)에서만 소모된다. 로비 엘리베이터 앞에 들어서면 작업층으로 바로 이동하므로 출근 이동 시간은 없다.

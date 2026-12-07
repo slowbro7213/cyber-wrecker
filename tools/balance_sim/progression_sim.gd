@@ -224,14 +224,11 @@ func _buy_skills_cheapest() -> void:
 	while true:
 		var best := ""
 		var best_cost := INF
-		for ti in SkillTreeDB.TIERS.size():
-			if ti > 0 and not _tier_has_skill(ti - 1):
-				break
-			for node in SkillTreeDB.TIERS[ti]["nodes"]:
-				var c := float(node["cost"])
-				if not skills.has(node["id"]) and c <= demolition_xp and c < best_cost:
-					best = node["id"]
-					best_cost = c
+		for node in SkillTreeDB.all_nodes():
+			var c := float(node["cost"])
+			if not skills.has(node["id"]) and SkillTreeDB.is_unlocked(node["id"], skills) 					and c <= demolition_xp and c < best_cost:
+				best = node["id"]
+				best_cost = c
 		if best.is_empty():
 			return
 		demolition_xp -= best_cost
@@ -314,13 +311,6 @@ static func _cost_value(cost: Dictionary) -> float:
 	for r in cost:
 		v += float(cost[r]) * float(Res.VALUE.get(r, 1))
 	return v
-
-
-func _tier_has_skill(ti: int) -> bool:
-	for node in SkillTreeDB.TIERS[ti]["nodes"]:
-		if skills.has(node["id"]):
-			return true
-	return false
 
 
 func _next_weapon() -> String:

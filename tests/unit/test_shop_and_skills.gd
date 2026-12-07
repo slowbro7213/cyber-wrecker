@@ -1,5 +1,5 @@
 extends GutTest
-## GameState 구매 규칙: 무기, 부관 청구 아이템, 스킬트리 층 개방.
+## GameState 구매 규칙: 무기, 부관 청구 아이템, 스킬트리 개방.
 
 
 func before_each() -> void:
@@ -23,9 +23,25 @@ func test_item_level_up_raises_cost() -> void:
 		int(ShopDB.cost_for("weapon_reinforce", 0)["aggregate"]), "비용 증가")
 
 
-func test_skill_tiers_unlock_upward() -> void:
-	assert_false(GameState.is_tier_unlocked(1), "2F 잠김")
-	GameState.add_demolition(5.0)
-	assert_false(GameState.buy_skill("overclock"), "잠긴 층 스킬 불가")
-	assert_true(GameState.buy_skill("grip"), "1F 스킬 습득")
-	assert_true(GameState.is_tier_unlocked(1), "1F 습득 후 2F 개방")
+func test_skill_unlocks_by_parent() -> void:
+	assert_true(GameState.is_skill_unlocked("actuator_stability"), "루트(Level 1)는 처음부터 개방")
+	assert_false(GameState.is_skill_unlocked("battery_cell"), "부모 미습득 → 배터리 셀 잠김")
+	GameState.add_demolition(500.0)
+	var dmg0 := GameState.stat("damage")   # 기본 무기(오함마) 포함
+	assert_false(GameState.buy_skill("battery_cell"), "잠긴 스킬은 습득 불가")
+	assert_true(GameState.buy_skill("actuator_stability"), "Level 1 습득")
+	assert_almost_eq(GameState.stat("damage") - dmg0, 1.0, 0.0001, "액츄에이터 안정성 강화 = 피해 +1")
+	assert_true(GameState.is_skill_unlocked("battery_cell"), "부모 습득 → 배터리 셀 개방")
+	assert_false(GameState.is_skill_unlocked("wide_impact"), "다른 가지(스윙 리듬 아래)는 아직 잠김")
+	var energy_before := GameState.stat("energy_max")
+	assert_true(GameState.buy_skill("battery_cell"), "배터리 셀 습득")
+	assert_almost_eq(GameState.stat("energy_max") - energy_before, 20.0, 0.0001, "배터리 셀은 최대 에너지 +20 만")
+	assert_almost_eq(GameState.stat("damage") - dmg0, 1.0, 0.0001, "피해는 부모 효과(+1)만, 중복 없음")
+	assert_false(GameState.buy_skill("battery_cell"), "같은 스킬 재습득 불가")
+
+
+func test_old_skill_id_migrates() -> void:
+	var dmg0 := GameState.stat("damage")
+	GameState.from_dict({"skills": ["grip", "battery_cell", "unknown_skill"]})
+	assert_eq(GameState.skills, ["actuator_stability", "battery_cell"] as Array[String], "grip → 액츄에이터 안정성 강화, 없는 id 는 버림")
+	assert_almost_eq(GameState.stat("damage") - dmg0, 1.0, 0.0001, "옮긴 스킬 효과 적용")
