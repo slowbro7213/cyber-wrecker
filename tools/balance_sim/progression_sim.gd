@@ -199,6 +199,7 @@ func _damage_rate(s: StatBlock) -> float:
 	var attacks := float(profile["work_efficiency"]) * s.get_value("attack_speed")
 	var per_hit := pieces_per_hit(s.get_value("attack_radius"))
 	var damage := attacks * per_hit * _expected_hit(s, 1.0) * (1.0 - Combat.miss_chance(s))
+	damage += attacks * per_hit * Combat.miss_chance(s) * Combat.miss_damage(s)   # 빗나가도 주는 피해
 	damage += attacks * _expected_shockwave(s, per_hit)
 	damage += _drone_total(s) * _drone_damage_each(s)
 	return damage

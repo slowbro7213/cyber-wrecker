@@ -79,6 +79,21 @@ func test_luck_multiplies_yield() -> void:
 	assert_eq(Combat.roll_luck(s, _rng), 5.0)
 
 
+func test_miss_damage() -> void:
+	var s := _stats_with_damage(20)
+	assert_eq(Combat.miss_damage(s), 0, "기본은 빗나가면 피해 없음")
+	s.add_modifiers(SkillTreeDB.get_node_def("glancing_transfer")["mods"])
+	s.recompute()
+	assert_eq(Combat.miss_damage(s), 2, "피해량 20 × 10%")
+	s.add_modifiers(SkillTreeDB.get_node_def("residual_impact")["mods"])
+	s.recompute()
+	assert_eq(Combat.miss_damage(s), 4, "20 × 20%")
+	var weak := _stats_with_damage(1)
+	weak.add_modifiers({"add": {"miss_damage_ratio": 0.1}})
+	weak.recompute()
+	assert_eq(Combat.miss_damage(weak), 1, "최소 1")
+
+
 func test_cutter_drone_rebar_bonus() -> void:
 	var s := StatBlock.new()
 	assert_eq(Combat.cutter_drop_bonus(s), {"rebar": 0.3}, "커터 드론 기본 철근 가산 30%p")

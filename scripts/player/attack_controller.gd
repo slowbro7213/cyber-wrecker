@@ -70,6 +70,8 @@ func _perform_attack() -> void:
 		var missed := primary_missed if is_primary else Combat.roll_miss(GameState.stats, GameState.rng)
 		if missed:
 			t.take_miss(point, is_primary)
+			# 빗나가도 스킬로 얻은 비율만큼 피해 (약점은 생기거나 옮겨지지 않는다)
+			t.take_hit(Combat.miss_damage(GameState.stats), false, point, false)
 			continue
 		var hit := Combat.roll_hit(GameState.stats, GameState.rng, is_primary and weak_hit)
 		any_crit = any_crit or hit["crit"]

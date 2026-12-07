@@ -262,6 +262,8 @@ func _build_status() -> void:
 		# 드랍 확률 가산은 스킬로 얻었을 때만 보인다
 		if Balance.DROP_CHANCE_STATS.values().has(k) and GameState.stat(k) <= 0.0:
 			continue
+		if k == "miss_damage_ratio" and GameState.stat(k) <= 0.0:   # 스킬로 얻었을 때만
+			continue
 		# 행운은 개방(확률 > 0) 후에만 보인다
 		if Balance.LUCK_STATS.has(k) and GameState.stat("luck_chance") <= 0.0:
 			continue

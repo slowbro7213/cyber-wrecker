@@ -216,6 +216,30 @@ func test_attack_speed_and_move_speed_nodes() -> void:
 	assert_almost_eq(s.get_value("move_speed"), speed0 * 1.4, 0.0001, "이동 속도 +10/+15/+15%")
 
 
+func test_miss_reduction_and_graze_damage_nodes() -> void:
+	var nodes := {
+		"servo_trajectory_fix": [9, ["servo_supercharger", "servo_tuning"]],
+		"gravity_lock": [10, ["gravity_strike", "lossless_drive"]],
+		"probability_aim": [11, ["quark_luck", "strike_scheduler"]],
+		"glancing_transfer": [6, ["recoil_recovery", "tempo_governor"]],
+		"residual_impact": [7, ["glancing_transfer"]],
+		"graze_resonance": [9, ["long_wave", "residual_impact"]],
+	}
+	var s := StatBlock.new()
+	for id: String in nodes:
+		assert_eq(SkillTreeDB.level_of(id), int(nodes[id][0]), "%s 레벨" % id)
+		var want: Array[String] = []
+		want.assign(nodes[id][1])
+		var got := SkillTreeDB.parents_of(id)
+		got.sort()
+		want.sort()
+		assert_eq(got, want, "%s 선행" % id)
+		s.add_modifiers(SkillTreeDB.get_node_def(id)["mods"])
+	s.recompute()
+	assert_almost_eq(s.get_value("miss_chance"), 0.03, 0.0001, "빗나감 10% - 2 - 2 - 3 = 3%")
+	assert_almost_eq(s.get_value("miss_damage_ratio"), 0.3, 0.0001, "빗나감 시 피해 10% × 3")
+
+
 func test_every_node_has_valid_parent_and_desc() -> void:
 	var ids: Array[String] = []
 	var bad: Array[String] = []

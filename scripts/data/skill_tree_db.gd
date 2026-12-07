@@ -27,6 +27,10 @@ extends RefCounted
 ##   / 붕괴 박자 동조(L11, 선행 붕괴 예측 모델 + 관절 가속 모듈).
 ## 이동 속도(move_speed, 곱연산): 융합 각부 구동기(L7, 선행 마이크로 융합 셀) / 과급 보행 프로토콜(L10, 선행
 ##   리미터 해제 프로토콜 + 플라스마 정련로) / 군집 기동 벡터(L11, 선행 군집 궤도 관제 + 붕괴 예측 모델).
+## 빗나감 확률 감소: 서보 궤적 보정(L9, 선행 서보 과급기 + 서보 정밀 튜닝) / 중력 고정 조준(L10, 선행 중력 왜곡 타격
+##   + 무손실 구동계) / 확률 붕괴 조준(L11, 선행 쿼크의 행운 + 타격 스케줄러).
+## 빗나감 시 피해(miss_damage_ratio): 빗맞음 충격 전달(L6, 선행 반동 회수 + 템포 조속기) → 잔류 충격 유도(L7)
+##   → 스침 공명(L9, 선행 장거리 파동 + 잔류 충격 유도). 각 기본 피해량의 10%.
 ## 궤도 파쇄 드론 계열: 드론 출력 동기화(L6, 선행 적응형 전력 관리 + 역장 충격파, 드론 피해 50% → 75%)
 ##   → 드론 피해 L7 → L8 → L9. L7 드론 충격 코어 + 역장 위상 동기화 → 드론 작업 반경 L8 → L9 → L10.
 ## TODO(기획): Level 3 이상 노드의 부모 배정은 임시안.
@@ -155,6 +159,10 @@ const LEVELS := [
 			{"id": "drone_power_link", "name": "드론 출력 동기화", "parents": ["adaptive_power", "shockwave"], "cost": 700,
 				"desc": "궤도 파쇄 드론을 로봇 주 전원과 역장 발생기에 직결한다. 드론 1타 피해가 로봇 피해량의 50%에서 75%로 오른다.",
 				"mods": {"add": {"drone_damage_ratio": 0.25}}},
+			{"id": "glancing_transfer", "name": "빗맞음 충격 전달", "parents": ["recoil_recovery", "tempo_governor"],
+				"cost": 700,
+				"desc": "빗나간 스윙의 반동을 버리지 않고 해머 머리로 되돌려 보낸다. 빗나가도 기본 피해량의 10%를 준다.",
+				"mods": {"add": {"miss_damage_ratio": 0.10}}},
 		],
 	},
 	{   # Level 7
@@ -205,6 +213,9 @@ const LEVELS := [
 			{"id": "fusion_leg_drive", "name": "융합 각부 구동기", "parents": ["fusion_microcell"], "cost": 900,
 				"desc": "마이크로 융합 셀의 남는 출력을 다리 구동기로 돌린다. 현장을 더 빨리 가로지른다.",
 				"mods": {"mul": {"move_speed": 0.10}}},
+			{"id": "residual_impact", "name": "잔류 충격 유도", "parents": ["glancing_transfer"], "cost": 900,
+				"desc": "스치기만 한 타격에도 남은 충격을 구조물 안쪽으로 밀어 넣는다. 빗나갈 때 주는 피해가 기본 피해량의 10%만큼 더 늘어난다.",
+				"mods": {"add": {"miss_damage_ratio": 0.10}}},
 		],
 	},
 	{   # Level 8
@@ -284,6 +295,13 @@ const LEVELS := [
 				"cost": 1600,
 				"desc": "예측한 타격점과 구조물 속 전도체 경로를 엮어 다음 타격 순서를 미리 짜 둔다. 망설임 없이 다음 스윙에 들어간다.",
 				"mods": {"add": {"attack_speed": 0.20}}},
+			{"id": "servo_trajectory_fix", "name": "서보 궤적 보정", "parents": ["servo_supercharger", "servo_tuning"],
+				"cost": 1600,
+				"desc": "과급된 서보의 떨림을 스윙 도중 실시간으로 되잡는다. 빗나감 확률이 2%p 줄어든다.",
+				"mods": {"add": {"miss_chance": -0.02}}},
+			{"id": "graze_resonance", "name": "스침 공명", "parents": ["long_wave", "residual_impact"], "cost": 1600,
+				"desc": "빗나간 타격의 진동을 장거리 파동에 실어 구조물 전체를 울린다. 빗나갈 때 주는 피해가 기본 피해량의 10%만큼 더 늘어난다.",
+				"mods": {"add": {"miss_damage_ratio": 0.10}}},
 		],
 	},
 	{   # Level 10
@@ -313,6 +331,9 @@ const LEVELS := [
 				"cost": 2200,
 				"desc": "정련로의 폐열로 다리 서보를 데우고 보행 리미터까지 풀었다. 상부 기준으로는 아직 안전하다.",
 				"mods": {"mul": {"move_speed": 0.15}}},
+			{"id": "gravity_lock", "name": "중력 고정 조준", "parents": ["gravity_strike", "lossless_drive"], "cost": 2200,
+				"desc": "타격 직전 표적 주변 중력장을 붙잡아 해머 궤적이 흔들리지 않게 한다. 빗나감 확률이 2%p 줄어든다.",
+				"mods": {"add": {"miss_chance": -0.02}}},
 		],
 	},
 	{   # Level 11
@@ -340,6 +361,9 @@ const LEVELS := [
 				"cost": 3000,
 				"desc": "드론 군집이 다음 붕괴 지점까지 가장 빠른 경로를 계산해 로봇을 이끈다.",
 				"mods": {"mul": {"move_speed": 0.15}}},
+			{"id": "probability_aim", "name": "확률 붕괴 조준", "parents": ["quark_luck", "strike_scheduler"], "cost": 3000,
+				"desc": "빗나가는 미래를 관측하는 순간 지워 버린다. 원리는 쿼크의 행운만큼이나 설명되지 않는다. 빗나감 확률이 3%p 줄어든다.",
+				"mods": {"add": {"miss_chance": -0.03}}},
 		],
 	},
 	{   # Level 12

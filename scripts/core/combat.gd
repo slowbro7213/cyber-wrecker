@@ -31,6 +31,14 @@ static func roll_miss(stats: StatBlock, rng: RandomNumberGenerator, weak_hit := 
 	return rng.randf() < miss_chance(stats, weak_hit)
 
 
+## 빗나간 조각 하나에 주는 피해 (기본 피해량 × miss_damage_ratio, 최소 1, 치명타 없음). 비율이 0 이면 0.
+static func miss_damage(stats: StatBlock) -> int:
+	var ratio := stats.get_value("miss_damage_ratio")
+	if ratio <= 0.0:
+		return 0
+	return hit_amount(stats, ratio)
+
+
 ## 드론 타격 1회가 빗맞을 확률 (0~1). 플레이어 miss_chance 와 별개 스탯.
 static func drone_miss_chance(stats: StatBlock) -> float:
 	return clampf(stats.get_value("drone_miss_chance"), 0.0, 1.0)

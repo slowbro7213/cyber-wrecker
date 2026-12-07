@@ -12,6 +12,8 @@ const BASE_STATS := {
 	# 빗맞을 확률 10%. 함께 맞는 조각마다 따로 판정한다. 약점 적중이면 WEAK_SPOT_MISS_MULT 배.
 	# 장비별 증감은 WeaponDB 각 무기의 mods.add.miss_chance.
 	"miss_chance": 0.10,
+	# 빗나간 조각에도 기본 피해량 × 이 비율의 피해 (최소 1, 치명타 없음). 기본 0 (스킬 '빗맞음 충격 전달' 계열로 개방)
+	"miss_damage_ratio": 0.0,
 	# 약점이 없는 조각을 직접 때렸을 때 약점이 생길 확률 5%. TODO(기획): 스킬트리 등으로 확률을 올리는 노드/카드 추가
 	"weak_spot_chance": 0.05,
 	"attack_speed": 1.2,       # 초당 공격 횟수
@@ -89,6 +91,7 @@ const STAT_LABELS := {
 	"crit_chance": "치명타 확률",
 	"crit_mult": "치명타 배수",
 	"miss_chance": "빗맞을 확률",
+	"miss_damage_ratio": "빗나감 시 피해 비율",
 	"weak_spot_chance": "약점 발생 확률",
 	"attack_speed": "공격 속도",
 	"attack_radius": "공격 반경",
@@ -134,6 +137,7 @@ const STAT_MIN := {
 	"crit_chance": 0.0,
 	"crit_mult": 1.0,
 	"miss_chance": 0.0,
+	"miss_damage_ratio": 0.0,
 	"drone_miss_chance": 0.0,
 	"drone_damage_ratio": 0.0,
 	"drone_range": 1.0,
@@ -170,7 +174,7 @@ const STAT_MIN := {
 	"weak_chain_count": 0.0,
 }
 
-const PERCENT_STATS := ["crit_chance", "miss_chance", "weak_spot_chance", "drone_miss_chance", "cutter_drone_rebar_bonus",
+const PERCENT_STATS := ["crit_chance", "miss_chance", "miss_damage_ratio", "weak_spot_chance", "drone_miss_chance", "cutter_drone_rebar_bonus",
 	"shockwave_chance", "shockwave_damage_ratio",
 	"drop_chance_rebar", "drop_chance_wood", "drop_chance_copper", "drop_chance_glass", "drop_chance_rubber",
 	"overclock_chance", "overclock_chance_ramp", "overclock_attack_speed", "weak_chain_damage_ratio", "luck_chance"]
