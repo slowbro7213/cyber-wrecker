@@ -284,6 +284,14 @@ func test_omni_reclaim_raises_all_drop_chances() -> void:
 		assert_almost_eq(s.get_value(Balance.DROP_CHANCE_STATS[res_id]), 0.05, 0.0001, "%s 드랍 +5%%p" % res_id)
 
 
+func test_sweep_barrage_raises_speed_and_radius() -> void:
+	assert_eq(SkillTreeDB.level_of("sweep_barrage"), 10)
+	assert_eq(SkillTreeDB.parents_of("sweep_barrage"), ["strike_scheduler", "load_path_strike"] as Array[String])
+	var add: Dictionary = SkillTreeDB.get_node_def("sweep_barrage")["mods"]["add"]
+	assert_gt(float(add["attack_speed"]), 0.0, "공격 속도 증가")
+	assert_gt(float(add["attack_radius"]), 0.0, "공격 반경 증가")
+
+
 func test_every_node_has_valid_parent_and_desc() -> void:
 	var ids: Array[String] = []
 	var bad: Array[String] = []
