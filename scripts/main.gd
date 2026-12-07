@@ -328,7 +328,7 @@ func _day_summary() -> String:
 	for id in Res.ALL:
 		if gained.has(id):
 			parts.append("%s +%d" % [Res.NAMES[id], gained[id]])
-	return "[DAY %d 보고] 파괴 조각 %d / 철거량 +%.1f / 회수 자원: %s\nAI 부관: %s" % [
+	return "[DAY %d 보고] 파괴 조각 %d / 철거량 +%.1f / 습득 자원: %s\nAI 부관: %s" % [
 		GameState.day, ds["pieces"], ds["demolition"], ", ".join(parts) if not parts.is_empty() else "없음",
 		_day_end_line]
 

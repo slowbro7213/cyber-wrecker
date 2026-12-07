@@ -27,7 +27,8 @@ func test_day_report_counts_round() -> void:
 	assert_almost_eq(float(r["xp_gained"]), 3.0, 0.0001, "획득 경험치")
 	assert_almost_eq(float(r["xp_total"]), 10.0, 0.0001, "보유 경험치 = 남은 7 + 획득 3")
 	assert_almost_eq(float(r["demolition_total"]), 3.0, 0.0001, "누적 철거량")
-	assert_eq(r["resources"], {Res.AGGREGATE: 12, Res.REBAR: 2}, "회수 자원")
+	assert_eq(r["resources"], {Res.AGGREGATE: 12, Res.REBAR: 2}, "습득 자원")
+	assert_eq(int(r["resources_total"][Res.AGGREGATE]), 12, "보유 자원")
 
 
 func test_new_day_resets_round_stats() -> void:
@@ -47,6 +48,7 @@ func test_popup_shows_report_and_closes() -> void:
 	GameState.mark_destroyed("a", "window")
 	GameState.add_demolition(2.5)
 	GameState.add_resource(Res.AGGREGATE, 4)
+	GameState.resources[Res.REBAR] = 9   # 지난 라운드부터 들고 있던 자원
 	popup.open(GameState.day_report(), "테스트 한마디")
 	assert_true(popup.is_open())
 	assert_true(get_tree().paused, "팝업 중 일시정지")
@@ -56,6 +58,10 @@ func test_popup_shows_report_and_closes() -> void:
 	assert_eq(popup.value_text("broken_ceiling"), "0개", "안 깬 재질도 0개로 표시")
 	assert_eq(popup.value_text("res_" + Res.AGGREGATE), "+4")
 	assert_eq(popup.value_text("res_" + Res.REBAR), "", "얻지 않은 자원은 줄 없음")
+	assert_eq(popup.value_text("held_" + Res.AGGREGATE), "4", "보유 자원")
+	assert_eq(popup.value_text("held_" + Res.REBAR), "9", "이번에 안 얻은 자원도 보유량 표시")
+	for id in Res.ALL:
+		assert_ne(popup.value_text("held_" + id), "", "보유 자원은 모든 종류 표시: " + id)
 	watch_signals(popup)
 	popup.close()
 	assert_signal_emitted(popup, "closed", "캠프 복귀 → closed")

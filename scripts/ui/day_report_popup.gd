@@ -11,7 +11,7 @@ const GAIN_COLOR := Color(0.5, 1.0, 0.6)
 
 var _title: Label
 var _left: GridContainer    # 철거 + 파괴한 조각
-var _right: GridContainer   # 회수 자원
+var _right: GridContainer   # 습득 자원 + 보유 자원
 var _line: Label
 var _button: Button
 var _rows := {}   # 항목 키 -> 값 Label (테스트·확인용)
@@ -69,7 +69,7 @@ func open(report: Dictionary, adjutant_line := "") -> void:
 	var broken: Dictionary = report["broken"]
 	for mat: String in Balance.MATERIAL_ORDER:
 		_row(_left, "broken_" + mat, Balance.MATERIAL_LABELS[mat], "%d개" % int(broken.get(mat, 0)))
-	_section(_right, "회수 자원")
+	_section(_right, "습득 자원")
 	var res: Dictionary = report["resources"]
 	var any := false
 	for id in Res.ALL:
@@ -78,6 +78,10 @@ func open(report: Dictionary, adjutant_line := "") -> void:
 			any = true
 	if not any:
 		_row(_right, "res_none", "없음", "")
+	_section(_right, "보유 자원")
+	var held: Dictionary = report["resources_total"]
+	for id in Res.ALL:
+		_row(_right, "held_" + id, Res.NAMES[id], "%d" % int(held.get(id, 0)))
 	_line.text = "AI 부관: " + adjutant_line
 	_line.visible = not adjutant_line.is_empty()
 	visible = true

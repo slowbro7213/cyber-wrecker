@@ -338,6 +338,7 @@ func day_report() -> Dictionary:
 		"pieces": int(day_stats["pieces"]),
 		"broken": (day_stats["broken"] as Dictionary).duplicate(),
 		"resources": (day_stats["resources"] as Dictionary).duplicate(),
+		"resources_total": resources.duplicate(),
 	}
 
 
