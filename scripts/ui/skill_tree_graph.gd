@@ -23,6 +23,10 @@ const C_LOCKED := [Color(0.08, 0.08, 0.09), Color(0.26, 0.26, 0.29), Color(0.45,
 const EDGE_ON := Color(0.45, 0.9, 0.55)
 const EDGE_OPEN := Color(0.75, 0.75, 0.72)
 const EDGE_OFF := Color(0.3, 0.3, 0.33)
+## 마우스를 올린 노드의 선행 노드 강조: 배경을 살짝 밝히고 테두리를 흰색 쪽으로 당긴다. 이어지는 선도 살짝 밝힌다.
+const PARENT_BG_LIGHTEN := 0.15
+const PARENT_BORDER_TO_WHITE := 0.55
+const PARENT_EDGE_LIGHTEN := 0.35
 
 ## true 면 노드 클릭(습득)을 무시한다. 보기 창(SkillTreeView)이 드래그를 끝낸 놓기에서 잠깐 켠다.
 var press_blocked := false
@@ -33,6 +37,7 @@ var _buttons := {}          # id -> Button (스킬 노드)
 var _placeholders := {}     # 레벨(int) -> Button (빈 레벨 칸)
 var _level_labels: Array[Label] = []
 var _hover := ""            # 마우스가 올라간 노드 id, 빈 레벨 칸은 "#<레벨>"
+var _highlighted: Array[String] = []   # 강조 중인 선행 노드 id (마우스를 올린 노드의 parents)
 
 
 func _ready() -> void:
@@ -69,7 +74,10 @@ func _draw() -> void:
 				col = EDGE_ON
 			elif GameState.has_skill(parent):
 				col = EDGE_OPEN
-			draw_polyline(edge_points(parent, id), col, 3.0)
+			if id == _hover:   # 마우스를 올린 노드로 들어오는 선
+				draw_polyline(edge_points(parent, id), col.lightened(PARENT_EDGE_LIGHTEN), 4.0)
+			else:
+				draw_polyline(edge_points(parent, id), col, 3.0)
 
 
 ## 선행(아래) 윗변 → 노드(위) 아랫변 꺾은선. 바로 아래 레벨이 아니면 열 사이 통로로 돌아간다 (노드를 가로지르지 않게).
@@ -121,7 +129,7 @@ func setup(tooltip: SkillTooltip) -> void:
 ## GameState 변화 반영: 노드 색, 선 색, 열려 있는 툴팁 내용
 func refresh() -> void:
 	for id: String in _buttons:
-		_apply_style(_buttons[id], _state_colors(id))
+		_apply_style(_buttons[id], _state_colors(id), _highlighted.has(id))
 	for lv: int in _placeholders:
 		_apply_style(_placeholders[lv], C_LOCKED)
 	for i in _level_labels.size():
@@ -137,8 +145,14 @@ func refresh() -> void:
 
 func hide_tooltip() -> void:
 	_hover = ""
+	_set_highlight("")
 	if _tooltip != null:
 		_tooltip.visible = false
+
+
+## 지금 강조 중인 선행 노드 id (마우스를 올린 노드의 parents, 없으면 빈 배열)
+func highlighted_parents() -> Array[String]:
+	return _highlighted.duplicate()
 
 
 func node_button(id: String) -> Button:
@@ -228,10 +242,14 @@ func _state_colors(id: String) -> Array:
 	return C_BUYABLE if GameState.can_buy_skill(id) else C_POOR
 
 
-func _apply_style(b: Button, colors: Array) -> void:
+func _apply_style(b: Button, colors: Array, highlight := false) -> void:
 	var bg: Color = colors[0]
-	var normal := _box(bg, colors[1])
-	var hover := _box(bg.lightened(0.12), colors[1])
+	var border: Color = colors[1]
+	if highlight:
+		bg = bg.lightened(PARENT_BG_LIGHTEN)
+		border = border.lerp(Color.WHITE, PARENT_BORDER_TO_WHITE)
+	var normal := _box(bg, border)
+	var hover := _box(bg.lightened(0.12), border)
 	for st in ["normal", "focus", "disabled"]:
 		b.add_theme_stylebox_override(st, normal)
 	b.add_theme_stylebox_override("hover", hover)
@@ -259,7 +277,22 @@ func _on_node_pressed(id: String) -> void:
 
 func _on_node_hovered(key: String) -> void:
 	_hover = key
+	_set_highlight(key)
 	_show_tooltip(key)
+
+
+## key 노드의 선행 노드만 강조 스타일로 바꾸고, 전에 강조했던 노드는 되돌린다. 빈 레벨 칸·"" 이면 강조 해제.
+func _set_highlight(key: String) -> void:
+	var next: Array[String] = []
+	if _buttons.has(key):
+		next = SkillTreeDB.parents_of(key)
+	var changed := _highlighted.duplicate()
+	changed.append_array(next)
+	_highlighted = next
+	for id: String in changed:
+		if _buttons.has(id):
+			_apply_style(_buttons[id], _state_colors(id), _highlighted.has(id))
+	queue_redraw()
 
 
 func _on_node_unhovered(key: String) -> void:

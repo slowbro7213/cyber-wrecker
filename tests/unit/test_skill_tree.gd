@@ -274,6 +274,27 @@ func test_graph_states_and_tooltip() -> void:
 	g.node_button("fabrication").mouse_exited.emit()
 	assert_false(tip.visible, "마우스가 나가면 닫힘")
 
+
+	# 마우스를 올린 노드의 선행 노드들이 살짝 강조된다
+	var plain := (g.node_button("kinetic_buffer").get_theme_stylebox("normal") as StyleBoxFlat).bg_color
+	g.node_button("stress_mapping").mouse_entered.emit()
+	assert_eq(g.highlighted_parents(), ["kinetic_buffer", "swing_rhythm", "adaptive_power"] as Array[String],
+		"선행 3개 모두 강조")
+	for p: String in g.highlighted_parents():
+		var sb := g.node_button(p).get_theme_stylebox("normal") as StyleBoxFlat
+		var base := SkillTreeGraph._box(g._state_colors(p)[0], g._state_colors(p)[1])
+		assert_gt(sb.bg_color.v, base.bg_color.v, "%s 배경이 살짝 밝아짐" % p)
+		assert_ne(sb.border_color, base.border_color, "%s 테두리 강조" % p)
+	var other := g.node_button("battery_cell").get_theme_stylebox("normal") as StyleBoxFlat
+	assert_eq(other.border_color, (g._state_colors("battery_cell")[1] as Color), "선행이 아닌 노드는 그대로")
+	g.node_button("stress_mapping").mouse_exited.emit()
+	assert_true(g.highlighted_parents().is_empty(), "마우스가 나가면 강조 해제")
+	assert_eq((g.node_button("kinetic_buffer").get_theme_stylebox("normal") as StyleBoxFlat).bg_color, plain,
+		"원래 색으로 복귀")
+	g.node_button("actuator_stability").mouse_entered.emit()
+	assert_true(g.highlighted_parents().is_empty(), "루트는 선행이 없어 강조 없음")
+	g.node_button("actuator_stability").mouse_exited.emit()
+
 	# 좌클릭 습득 → 자식 개방, 열린 설명창 내용 갱신
 	GameState.add_demolition(10.0)
 	g.node_button("actuator_stability").mouse_entered.emit()
