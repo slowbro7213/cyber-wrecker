@@ -191,6 +191,29 @@ func test_08_settings_inside_pause_menu() -> void:
 	assert_eq(_main.state, _main.State.WORKING, "작업 재개")
 
 
+func test_08b_click_outside_pause_popup_resumes() -> void:
+	# 팝업 안 클릭은 닫지 않고, 바깥(어두운 게임 화면) 좌/우클릭은 이어하기 (실제 GUI 입력 경로)
+	var size := get_viewport().get_visible_rect().size
+	for button: MouseButton in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+		_main.pause_menu.open()
+		await _real_seconds(0.05)
+		_click(size * 0.5, button)
+		await _real_seconds(0.05)
+		assert_true(_main.pause_menu.is_open(), "팝업 안 클릭은 메뉴 유지 (%d)" % button)
+		_click(Vector2(20, 20), button)
+		await _real_seconds(0.05)
+		assert_false(_main.pause_menu.is_open(), "팝업 바깥 클릭 → 메뉴 닫힘 (%d)" % button)
+		assert_false(get_tree().paused, "팝업 바깥 클릭 → 일시정지 해제 (%d)" % button)
+	# 설정 화면에서도 바깥 클릭이면 닫힌다
+	_main.pause_menu.open()
+	_main.pause_menu.show_settings()
+	await _real_seconds(0.05)
+	_click(Vector2(20, 20), MOUSE_BUTTON_LEFT)
+	await _real_seconds(0.05)
+	assert_false(_main.pause_menu.is_open(), "설정 화면에서 바깥 클릭 → 메뉴 닫힘")
+	assert_false(get_tree().paused, "일시정지 해제")
+
+
 func test_09_lower_floor_not_targetable() -> void:
 	# 바닥 슬래브(아래층 천장)는 공격 불가
 	_main.player.head.rotation.x = deg_to_rad(-85)
@@ -257,6 +280,16 @@ func _face_adjutant(yaw: float) -> void:
 	_main.player.teleport(_main.ADJUTANT_POS + Vector3(0, 0.2, 2.0))
 	_main.player.rotation = Vector3(0, yaw, 0)
 	_main.player.head.rotation = Vector3.ZERO
+
+
+func _click(pos: Vector2, button: MouseButton) -> void:
+	for pressed: bool in [true, false]:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = button
+		ev.pressed = pressed
+		ev.position = pos
+		ev.global_position = pos
+		get_viewport().push_input(ev)
 
 
 func _esc() -> InputEventAction:

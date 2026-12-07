@@ -2,6 +2,7 @@ class_name PauseMenu
 extends CanvasLayer
 ## ESC 일시정지 메뉴. 열려 있는 동안 SceneTree 전체 일시정지(에너지 소모·이동·공격 모두 정지).
 ## 화면은 어둡게 덮고 중앙 팝업으로 표시한다. [설정]은 같은 팝업 안에서 SettingsPanel 로 전환.
+## 팝업 바깥(어둡게 덮인 게임 화면)을 좌/우클릭하면 메뉴를 닫고 게임으로 돌아간다 (설정 화면에서도 같음, 미적용 설정은 버림).
 
 signal resumed
 signal quit_requested
@@ -21,13 +22,17 @@ func _ready() -> void:
 	dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(dim)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dim.gui_input.connect(_on_dim_gui_input)
 
+	# 가운데 정렬 컨테이너는 클릭을 통과시켜 팝업 바깥 클릭이 dim 에 닿게 한다
 	var center := CenterContainer.new()
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(center)
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	_main_panel = UiKit.panel()
 	_main_panel.custom_minimum_size = Vector2(320, 0)
+	_main_panel.mouse_filter = Control.MOUSE_FILTER_STOP   # 팝업 안 빈 곳 클릭은 닫지 않음
 	center.add_child(_main_panel)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 12)
@@ -43,6 +48,7 @@ func _ready() -> void:
 	v.add_child(_menu_button("게임 종료", func() -> void: quit_requested.emit()))
 
 	_settings_panel = SettingsPanel.new()
+	_settings_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	center.add_child(_settings_panel)
 	_settings_panel.back_requested.connect(show_main)
 	_settings_panel.visible = false
@@ -96,6 +102,16 @@ func show_main() -> void:
 	_settings_panel.visible = false
 	_main_panel.visible = true
 	(_settings_btn if from_settings else _resume_btn).grab_focus()
+
+
+## 팝업 바깥(dim) 좌/우클릭 → 이어하기
+func _on_dim_gui_input(event: InputEvent) -> void:
+	var mb := event as InputEventMouseButton
+	if mb == null or not mb.pressed:
+		return
+	if mb.button_index == MOUSE_BUTTON_LEFT or mb.button_index == MOUSE_BUTTON_RIGHT:
+		get_viewport().set_input_as_handled()
+		close()
 
 
 static func _menu_button(text: String, on_pressed: Callable) -> Button:
