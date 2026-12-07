@@ -279,14 +279,33 @@ func test_11_inspiration_card_pick_unpauses() -> void:
 	assert_false(get_tree().paused, "카드 선택 후 일시정지 해제")
 
 
-func test_12_energy_depleted_returns_to_camp_and_saves() -> void:
+func test_12_energy_depleted_shows_report_then_returns_to_camp() -> void:
 	var piece: Destructible = _main.building._alive[_top - 1][0]
 	_broken_id = piece.piece_id
+	var mat := piece.material_id
+	var broken_before := int((GameState.day_stats["broken"] as Dictionary).get(mat, 0))
 	piece.break_piece(true)
 	GameState.energy = 0.01
 	GameState.consume_energy(1.0)
 	await wait_process_frames(2)
-	assert_eq(_main.state, _main.State.CAMP, "에너지 0 → 캠프 복귀")
+	# 에너지 0 → 저장 + 결과 팝업 (아직 캠프로 가지 않음)
+	assert_eq(_main.state, _main.State.REPORT, "에너지 0 → 결과 화면")
+	assert_true(_main.day_report.is_open(), "결과 팝업 열림")
+	assert_true(get_tree().paused, "결과 팝업 중 일시정지")
+	assert_file_exists(GameState.save_path)
+	var report := GameState.day_report()
+	assert_eq(int(report["broken"][mat]), broken_before + 1, "재질별 파괴 수 집계")
+	assert_almost_eq(float(report["xp_gained"]), float(report["demolition"]), 0.0001, "획득 경험치 = 이번 철거량")
+	assert_eq(_main.day_report.value_text("broken_" + mat), "%d개" % (broken_before + 1), "팝업에 재질별 파괴 수")
+	assert_eq(_main.day_report.value_text("xp_total"), "%.1f" % GameState.demolition_xp, "팝업에 보유 경험치")
+	_main._unhandled_input(_esc())
+	assert_false(_main.pause_menu.is_open(), "결과 화면 중 Esc 로 일시정지 메뉴가 열리지 않음")
+	# [캠프 복귀]
+	_main.day_report.close()
+	await wait_process_frames(2)
+	assert_eq(_main.state, _main.State.CAMP, "캠프 복귀 버튼 → 캠프")
+	assert_false(_main.day_report.is_open(), "결과 팝업 닫힘")
+	assert_false(get_tree().paused, "일시정지 해제")
 	assert_true(_main.player.controls_enabled, "복귀 후 자유 이동")
 	assert_false(_main.camp_menu.is_open(), "복귀 후 메뉴 자동 오픈 없음")
 	assert_almost_eq(GameState.energy, GameState.stat("energy_max"), 0.0001, "캠프 복귀 시 충전")

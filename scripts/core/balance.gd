@@ -26,6 +26,10 @@ const BASE_STATS := {
 	"resource_yield": 1.0,     # 자원 획득 배율
 }
 
+## 조각 재질 표시 이름과 결과 화면 표시 순서
+const MATERIAL_ORDER := ["ceiling", "wall", "window", "door"]
+const MATERIAL_LABELS := {"ceiling": "천장", "wall": "벽", "window": "창문", "door": "문"}
+
 const STAT_LABELS := {
 	"damage": "피해량",
 	"crit_chance": "치명타 확률",

@@ -334,7 +334,7 @@ func _on_piece_broken(piece: Destructible, with_drops: bool) -> void:
 	var f := piece.floor_index
 	_alive[f].erase(piece)
 	if f == GameState.current_floor:
-		GameState.mark_destroyed(piece.piece_id)
+		GameState.mark_destroyed(piece.piece_id, piece.material_id)
 	var demo: float = Balance.DEMOLITION_PER_PIECE.get(piece.material_id, 1.0)
 	if not with_drops:
 		demo *= Balance.COLLAPSE_DEMOLITION_RATIO

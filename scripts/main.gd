@@ -4,11 +4,12 @@ extends Node3D
 ## CAMP(캠프/단지 안 자유 이동, 에너지 소모 없음)
 ##   ├─ AI 부관 좌클릭 → 캠프 메뉴(스킬트리/청구/상태) 열기/닫기
 ##   ├─ 제조기 좌클릭 → 무기 제조 메뉴 (스킬 '제조술' 습득 후)
-##   └─ 1층 로비 엘리베이터 앞 진입 → 작업층 엘리베이터 앞으로 이동 + 하루 시작 → WORKING ──에너지 0──▶ CAMP (충전·저장)
+##   └─ 1층 로비 엘리베이터 앞 진입 → 작업층 엘리베이터 앞으로 이동 + 하루 시작 → WORKING ──에너지 0──▶ REPORT
 ##                                    └──전 층 철거──▶ ENDING
+## REPORT(저장 후 결과 팝업, 일시정지) ─[캠프 복귀]→ CAMP (충전)
 ## ESC(자유 이동 중) → PauseMenu: SceneTree 일시정지 (상태와 무관한 오버레이)
 
-enum State { CAMP, WORKING, ENDING }
+enum State { CAMP, WORKING, REPORT, ENDING }
 
 const CAMP_SPAWN := Vector3(0, 0.2, 13.0)
 const ADJUTANT_POS := Vector3(2.5, 0.0, 10.5)
@@ -28,9 +29,11 @@ var camp_menu: CampMenu
 var craft_menu: WeaponCraftMenu
 var card_picker: CardPicker
 var popup: TextPopup
+var day_report: DayReportPopup
 var pause_menu: PauseMenu
 
 var _low_energy_warned := false
+var _day_end_line := ""   # 하루 종료 부관 한마디 (결과 팝업·캠프 결산에 같이 씀)
 
 
 func _ready() -> void:
@@ -71,6 +74,8 @@ func _ready() -> void:
 	add_child(card_picker)
 	popup = TextPopup.new()
 	add_child(popup)
+	day_report = DayReportPopup.new()
+	add_child(day_report)
 	pause_menu = PauseMenu.new()
 	add_child(pause_menu)
 
@@ -81,6 +86,7 @@ func _ready() -> void:
 	camp_menu.reset_requested.connect(_reset_save)
 	card_picker.closed.connect(_on_modal_closed)
 	popup.closed.connect(_on_modal_closed)
+	day_report.closed.connect(_on_day_report_closed)
 	pause_menu.resumed.connect(_on_modal_closed)
 	pause_menu.quit_requested.connect(_quit_game)
 	EventBus.energy_depleted.connect(_end_day)
@@ -106,7 +112,7 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	var free_roam := state != State.ENDING and not _is_station_menu_open() and not get_tree().paused
+	var free_roam := state != State.ENDING and state != State.REPORT and not _is_station_menu_open() and not get_tree().paused
 	if event.is_action_pressed("ui_cancel") and free_roam:
 		get_viewport().set_input_as_handled()
 		pause_menu.open()
@@ -185,12 +191,24 @@ func _start_work() -> void:
 	_say("enter_building")
 
 
+## 에너지 0: 저장 후 결과 팝업 (REPORT). 캠프 이동은 팝업의 [캠프 복귀]에서.
 func _end_day() -> void:
 	if state != State.WORKING:
 		return
-	_say("day_end")
+	state = State.REPORT
+	player.set_active(false, false)
+	_day_end_line = AdjutantLines.pick("day_end", GameState.rng)
+	EventBus.adjutant_message.emit(_day_end_line)
 	GameState.end_day()
+	day_report.open(GameState.day_report(), _day_end_line)
+
+
+func _on_day_report_closed() -> void:
+	if state != State.REPORT:
+		return
 	_enter_camp(_day_summary())
+	# 결과 팝업 동안 미뤄 둔 영감 카드
+	_try_show_cards.call_deferred()
 
 
 func _on_floor_cleared(_f: int) -> void:
@@ -243,7 +261,7 @@ func _reset_save() -> void:
 
 # ================================================================ 모달
 func _try_show_cards() -> void:
-	if state == State.ENDING or card_picker.is_open() or popup.is_open() or pause_menu.is_open():
+	if state == State.ENDING or state == State.REPORT or card_picker.is_open() or popup.is_open() 			or pause_menu.is_open() or day_report.is_open():
 		return
 	if GameState.pending_card_offers() > 0:
 		card_picker.open()
@@ -281,7 +299,7 @@ func _day_summary() -> String:
 			parts.append("%s +%d" % [Res.NAMES[id], gained[id]])
 	return "[DAY %d 보고] 파괴 조각 %d / 철거량 +%.1f / 회수 자원: %s\nAI 부관: %s" % [
 		GameState.day, ds["pieces"], ds["demolition"], ", ".join(parts) if not parts.is_empty() else "없음",
-		AdjutantLines.pick("day_end", GameState.rng)]
+		_day_end_line]
 
 
 func _setup_input() -> void:

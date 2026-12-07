@@ -132,6 +132,7 @@ func add_demolition(amount: float) -> void:
 	demolition_total += amount
 	demolition_xp += amount
 	day_stats["demolition"] = float(day_stats["demolition"]) + amount
+	day_stats["xp"] = float(day_stats["xp"]) + amount
 	EventBus.demolition_changed.emit(demolition_total, demolition_xp)
 	if pending_card_offers() > 0:
 		EventBus.card_offer_requested.emit()
@@ -284,9 +285,13 @@ func resolve_ending() -> String:
 
 
 # ================================================================ 건물 진행
-func mark_destroyed(piece_id: String) -> void:
+## 현재 층 조각 파괴 기록 (+ 하루 통계: 조각 수, 재질별 수)
+func mark_destroyed(piece_id: String, material_id := "") -> void:
 	destroyed_ids[piece_id] = true
 	day_stats["pieces"] = int(day_stats["pieces"]) + 1
+	if not material_id.is_empty():
+		var broken: Dictionary = day_stats["broken"]
+		broken[material_id] = int(broken.get(material_id, 0)) + 1
 
 
 func advance_floor() -> void:
@@ -322,8 +327,22 @@ func end_day() -> void:
 	save_game()
 
 
+## 하루(라운드) 결과: 결과 팝업에 표시한다. 누적·잔여 값은 지금 시점 기준.
+func day_report() -> Dictionary:
+	return {
+		"day": day,
+		"demolition": float(day_stats["demolition"]),
+		"demolition_total": demolition_total,
+		"xp_gained": float(day_stats["xp"]),
+		"xp_total": demolition_xp,
+		"pieces": int(day_stats["pieces"]),
+		"broken": (day_stats["broken"] as Dictionary).duplicate(),
+		"resources": (day_stats["resources"] as Dictionary).duplicate(),
+	}
+
+
 func _reset_day_stats() -> void:
-	day_stats = {"pieces": 0, "demolition": 0.0, "resources": {}}
+	day_stats = {"pieces": 0, "demolition": 0.0, "xp": 0.0, "resources": {}, "broken": {}}
 
 
 # ================================================================ 저장 / 로드

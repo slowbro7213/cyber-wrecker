@@ -51,7 +51,7 @@
 - 공격: 사거리 안에서 마우스 포인터(화면 중앙)를 대고 있기만 하면 자동으로 공격한다. 캐주얼하고 빠르게 진행되지만 **실력 요소도 일부 있어야 한다**.
   - 조준점은 흰 점이고 **건물 밖에서도 항상 표시**된다 (좌클릭 대상을 조준하면 하늘색). 건물 안에서 사거리에 닿으면 장비의 공격 반경을 빨간 원으로 표시한다.
 - 천장/벽 HP 10. 부수면 철거량이 쌓이고 자원이 떨어진다. 근처로 가면 자동으로 습득된다. 이후 원거리에서도 자동 습득하는 아이템이 생긴다.
-- 에너지: 기본 100. 초당 2.0씩 상시 소모되고, 공격할 때마다 추가로 소모된다. **0이 되면 하루가 끝난다.** 게임오버는 없다.
+- 에너지: 기본 100. 초당 2.0씩 상시 소모되고, 공격할 때마다 추가로 소모된다. **0이 되면 하루가 끝난다.** 저장 후 결과 팝업(이번 철거량, 누적 철거량, 획득·보유 철거 경험치, 천장/벽/창문/문 파괴 수, 회수 자원)이 뜨고, [캠프 복귀]를 누르면 캠프로 간다. 게임오버는 없다.
 - 하루가 끝나면 캠프에서 스킬트리(철거 경험치 소모), AI 부관 청구(자원 소모), 무기 제조(자원 소모, 제조술 필요)를 한다.
 - 누적 철거량이 일정 값을 넘으면 영감 카드 3장이 나오고, 반드시 1장을 고른다. 자원을 써서 다시 뽑을 수 있다.
 - 스킬트리는 **Level 1 ~ 12의 트리 노드 그래프**다. Level 1은 루트 스킬 1개(액츄에이터 안정성 강화)이고, 노드마다 부모(바로 아래 레벨)를 습득해야 열린다. 효과는 노드마다 독립이다. UI는 모서리가 둥근 네모 노드 + 연결선이고, Level 1이 맨 아래인 아래→위 배치다(열면 스크롤이 맨 아래).  마우스를 올리면 큰 설명창(간략 설명 + 능력치 + 비용)이 뜬다.
@@ -76,7 +76,7 @@ scripts/core/  Balance(수치), StatBlock(스탯 계산), Combat(피해/드랍) 
 scripts/data/  *DB — 정적 데이터 정의 (무기/스킬/카드/상점/기록물/대사/힌트/엔딩/동 평면 BuildingPlanDB/세대 평면 UnitPlanDB)
 scripts/world/ Building, BuildingCore, Elevator, ClickPanel, StaticGeo, Destructible, Pickup, LoreItem, Fx, AdjutantNpc, Fabricator
 scripts/player/Player, AttackController, DroneController
-scripts/ui/    Hud, Crosshair, CampMenu, SkillTreeGraph, SkillTooltip, WeaponCraftMenu, CardPicker, TextPopup, UiKit
+scripts/ui/    Hud, Crosshair, CampMenu, SkillTreeGraph, SkillTooltip, WeaponCraftMenu, DayReportPopup, CardPicker, TextPopup, UiKit
 scripts/main.gd 하루 사이클 상태 머신 + 씬 조립
 tests/         GUT 테스트 — unit/(순수 로직), integration/(하루 사이클 흐름), hooks/(세이브·설정 경로 격리)
 tools/balance_sim/  밸런스 시뮬레이터 (개발 도구, 게임 빌드에 포함하지 않음) — §8
