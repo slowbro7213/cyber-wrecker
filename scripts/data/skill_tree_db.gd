@@ -31,6 +31,8 @@ extends RefCounted
 ##   + 무손실 구동계) / 확률 붕괴 조준(L11, 선행 쿼크의 행운 + 타격 스케줄러).
 ## 빗나감 시 피해(miss_damage_ratio): 빗맞음 충격 전달(L6, 선행 반동 회수 + 템포 조속기) → 잔류 충격 유도(L7)
 ##   → 스침 공명(L9, 선행 장거리 파동 + 잔류 충격 유도). 각 기본 피해량의 10%.
+## 공격 반경: 하중 경로 타격(L4, 선행 구조 해석 + 충격파 확산) / 융합 충격장(L10, 선행 초음파 탐상 + 마이크로 융합 셀)
+##   → 플라스마 충격 외피(L11).
 ## 궤도 파쇄 드론 계열: 드론 출력 동기화(L6, 선행 적응형 전력 관리 + 역장 충격파, 드론 피해 50% → 75%)
 ##   → 드론 피해 L7 → L8 → L9. L7 드론 충격 코어 + 역장 위상 동기화 → 드론 작업 반경 L8 → L9 → L10.
 ## TODO(기획): Level 3 이상 노드의 부모 배정은 임시안.
@@ -103,6 +105,9 @@ const LEVELS := [
 			{"id": "tempo_governor", "name": "템포 조속기", "parents": ["low_power", "swing_rhythm"], "cost": 150,
 				"desc": "저전력 회로가 남긴 여유 전력을 스윙 리듬에 맞춰 흘려 넣어, 스윙 사이 간격을 더 줄인다.",
 				"mods": {"add": {"attack_speed": 0.10}}},
+			{"id": "load_path_strike", "name": "하중 경로 타격", "parents": ["precision", "wide_impact"], "cost": 150,
+				"desc": "구조 해석으로 찾은 하중 경로를 따라 충격을 퍼뜨린다. 한 번에 휘말리는 범위가 넓어진다.",
+				"mods": {"add": {"attack_radius": 0.10}}},
 		],
 	},
 	{   # Level 5
@@ -334,6 +339,10 @@ const LEVELS := [
 			{"id": "gravity_lock", "name": "중력 고정 조준", "parents": ["gravity_strike", "lossless_drive"], "cost": 2200,
 				"desc": "타격 직전 표적 주변 중력장을 붙잡아 해머 궤적이 흔들리지 않게 한다. 빗나감 확률이 2%p 줄어든다.",
 				"mods": {"add": {"miss_chance": -0.02}}},
+			{"id": "fusion_impact_field", "name": "융합 충격장", "parents": ["ultrasonic_probe", "fusion_microcell"],
+				"cost": 2200,
+				"desc": "융합 셀 출력을 초음파 탐상 헤드로 돌려, 타격 순간 해머 둘레에 충격장을 펼친다. 타격 범위가 넓어진다.",
+				"mods": {"add": {"attack_radius": 0.15}}},
 		],
 	},
 	{   # Level 11
@@ -364,6 +373,9 @@ const LEVELS := [
 			{"id": "probability_aim", "name": "확률 붕괴 조준", "parents": ["quark_luck", "strike_scheduler"], "cost": 3000,
 				"desc": "빗나가는 미래를 관측하는 순간 지워 버린다. 원리는 쿼크의 행운만큼이나 설명되지 않는다. 빗나감 확률이 3%p 줄어든다.",
 				"mods": {"add": {"miss_chance": -0.03}}},
+			{"id": "plasma_shock_shell", "name": "플라스마 충격 외피", "parents": ["fusion_impact_field"], "cost": 3000,
+				"desc": "충격장을 플라스마 외피로 감싸 더 멀리까지 밀어낸다. 해머가 닿지 않은 곳까지 함께 무너진다.",
+				"mods": {"add": {"attack_radius": 0.20}}},
 		],
 	},
 	{   # Level 12

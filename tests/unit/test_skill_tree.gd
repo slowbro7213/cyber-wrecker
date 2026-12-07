@@ -240,6 +240,21 @@ func test_miss_reduction_and_graze_damage_nodes() -> void:
 	assert_almost_eq(s.get_value("miss_damage_ratio"), 0.3, 0.0001, "빗나감 시 피해 10% × 3")
 
 
+func test_attack_radius_nodes() -> void:
+	assert_eq(SkillTreeDB.level_of("load_path_strike"), 4)
+	assert_eq(SkillTreeDB.parents_of("load_path_strike"), ["precision", "wide_impact"] as Array[String])
+	assert_eq(SkillTreeDB.level_of("fusion_impact_field"), 10)
+	assert_eq(SkillTreeDB.parents_of("fusion_impact_field"), ["ultrasonic_probe", "fusion_microcell"] as Array[String])
+	assert_eq(SkillTreeDB.level_of("plasma_shock_shell"), 11)
+	assert_eq(SkillTreeDB.parents_of("plasma_shock_shell"), ["fusion_impact_field"] as Array[String])
+	var s := StatBlock.new()
+	for id in ["load_path_strike", "fusion_impact_field", "plasma_shock_shell"]:
+		s.add_modifiers(SkillTreeDB.get_node_def(id)["mods"])
+	s.recompute()
+	assert_almost_eq(s.get_value("attack_radius") - Balance.BASE_STATS["attack_radius"], 0.45, 0.0001,
+		"공격 반경 +0.1 / +0.15 / +0.2")
+
+
 func test_every_node_has_valid_parent_and_desc() -> void:
 	var ids: Array[String] = []
 	var bad: Array[String] = []
