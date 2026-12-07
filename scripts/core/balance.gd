@@ -182,17 +182,17 @@ const PERCENT_STATS := ["crit_chance", "miss_chance", "miss_damage_ratio", "exec
 	"shockwave_chance", "shockwave_damage_ratio",
 	"drop_chance_rebar", "drop_chance_wood", "drop_chance_copper", "drop_chance_glass", "drop_chance_rubber",
 	"overclock_chance", "overclock_chance_ramp", "overclock_attack_speed", "weak_chain_damage_ratio", "luck_chance"]
-## 행운 스탯 (행운을 개방하기 전에는 상태 탭에 보이지 않는다)
+## 행운 스탯 (행운을 개방하기 전에는 상태 팝업에 보이지 않는다)
 const LUCK_STATS := ["luck_chance", "luck_yield_mult"]
-## 드론 스탯 (상태 탭에서 로봇 스탯과 따로 묶어 보여 준다)
+## 드론 스탯 (상태 팝업에서 로봇 스탯과 따로 묶어 보여 준다)
 const DRONE_STATS := ["drone_count", "cutter_drone_count", "cutter_drone_rebar_bonus", "drone_damage_ratio",
 	"drone_range", "drone_miss_chance"]
-## 충격파 스탯 (상태 탭에서 따로 묶어 보여 준다)
+## 충격파 스탯 (상태 팝업에서 따로 묶어 보여 준다)
 const SHOCKWAVE_STATS := ["shockwave_chance", "shockwave_radius_mult", "shockwave_damage_ratio"]
-## 오버클럭 스탯 (상태 탭에서 따로 묶어 보여 준다)
+## 오버클럭 스탯 (상태 팝업에서 따로 묶어 보여 준다)
 const OVERCLOCK_STATS := ["overclock_chance", "overclock_chance_ramp", "overclock_duration",
 	"overclock_attack_speed", "overclock_attack_radius", "overclock_energy_per_attack"]
-## 약점 스탯 (상태 탭에서 따로 묶어 보여 준다)
+## 약점 스탯 (상태 팝업에서 따로 묶어 보여 준다)
 const WEAK_STATS := ["weak_spot_chance", "weak_hit_radius_bonus", "weak_chain_radius",
 	"weak_chain_damage_ratio", "weak_chain_count"]
 ## 오버클럭: 대기 중 이 번째 공격부터 발동 판정

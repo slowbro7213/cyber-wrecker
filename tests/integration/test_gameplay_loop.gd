@@ -56,6 +56,18 @@ func test_03_click_adjutant_opens_camp_menu() -> void:
 	await wait_process_frames(3)
 	assert_true(_main.camp_menu.skill_view().is_showing_all(), "스킬트리는 전체(Level 1~12)가 보이는 최대 축소로 시작")
 	assert_false(_main.player.controls_enabled, "메뉴 중 조작 정지")
+	# 청구 탭: 서브탭(장비 / 모듈 / 장치) + 카드 행렬, 상세는 마우스오버 설명창
+	assert_eq(_main.camp_menu.shop_tab_titles(), PackedStringArray(["장비 청구", "모듈 청구", "장치 청구"]), "청구 서브탭")
+	var card: ItemCard = _main.camp_menu.shop_card("battery_pack")
+	assert_not_null(card, "모듈 카드")
+	assert_string_contains(card.action_text(), "청구 (", "청구 버튼에 요구 자원")
+	assert_string_contains(card.title_text(), "Lv.0/3", "이름표에 레벨")
+	card.hovered.emit(card)
+	assert_true(_main.camp_menu.tooltip().visible, "마우스오버 → 설명창")
+	assert_eq(_main.camp_menu.tooltip().title_text(), ShopDB.get_item("battery_pack")["name"])
+	assert_string_contains(_main.camp_menu.tooltip().body_text(), ShopDB.get_item("battery_pack")["desc"], "설명은 설명창에")
+	card.unhovered.emit(card)
+	assert_false(_main.camp_menu.tooltip().visible, "벗어나면 설명창 닫힘")
 	_main.camp_menu.close()
 	assert_false(_main.camp_menu.is_open(), "메뉴 닫힘")
 	assert_true(_main.player.controls_enabled, "메뉴 닫기 → 조작 복귀")
@@ -87,9 +99,34 @@ func test_04b_fabricator_locked_until_fabrication_skill() -> void:
 	assert_false(_main.player.controls_enabled, "메뉴 중 조작 정지")
 	assert_string_contains(_main.craft_menu.weapon_button_text("morningstar"), "제조", "미보유 무기는 제조 버튼")
 	assert_eq(_main.craft_menu.weapon_button_text(WeaponDB.DEFAULT_WEAPON), "장착 중", "기본 무기는 장착 중")
+	var wcard: ItemCard = _main.craft_menu.weapon_card("morningstar")
+	assert_eq(wcard.title_text(), "모닝스타", "카드 이름표")
+	wcard.hovered.emit(wcard)
+	assert_true(_main.craft_menu.tooltip().visible, "마우스오버 → 설명창")
+	assert_string_contains(_main.craft_menu.tooltip().body_text(), WeaponDB.get_weapon("morningstar")["desc"], "설명은 설명창에")
+	wcard.unhovered.emit(wcard)
 	_main.craft_menu._unhandled_input(_esc())
 	assert_false(_main.craft_menu.is_open(), "Esc → 닫힘")
 	assert_true(_main.player.controls_enabled, "닫으면 조작 복귀")
+
+
+func test_04c_status_popup_from_hud_button_in_camp() -> void:
+	assert_true(_main.hud.is_status_button_visible(), "캠프에서는 좌상단 [상태] 버튼이 보임")
+	_main.hud.press_status_button()
+	assert_true(_main.status_popup.is_open(), "버튼 → 상태 팝업")
+	assert_false(_main.player.controls_enabled, "팝업 중 조작 정지")
+	assert_string_contains(_main.status_popup.status_text(), "[로봇 스탯]")
+	assert_string_contains(_main.status_popup.status_text(), "[궤도 파쇄 드론]")
+	var tab := InputEventAction.new()
+	tab.action = "toggle_status"
+	tab.pressed = true
+	_main.status_popup._unhandled_input(tab)
+	assert_false(_main.status_popup.is_open(), "Tab → 닫힘")
+	assert_true(_main.player.controls_enabled, "닫으면 조작 복귀")
+	_main._unhandled_input(tab)
+	assert_true(_main.status_popup.is_open(), "캠프 자유 이동 중 Tab → 상태 팝업")
+	_main.status_popup._unhandled_input(_esc())
+	assert_false(_main.status_popup.is_open(), "Esc → 닫힘")
 
 
 func test_05a_stairs_climb() -> void:
@@ -149,6 +186,9 @@ func test_05c_lobby_elevator_starts_day_at_top_floor_elevator() -> void:
 	var door := Vector2(BuildingPlanDB.shaft().get_center().x, BuildingPlanDB.shaft().end.y)
 	assert_lt(Vector2(p.x, p.z).distance_to(door), 1.5, "엘리베이터 앞")
 	assert_true(_main.building.core.elevator.is_open_at(_top), "엘리베이터가 작업층에 서 있음")
+	assert_false(_main.hud.is_status_button_visible(), "아파트 안(작업 중)에서는 [상태] 버튼 숨김")
+	_main.open_status_popup()
+	assert_false(_main.status_popup.is_open(), "작업 중에는 상태 팝업이 열리지 않음")
 
 
 func test_06_aiming_ceiling_auto_attacks() -> void:
@@ -419,6 +459,7 @@ func test_12_energy_depleted_shows_report_then_returns_to_camp() -> void:
 	assert_false(get_tree().paused, "일시정지 해제")
 	assert_true(_main.player.controls_enabled, "복귀 후 자유 이동")
 	assert_false(_main.camp_menu.is_open(), "복귀 후 메뉴 자동 오픈 없음")
+	assert_true(_main.hud.is_status_button_visible(), "캠프 복귀 → [상태] 버튼 다시 보임")
 	assert_almost_eq(GameState.energy, GameState.stat("energy_max"), 0.0001, "캠프 복귀 시 충전")
 	assert_file_exists(GameState.save_path)
 

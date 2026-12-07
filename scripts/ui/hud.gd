@@ -1,7 +1,9 @@
 class_name Hud
 extends CanvasLayer
 ## 인게임 HUD: 에너지, 자원, 층/철거 진행, 영감 카드 진행, 부관 로그, 상호작용 프롬프트,
-## 처음 한 번만 뜨는 힌트(HintDB), 오버클럭 발동 문구.
+## 처음 한 번만 뜨는 힌트(HintDB), 오버클럭 발동 문구, 좌상단 [상태] 버튼(캠프에서만 보임, 누르면 status_requested).
+
+signal status_requested
 
 const LOG_LINES := 5
 const LOG_LIFETIME := 6.0
@@ -18,6 +20,7 @@ var _crosshair: Crosshair
 var _energy_bar: ProgressBar
 var _energy_label: Label
 var _info_label: Label
+var _status_btn: Button
 var _res_label: Label
 var _prompt_label: Label
 var _hint_label: Label
@@ -38,9 +41,19 @@ func _ready() -> void:
 	_crosshair = Crosshair.new()
 	_root.add_child(_crosshair)
 
+	var top_left := VBoxContainer.new()
+	top_left.add_theme_constant_override("separation", 8)
+	top_left.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_status_btn = UiKit.button("상태 [Tab]", func() -> void: status_requested.emit())
+	_status_btn.custom_minimum_size = Vector2(120, 36)
+	_status_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_status_btn.focus_mode = Control.FOCUS_NONE
+	_status_btn.visible = false
+	top_left.add_child(_status_btn)
 	_info_label = UiKit.label("", 16)
-	_root.add_child(_info_label)
-	_info_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, 16)
+	top_left.add_child(_info_label)
+	_root.add_child(top_left)
+	top_left.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, 16)
 
 	_res_label = UiKit.label("", 16)
 	_res_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -106,6 +119,21 @@ func bind(p: Player, b: Building) -> void:
 	player = p
 	building = b
 	_crosshair.player = p
+
+
+## 좌상단 [상태] 버튼 표시 (캠프 = 아파트에 들어가기 전에만 켠다)
+func set_status_button_visible(on: bool) -> void:
+	_status_btn.visible = on
+
+
+func is_status_button_visible() -> bool:
+	return _status_btn.visible
+
+
+## [상태] 버튼 누르기 (테스트용)
+func press_status_button() -> void:
+	if _status_btn.visible:
+		_status_btn.pressed.emit()
 
 
 func push_log(text: String) -> void:

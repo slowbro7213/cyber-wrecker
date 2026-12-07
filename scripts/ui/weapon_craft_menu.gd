@@ -1,12 +1,19 @@
 class_name WeaponCraftMenu
 extends CanvasLayer
 ## 무기 제조 메뉴 (캠프 제조기 좌클릭 시 열림). 무기를 자원으로 제조하고, 가진 무기를 장착한다.
+## 무기는 WeaponDB.ORDER 순서로 행렬(ItemCard)에 놓는다. 카드에는 미리보기 + 이름표 + [장착 중 / 장착 / 제조(비용)] 버튼만,
+## 설명·효과·채취 자원은 카드에 마우스를 올리면 설명창(SkillTooltip)에 뜬다.
 ## 해금(스킬 '제조술') 확인은 여는 쪽(main)이 한다. 상태 변경은 GameState API(craft_weapon, equip_weapon)만 쓴다.
 
 signal closed
 
-var _list: VBoxContainer
+const COLUMNS := 3
+
+var _grid: GridContainer
+var _cards := {}   # 무기 id → ItemCard
 var _res_label: Label
+var _tooltip: SkillTooltip
+var _hover_id := ""
 
 
 func _ready() -> void:
@@ -20,17 +27,27 @@ func _ready() -> void:
 	add_child(center)
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var p := UiKit.panel()
-	p.custom_minimum_size = Vector2(760, 0)
 	center.add_child(p)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 12)
 	p.add_child(v)
 
 	v.add_child(UiKit.label("제조기 — 무기 제조", 26, Color(1, 0.8, 0.4)))
-	v.add_child(UiKit.label("현장 회수 자원으로 철거 장비를 제조합니다. 제조한 무기는 바로 장착됩니다.", 14, Color(0.7, 0.7, 0.7)))
-	_list = VBoxContainer.new()
-	_list.add_theme_constant_override("separation", 10)
-	v.add_child(_list)
+	v.add_child(UiKit.label("현장 회수 자원으로 철거 장비를 제조합니다. 제조한 무기는 바로 장착됩니다. "
+		+ "무기에 마우스를 올리면 상세 효과가 보입니다.", 14, Color(0.7, 0.7, 0.7)))
+	_grid = GridContainer.new()
+	_grid.columns = COLUMNS
+	_grid.add_theme_constant_override("h_separation", 12)
+	_grid.add_theme_constant_override("v_separation", 12)
+	v.add_child(_grid)
+	for id: String in WeaponDB.ORDER:
+		var card := ItemCard.new(id, true)
+		card.set_title(WeaponDB.get_weapon(id)["name"])
+		card.set_preview_color(WeaponDB.get_weapon(id)["color"])
+		card.hovered.connect(_on_card_hovered)
+		card.unhovered.connect(_on_card_unhovered)
+		_grid.add_child(card)
+		_cards[id] = card
 
 	var bottom := HBoxContainer.new()
 	v.add_child(bottom)
@@ -40,6 +57,9 @@ func _ready() -> void:
 	var close_btn := UiKit.button("닫기 (Esc)", close)
 	close_btn.custom_minimum_size = Vector2(160, 40)
 	bottom.add_child(close_btn)
+
+	_tooltip = SkillTooltip.new()
+	add_child(_tooltip)
 
 	EventBus.resources_changed.connect(_refresh_if_visible)
 	EventBus.progression_changed.connect(_refresh_if_visible)
@@ -65,6 +85,7 @@ func close() -> void:
 	if not visible:
 		return
 	visible = false
+	_hide_tooltip()
 	closed.emit()
 
 
@@ -73,45 +94,83 @@ func refresh() -> void:
 	for id in Res.ALL:
 		res_parts.append("%s %d" % [Res.NAMES[id], GameState.get_res(id)])
 	_res_label.text = "  ".join(res_parts)
-	UiKit.clear(_list)
-	for id in WeaponDB.ORDER:
-		_list.add_child(_weapon_row(id))
+	for id: String in WeaponDB.ORDER:
+		_update_card(id)
+	if not _hover_id.is_empty():
+		_show_tooltip(_cards[_hover_id])
 
 
-## 무기 한 줄: 이름·설명·효과·채취 자원 + [장착 중 / 장착 / 제조(비용)] 버튼
-func _weapon_row(id: String) -> Control:
+## 카드 버튼: [장착 중 / 장착 / 제조(비용)]
+func _update_card(id: String) -> void:
+	var card: ItemCard = _cards[id]
 	var w := WeaponDB.get_weapon(id)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
-	var harvest := ", ".join(PackedStringArray((w["harvest"] as Array).map(func(r: String) -> String: return Res.NAMES[r])))
-	var info := UiKit.label("%s — %s\n  %s | 채취: %s" % [w["name"], w["desc"], UiKit.format_mods(w["mods"]), harvest], 15)
-	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(info)
-	var b: Button
 	if GameState.equipped_weapon == id:
-		b = UiKit.button("장착 중", func() -> void: pass, true)
+		card.set_action("장착 중", Callable(), true)
 	elif GameState.owns_weapon(id):
-		b = UiKit.button("장착", func() -> void: GameState.equip_weapon(id))
+		card.set_action("장착", func() -> void: GameState.equip_weapon(id), false)
 	else:
-		b = UiKit.button("제조 (%s)" % Res.format_cost(w["cost"]), _on_craft_pressed.bind(id),
+		card.set_action("제조 (%s)" % Res.format_cost(w["cost"]), _on_craft_pressed.bind(id),
 			not GameState.can_craft_weapon(id))
-	b.custom_minimum_size = Vector2(220, 44)
-	row.add_child(b)
-	return row
 
 
+## 무기 카드의 버튼 문구 (테스트용)
 func weapon_button_text(id: String) -> String:
-	var i := WeaponDB.ORDER.find(id)
-	if i < 0 or i >= _list.get_child_count():
-		return ""
-	var row := _list.get_child(i)
-	return (row.get_child(row.get_child_count() - 1) as Button).text
+	var card: ItemCard = _cards.get(id)
+	return card.action_text() if card != null else ""
+
+
+## 무기 카드 (테스트용)
+func weapon_card(id: String) -> ItemCard:
+	return _cards.get(id)
+
+
+## 설명창 (테스트용)
+func tooltip() -> SkillTooltip:
+	return _tooltip
 
 
 func _on_craft_pressed(id: String) -> void:
 	var ok := GameState.craft_weapon(id)
 	EventBus.adjutant_message.emit(AdjutantLines.pick("crafted" if ok else "craft_cannot_afford", GameState.rng))
+
+
+func _on_card_hovered(card: ItemCard) -> void:
+	_hover_id = card.item_id
+	_show_tooltip(card)
+
+
+func _on_card_unhovered(card: ItemCard) -> void:
+	if _hover_id == card.item_id:
+		_hide_tooltip()
+
+
+func _show_tooltip(card: ItemCard) -> void:
+	var id := card.item_id
+	var w := WeaponDB.get_weapon(id)
+	var harvest := ", ".join(PackedStringArray((w["harvest"] as Array).map(
+		func(r: String) -> String: return Res.NAMES[r])))
+	var sub := "티어 %d%s" % [int(w["tier"]), "  ·  곁가지" if bool(w.get("side", false)) else ""]
+	var effects := "%s\n채취: %s" % [UiKit.format_mods(w["mods"]), harvest]
+	var cost := ""
+	var hint := ""
+	var hint_color := Color(0.5, 1.0, 0.6)
+	if GameState.equipped_weapon == id:
+		hint = "장착 중"
+	elif GameState.owns_weapon(id):
+		hint = "보유 — 누르면 장착"
+	else:
+		cost = "요구 자원: %s" % Res.format_cost(w["cost"])
+		if GameState.can_craft_weapon(id):
+			hint = "누르면 제조"
+		else:
+			hint = "자원 부족"
+			hint_color = Color(1.0, 0.5, 0.45)
+	_tooltip.show_at(card.get_global_rect(), w["name"], sub, w["desc"], effects, cost, hint, hint_color)
+
+
+func _hide_tooltip() -> void:
+	_hover_id = ""
+	_tooltip.visible = false
 
 
 func _refresh_if_visible() -> void:

@@ -28,6 +28,7 @@ var fabricator: Fabricator
 var hud: Hud
 var camp_menu: CampMenu
 var craft_menu: WeaponCraftMenu
+var status_popup: StatusPopup
 var card_picker: CardPicker
 var popup: TextPopup
 var day_report: DayReportPopup
@@ -72,6 +73,8 @@ func _ready() -> void:
 	add_child(camp_menu)
 	craft_menu = WeaponCraftMenu.new()
 	add_child(craft_menu)
+	status_popup = StatusPopup.new()
+	add_child(status_popup)
 	card_picker = CardPicker.new()
 	add_child(card_picker)
 	popup = TextPopup.new()
@@ -85,6 +88,8 @@ func _ready() -> void:
 	fabricator.clicked.connect(_open_craft_menu)
 	camp_menu.closed.connect(_on_camp_menu_closed)
 	craft_menu.closed.connect(_on_camp_menu_closed)
+	status_popup.closed.connect(_on_camp_menu_closed)
+	hud.status_requested.connect(open_status_popup)
 	camp_menu.reset_requested.connect(_reset_save)
 	card_picker.closed.connect(_on_modal_closed)
 	popup.closed.connect(_on_modal_closed)
@@ -122,6 +127,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel") and free_roam:
 		get_viewport().set_input_as_handled()
 		pause_menu.open()
+	elif event.is_action_pressed("toggle_status") and free_roam and state == State.CAMP:
+		get_viewport().set_input_as_handled()
+		open_status_popup()
 	elif event is InputEventMouseButton and event.pressed and free_roam:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	# ---- 디버그 (프로토타입 전용)
@@ -144,7 +152,8 @@ func _enter_camp(summary: String) -> void:
 	player.head.rotation = Vector3.ZERO
 	player.set_active(true, false)
 	hud.visible = true
-	hud.hint_text = "좌클릭: AI 부관 · 제조기   ·   로비 엘리베이터 앞(노란 표시): 작업 개시"
+	hud.set_status_button_visible(true)
+	hud.hint_text = "좌클릭: AI 부관 · 제조기   ·   Tab: 상태   ·   로비 엘리베이터 앞(노란 표시): 작업 개시"
 	camp_menu.set_summary(summary)
 	hud.push_log(summary.get_slice("\n", 0))
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -170,12 +179,21 @@ func _open_craft_menu() -> void:
 	craft_menu.open()
 
 
-## 캠프 메뉴 또는 무기 제조 메뉴가 열려 있는지
+## 상태 팝업 (HUD 좌상단 [상태] 버튼 / Tab). 아파트에 들어가기 전(캠프)에만 연다.
+func open_status_popup() -> void:
+	if state != State.CAMP or _is_station_menu_open():
+		return
+	player.set_active(false, false)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	status_popup.open()
+
+
+## 캠프 메뉴, 무기 제조 메뉴, 상태 팝업 중 하나가 열려 있는지
 func _is_station_menu_open() -> bool:
-	return camp_menu.is_open() or craft_menu.is_open()
+	return camp_menu.is_open() or craft_menu.is_open() or status_popup.is_open()
 
 
-## 캠프 메뉴·무기 제조 메뉴 닫힘 → 자유 이동 복귀
+## 캠프 메뉴·무기 제조 메뉴·상태 팝업 닫힘 → 자유 이동 복귀
 func _on_camp_menu_closed() -> void:
 	if state != State.CAMP:
 		return
@@ -191,6 +209,7 @@ func _start_work() -> void:
 	_low_energy_warned = false
 	state = State.WORKING
 	hud.hint_text = ""
+	hud.set_status_button_visible(false)
 	_arrive_at_work_floor()
 	player.set_active(true, true)
 	_say("day_start")
@@ -259,6 +278,7 @@ func _show_ending() -> void:
 	hud.visible = false
 	camp_menu.close()
 	craft_menu.close()
+	status_popup.close()
 	var e: Dictionary = EndingResolver.ENDINGS[GameState.resolve_ending()]
 	var body := "%s\n\n— 총 %d일 / 자동화 %.0f%% / 무기강화 %.0f%% / 기록물 %d/%d" % [e["body"], GameState.day,
 		GameState.automation_ratio() * 100.0, GameState.weapon_ratio() * 100.0, GameState.lore_read.size(), LoreDB.ENTRIES.size()]
@@ -361,7 +381,7 @@ func _setup_input() -> void:
 	var keys := {
 		"move_forward": [KEY_W, KEY_UP], "move_back": [KEY_S, KEY_DOWN],
 		"move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT],
-		"jump": [KEY_SPACE], "interact": [KEY_E],
+		"jump": [KEY_SPACE], "interact": [KEY_E], "toggle_status": [KEY_TAB],
 		"debug_resources": [KEY_F1], "debug_xp": [KEY_F2], "debug_end_day": [KEY_F3],
 	}
 	for action: String in keys:

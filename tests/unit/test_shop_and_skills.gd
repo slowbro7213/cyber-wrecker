@@ -95,3 +95,15 @@ func test_old_save_item_levels_clamped() -> void:
 	assert_eq(GameState.item_level("demolition_drone"), 1, "옛 세이브 드론 5기 → 1기")
 	assert_eq(GameState.item_level("weapon_reinforce"), 3, "옛 세이브 Lv.10 → Lv.3")
 	assert_eq(int(GameState.stat("drone_count")), 1, "스탯도 상한 기준")
+
+
+func test_shop_items_belong_to_sub_tabs() -> void:
+	var total := 0
+	for tab: String in ShopDB.TABS:
+		total += ShopDB.items_in_tab(tab).size()
+	assert_eq(total, ShopDB.ORDER.size(), "모든 청구 항목이 서브탭 하나에 속함")
+	for id: String in ShopDB.ORDER:
+		assert_true(ShopDB.TABS.has(ShopDB.get_item(id)["tab"]), "%s 의 tab 이 TABS 에 있음" % id)
+	assert_eq(ShopDB.items_in_tab("equipment"), ["auto_collector", "demolition_drone", "cutter_drone"] as Array[String])
+	assert_eq(ShopDB.items_in_tab("module"), ["battery_pack", "weapon_reinforce", "magnet_module"] as Array[String])
+	assert_true(ShopDB.items_in_tab("device").is_empty(), "장치 탭은 아직 비어 있음")

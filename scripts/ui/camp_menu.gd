@@ -1,20 +1,30 @@
 class_name CampMenu
 extends CanvasLayer
-## 캠프 메뉴 (AI 부관 좌클릭 시 열림): 최근 보고 + 탭 3개 — 스킬트리(노드 그래프), 청구(아이템 구매), 상태(플레이어).
-## 무기는 여기서 다루지 않는다 (캠프 제조기의 WeaponCraftMenu).
+## 캠프 메뉴 (AI 부관 좌클릭 시 열림): 최근 보고 + 탭 2개 — 스킬트리(노드 그래프), 청구(아이템 구매).
+## 청구 탭은 ShopDB.TABS 서브탭(장비 / 모듈 / 장치)으로 나뉘고, 항목은 행렬(ItemCard)로 놓는다.
+## 카드에는 미리보기 + 이름표 + [청구(비용) / 최대] 버튼, 상세 설명은 마우스를 올리면 설명창에 뜬다.
+## 무기는 여기서 다루지 않는다 (캠프 제조기의 WeaponCraftMenu). 상태(스탯)는 StatusPopup 으로 뺐다.
 ## 작업 개시는 메뉴가 아니라 로비 엘리베이터 앞 진입으로 한다.
 
 signal closed
 signal reset_requested
+
+const SHOP_COLUMNS := 4
+## TODO(기획): 미리보기 이미지/메시가 나오기 전 임시 색 (서브탭별)
+const TAB_PREVIEW_COLORS := {
+	"equipment": Color(0.3, 0.45, 0.55),
+	"module": Color(0.45, 0.4, 0.3),
+	"device": Color(0.35, 0.5, 0.35),
+}
 
 var _summary: Label
 var _xp_label: Label
 var _skill_graph: SkillTreeGraph
 var _skill_tooltip: SkillTooltip
 var _skill_view: SkillTreeView
-var _shop_box: VBoxContainer
-var _status_label: Label         # 왼쪽 열: 로봇 스탯
-var _status_side_label: Label    # 오른쪽 열: 궤도 파쇄 드론 + 진행
+var _shop_tabs: TabContainer
+var _shop_cards := {}   # 아이템 id → ItemCard
+var _hover_id := ""
 var _close_btn: Button
 
 
@@ -58,27 +68,16 @@ func _ready() -> void:
 	_skill_graph = _skill_view.graph
 	skill_box.add_child(UiKit.label("선행 스킬을 습득하면 이어진 다음 스킬이 열립니다. 노드에 마우스를 올리면 설명, 좌클릭하면 습득. "
 		+ "휠(또는 오른쪽 막대)로 확대/축소, 확대 상태에서는 드래그로 이동.", 14, Color(0.7, 0.7, 0.7)))
-	# 탭 전환 시 노드가 마우스 아래에서 사라지므로 설명창을 닫는다
-	tabs.tab_changed.connect(func(_t: int) -> void: _skill_graph.hide_tooltip())
+	# 탭 전환 시 노드·카드가 마우스 아래에서 사라지므로 설명창을 닫는다
+	tabs.tab_changed.connect(func(_t: int) -> void: _hide_tooltips())
 
-	var shop_scroll := ScrollContainer.new()
-	shop_scroll.name = "청구"
-	tabs.add_child(shop_scroll)
-	_shop_box = VBoxContainer.new()
-	_shop_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	shop_scroll.add_child(_shop_box)
-
-	var status_scroll := ScrollContainer.new()
-	status_scroll.name = "상태"
-	tabs.add_child(status_scroll)
-	var status_cols := HBoxContainer.new()
-	status_cols.add_theme_constant_override("separation", 64)
-	status_scroll.add_child(status_cols)
-	_status_label = UiKit.label("", 15)
-	status_cols.add_child(_status_label)
-	_status_side_label = UiKit.label("", 15)
-	status_cols.add_child(_status_side_label)
-	_status_side_label.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	_shop_tabs = TabContainer.new()
+	_shop_tabs.name = "청구"
+	tabs.add_child(_shop_tabs)
+	for tab: String in ShopDB.TABS:
+		_shop_tabs.add_child(_build_shop_tab(tab))
+	# 서브탭을 다 넣은 뒤 연결 (첫 탭 추가 때도 tab_changed 가 나므로)
+	_shop_tabs.tab_changed.connect(func(_t: int) -> void: _hide_tooltips())
 
 	var bottom := HBoxContainer.new()
 	v.add_child(bottom)
@@ -90,7 +89,7 @@ func _ready() -> void:
 	_close_btn.custom_minimum_size = Vector2(180, 40)
 	bottom.add_child(_close_btn)
 
-	# 설명창은 스크롤 영역에 잘리지 않도록 메뉴 맨 위에 둔다
+	# 설명창은 스크롤 영역에 잘리지 않도록 메뉴 맨 위에 둔다 (스킬 노드·청구 카드가 같이 쓴다)
 	_skill_tooltip = SkillTooltip.new()
 	add_child(_skill_tooltip)
 	_skill_graph.setup(_skill_tooltip)
@@ -117,17 +116,27 @@ func open() -> void:
 	_reset_skill_view()
 
 
-## 스킬트리 보기를 처음 상태(최대 축소, 트리 전체)로. 보이게 된 뒤 레이아웃이 잡힌 다음 프레임에 맞춘다.
-func _reset_skill_view() -> void:
-	await get_tree().process_frame
-	if not is_instance_valid(_skill_view):
-		return
-	_skill_view.reset_view()
-
-
 ## 스킬트리 보기 창 (테스트용)
 func skill_view() -> SkillTreeView:
 	return _skill_view
+
+
+## 청구 서브탭 이름 목록 (테스트용, 표시 순서)
+func shop_tab_titles() -> PackedStringArray:
+	var out: PackedStringArray = []
+	for i in _shop_tabs.get_tab_count():
+		out.append(_shop_tabs.get_tab_title(i))
+	return out
+
+
+## 청구 카드 (테스트용)
+func shop_card(id: String) -> ItemCard:
+	return _shop_cards.get(id)
+
+
+## 설명창 (테스트용)
+func tooltip() -> SkillTooltip:
+	return _skill_tooltip
 
 
 func is_open() -> bool:
@@ -138,13 +147,8 @@ func close() -> void:
 	if not visible:
 		return
 	visible = false
-	_skill_graph.hide_tooltip()
+	_hide_tooltips()
 	closed.emit()
-
-
-func _refresh_if_visible() -> void:
-	if visible:
-		refresh()
 
 
 func refresh() -> void:
@@ -153,137 +157,99 @@ func refresh() -> void:
 		res_parts.append("%s %d" % [Res.NAMES[id], GameState.get_res(id)])
 	_xp_label.text = "철거 경험치 %.1f   |   %s" % [GameState.demolition_xp, "  ".join(res_parts)]
 	_skill_graph.refresh()
-	_build_shop()
-	_build_status()
+	for id: String in _shop_cards:
+		_update_shop_card(id)
+	if not _hover_id.is_empty():
+		_show_shop_tooltip(_shop_cards[_hover_id])
 
 
-# ---------------------------------------------------------------- 상점
-func _build_shop() -> void:
-	UiKit.clear(_shop_box)
-	_shop_box.add_child(UiKit.label("장비 / 모듈", 18, Color(1, 0.85, 0.3)))
-	for id in ShopDB.ORDER:
-		var item := ShopDB.get_item(id)
-		var lvl := GameState.item_level(id)
-		var row := HBoxContainer.new()
-		var info := UiKit.label("%s  Lv.%d/%d  [%s]\n  %s" % [item["name"], lvl, item["max_level"], item["category"], item["desc"]], 14)
-		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(info)
-		var b: Button
-		if GameState.is_item_maxed(id):
-			b = UiKit.button("최대", func() -> void: pass, true)
-		else:
-			var cost := GameState.item_next_cost(id)
-			b = UiKit.button("청구 (%s)" % Res.format_cost(cost), func() -> void: _purchase(GameState.buy_item(id)),
-				not GameState.can_afford(cost))
-		b.custom_minimum_size.x = 220
-		row.add_child(b)
-		_shop_box.add_child(row)
+## 스킬트리 보기를 처음 상태(최대 축소, 트리 전체)로. 보이게 된 뒤 레이아웃이 잡힌 다음 프레임에 맞춘다.
+func _reset_skill_view() -> void:
+	await get_tree().process_frame
+	if not is_instance_valid(_skill_view):
+		return
+	_skill_view.reset_view()
+
+
+func _refresh_if_visible() -> void:
+	if visible:
+		refresh()
+
+
+func _hide_tooltips() -> void:
+	_skill_graph.hide_tooltip()
+	_hover_id = ""
+	_skill_tooltip.visible = false
+
+
+# ---------------------------------------------------------------- 청구
+## 서브탭 하나: 항목 카드 행렬. 항목이 없으면 안내 문구.
+func _build_shop_tab(tab: String) -> Control:
+	var scroll := ScrollContainer.new()
+	scroll.name = ShopDB.TABS[tab]
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var ids := ShopDB.items_in_tab(tab)
+	if ids.is_empty():
+		scroll.add_child(UiKit.label("청구할 수 있는 항목이 아직 없습니다.", 16, Color(0.6, 0.6, 0.6)))
+		return scroll
+	var grid := GridContainer.new()
+	grid.columns = SHOP_COLUMNS
+	grid.add_theme_constant_override("h_separation", 12)
+	grid.add_theme_constant_override("v_separation", 12)
+	scroll.add_child(grid)
+	for id in ids:
+		var card := ItemCard.new(id, false)
+		card.set_preview_color(TAB_PREVIEW_COLORS.get(tab, Color(0.3, 0.3, 0.35)))
+		card.hovered.connect(_on_shop_card_hovered)
+		card.unhovered.connect(_on_shop_card_unhovered)
+		grid.add_child(card)
+		_shop_cards[id] = card
+	return scroll
+
+
+## 이름표(이름 + 레벨) + [청구(비용) / 최대] 버튼
+func _update_shop_card(id: String) -> void:
+	var card: ItemCard = _shop_cards[id]
+	var item := ShopDB.get_item(id)
+	card.set_title("%s\nLv.%d/%d" % [item["name"], GameState.item_level(id), int(item["max_level"])])
+	if GameState.is_item_maxed(id):
+		card.set_action("최대", Callable(), true)
+	else:
+		var cost := GameState.item_next_cost(id)
+		card.set_action("청구 (%s)" % Res.format_cost(cost), func() -> void: _purchase(GameState.buy_item(id)),
+			not GameState.can_afford(cost))
 
 
 func _purchase(ok: bool) -> void:
 	EventBus.adjutant_message.emit(AdjutantLines.pick("purchase" if ok else "cannot_afford", GameState.rng))
 
 
-# ---------------------------------------------------------------- 상태
-## 상태 탭의 [궤도 파쇄 드론] 묶음. 드론 스탯 + 1타 피해·주기·작업 반경·에너지 (드론이 없어도 성능은 보여 준다).
-static func drone_status_lines(stats: StatBlock) -> PackedStringArray:
-	var count := int(round(stats.get_value("drone_count")))
-	var lines: PackedStringArray = ["[궤도 파쇄 드론]"]
-	var cutters := int(round(stats.get_value("cutter_drone_count")))
-	lines.append("  보유: 궤도 파쇄 %d기 + 커터 %d기%s" % [count, cutters,
-		"  (청구 탭에서 배치)" if count + cutters == 0 else ""])
-	lines.append("  커터 드론이 부순 조각: 철근 드랍 +%s" % UiKit.format_stat("cutter_drone_rebar_bonus",
-		stats.get_value("cutter_drone_rebar_bonus")))
-	lines.append("  1타 피해: %d  (피해량 × %s)" % [
-		Combat.hit_amount(stats, stats.get_value("drone_damage_ratio")),
-		UiKit.format_stat("drone_damage_ratio", stats.get_value("drone_damage_ratio"))])
-	lines.append("  %s: %s" % [Balance.STAT_LABELS["drone_miss_chance"],
-		UiKit.format_stat("drone_miss_chance", stats.get_value("drone_miss_chance"))])
-	lines.append("  타격 주기: 1기당 %.1f초" % Balance.DRONE_INTERVAL)
-	lines.append("  %s: %.1fm" % [Balance.STAT_LABELS["drone_range"], stats.get_value("drone_range")])
-	lines.append("  타격당 에너지: %.1f" % Balance.DRONE_ENERGY_PER_HIT)
-	return lines
+func _on_shop_card_hovered(card: ItemCard) -> void:
+	_hover_id = card.item_id
+	_show_shop_tooltip(card)
 
 
-## 상태 탭의 [충격파] 묶음. 충격파를 여는 스킬을 배우기 전(확률 0)에는 미습득으로 표시.
-static func shockwave_status_lines(stats: StatBlock) -> PackedStringArray:
-	var lines: PackedStringArray = ["[충격파]"]
-	var chance := stats.get_value("shockwave_chance")
-	lines.append("  발동: 치명타 시 %s%s" % [UiKit.format_stat("shockwave_chance", chance),
-		"  (스킬 '%s' 필요)" % SkillTreeDB.get_node_def("shockwave")["name"] if chance <= 0.0 else ""])
-	lines.append("  범위: 반지름 %.1fm  (공격 반경 × %.1f)" % [Combat.shockwave_radius(stats),
-		stats.get_value("shockwave_radius_mult")])
-	lines.append("  피해: %d  (피해량 × %s)" % [Combat.shockwave_damage(stats),
-		UiKit.format_stat("shockwave_damage_ratio", stats.get_value("shockwave_damage_ratio"))])
-	return lines
+func _on_shop_card_unhovered(card: ItemCard) -> void:
+	if _hover_id == card.item_id:
+		_hover_id = ""
+		_skill_tooltip.visible = false
 
 
-## 상태 탭 [약점] 묶음
-static func weak_status_lines(stats: StatBlock) -> PackedStringArray:
-	var lines: PackedStringArray = ["[약점]"]
-	lines.append("  발생 확률: %s  (약점 적중 = 확정 치명타, 빗맞을 확률 절반)" % UiKit.format_stat(
-		"weak_spot_chance", stats.get_value("weak_spot_chance")))
-	var bonus := stats.get_value("weak_hit_radius_bonus")
-	if bonus > 0.0:
-		lines.append("  적중 시 공격 반경: +%.2fm" % bonus)
-	if Combat.weak_chain_enabled(stats):
-		lines.append("  연쇄: 반경 %.1fm 안의 약점 최대 %d개에 %d 피해  (피해량 × %s)" % [
-			stats.get_value("weak_chain_radius"), int(stats.get_value("weak_chain_count")),
-			Combat.weak_chain_damage(stats),
-			UiKit.format_stat("weak_chain_damage_ratio", stats.get_value("weak_chain_damage_ratio"))])
-	else:
-		lines.append("  연쇄: 스킬 '%s' 필요" % SkillTreeDB.get_node_def("weak_chain")["name"])
-	return lines
-
-
-## 상태 탭 [오버클럭] 묶음
-static func overclock_status_lines(stats: StatBlock) -> PackedStringArray:
-	var lines: PackedStringArray = ["[오버클럭]"]
-	var chance := stats.get_value("overclock_chance")
-	if chance <= 0.0:
-		lines.append("  (스킬 '%s' 필요)" % SkillTreeDB.get_node_def("overclock")["name"])
-		return lines
-	lines.append("  발동: %d번째 공격부터 %s, %d타마다 %s 증가" % [Balance.OVERCLOCK_MIN_HITS,
-		UiKit.format_stat("overclock_chance", chance), Balance.OVERCLOCK_RAMP_HITS,
-		UiKit.format_stat("overclock_chance_ramp", stats.get_value("overclock_chance_ramp"))])
-	lines.append("  지속: %.1f초" % stats.get_value("overclock_duration"))
-	lines.append("  효과: 공격 속도 +%s, 공격 반경 +%.2fm, 공격당 에너지 +%.1f" % [
-		UiKit.format_stat("overclock_attack_speed", stats.get_value("overclock_attack_speed")),
-		stats.get_value("overclock_attack_radius"), stats.get_value("overclock_energy_per_attack")])
-	return lines
-
-
-func _build_status() -> void:
-	var lines: PackedStringArray = ["[로봇 스탯]", "  장착 무기: %s" % WeaponDB.get_weapon(GameState.equipped_weapon)["name"]]
-	for k in Balance.BASE_STATS:
-		if Balance.DRONE_STATS.has(k) or Balance.SHOCKWAVE_STATS.has(k) or Balance.OVERCLOCK_STATS.has(k) \
-				or Balance.WEAK_STATS.has(k):
-			continue
-		# 드랍 확률 가산은 스킬로 얻었을 때만 보인다
-		if Balance.DROP_CHANCE_STATS.values().has(k) and GameState.stat(k) <= 0.0:
-			continue
-		if (k == "miss_damage_ratio" or k == "execute_chance") and GameState.stat(k) <= 0.0:   # 스킬로 얻었을 때만
-			continue
-		# 행운은 개방(확률 > 0) 후에만 보인다
-		if Balance.LUCK_STATS.has(k) and GameState.stat("luck_chance") <= 0.0:
-			continue
-		lines.append("  %s: %s" % [Balance.STAT_LABELS.get(k, k), UiKit.format_stat(k, GameState.stat(k))])
-	_status_label.text = "\n".join(lines)
-	lines = weak_status_lines(GameState.stats)
-	lines.append("")
-	lines.append_array(shockwave_status_lines(GameState.stats))
-	lines.append("")
-	lines.append_array(overclock_status_lines(GameState.stats))
-	lines.append("")
-	lines.append_array(drone_status_lines(GameState.stats))
-	lines.append("")
-	lines.append("[진행]")
-	lines.append("  현재 층: %s" % ("완료" if GameState.current_floor < 0 else "%dF / %dF" % [GameState.current_floor + 1, Balance.FLOOR_COUNT]))
-	lines.append("  누적 철거량: %.1f (다음 영감 %.1f)" % [GameState.demolition_total, GameState.next_card_threshold()])
-	var card_names: PackedStringArray = []
-	for c in GameState.cards_taken:
-		card_names.append(CardDB.get_card(c)["name"])
-	lines.append("  영감 카드: %s" % (", ".join(card_names) if not card_names.is_empty() else "없음"))
-	lines.append("  자동화 %.0f%% | 무기강화 %.0f%% | 기록물 열람 %d/%d" % [
-		GameState.automation_ratio() * 100.0, GameState.weapon_ratio() * 100.0, GameState.lore_read.size(), LoreDB.ENTRIES.size()])
-	_status_side_label.text = "\n".join(lines)
+func _show_shop_tooltip(card: ItemCard) -> void:
+	var id := card.item_id
+	var item := ShopDB.get_item(id)
+	var lvl := GameState.item_level(id)
+	var sub := "%s  ·  Lv.%d/%d" % [ShopDB.TABS[item["tab"]], lvl, int(item["max_level"])]
+	var effects := "레벨당 %s" % UiKit.format_mods(item["mods"])
+	var cost := ""
+	var hint := "최대 레벨"
+	var hint_color := Color(0.5, 1.0, 0.6)
+	if not GameState.is_item_maxed(id):
+		var next := GameState.item_next_cost(id)
+		cost = "청구 비용: %s" % Res.format_cost(next)
+		if GameState.can_afford(next):
+			hint = "누르면 청구"
+		else:
+			hint = "자원 부족"
+			hint_color = Color(1.0, 0.5, 0.45)
+	_skill_tooltip.show_at(card.get_global_rect(), item["name"], sub, item["desc"], effects, cost, hint, hint_color)

@@ -221,7 +221,7 @@ func test_drone_miss_chance_separate_from_player() -> void:
 
 func test_drone_status_lines() -> void:
 	var s := _stats_with_damage(4)
-	var text := "\n".join(CampMenu.drone_status_lines(s))
+	var text := "\n".join(StatusPopup.drone_status_lines(s))
 	assert_string_contains(text, "[궤도 파쇄 드론]")
 	assert_string_contains(text, "궤도 파쇄 0기 + 커터 0기")
 	assert_string_contains(text, "철근 드랍 +30.0%")
@@ -250,7 +250,7 @@ func test_shockwave_defaults_and_roll() -> void:
 func test_shockwave_status_lines() -> void:
 	var s := _stats_with_damage(4)
 	var text := "
-".join(CampMenu.shockwave_status_lines(s))
+".join(StatusPopup.shockwave_status_lines(s))
 	assert_string_contains(text, "[충격파]")
 	assert_string_contains(text, SkillTreeDB.get_node_def("shockwave")["name"], "미습득 안내 (충격파 스킬 이름)")
 	assert_string_contains(text, "반지름 4.0m")
