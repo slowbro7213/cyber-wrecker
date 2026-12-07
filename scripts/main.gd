@@ -96,6 +96,7 @@ func _ready() -> void:
 	EventBus.lore_opened.connect(_on_lore_opened)
 	EventBus.damage_dealt.connect(_on_damage_dealt)
 	EventBus.hit_missed.connect(_on_hit_missed)
+	EventBus.shockwave_triggered.connect(_on_shockwave_triggered)
 	EventBus.floor_cleared.connect(_on_floor_cleared)
 	EventBus.building_demolished.connect(_on_building_demolished)
 
@@ -319,6 +320,10 @@ func _on_damage_dealt(pos: Vector3, amount: int, crit: bool, from_drone: bool) -
 
 func _on_hit_missed(pos: Vector3) -> void:
 	Fx.miss_text(self, pos)
+
+
+func _on_shockwave_triggered(pos: Vector3, radius: float) -> void:
+	Fx.shockwave(self, pos, radius)
 
 
 # ================================================================ 헬퍼

@@ -2,13 +2,16 @@ class_name SkillTreeDB
 extends RefCounted
 ## 스킬트리: 레벨(Level 1 ~ MAX_LEVEL) 단위의 트리 노드 그래프.
 ## - LEVELS[0] = Level 1. Level 1 은 루트 스킬 1개뿐이다.
-## - 각 노드는 parent(바로 아래 레벨의 노드 id)를 가진다. 부모를 습득해야 자식이 개방된다 (루트는 parent = "").
+## - 각 노드는 parents(선행 노드 id 목록)를 가진다. 선행을 **모두** 습득해야 개방된다 (루트는 parents = []).
+##   parents[0] 은 바로 아래 레벨 노드여야 한다 (그래프 배치 기준). 나머지 선행은 더 아래 아무 레벨이어도 된다.
 ## - 각 노드는 1회 습득, 비용은 철거 경험치(demolition_xp). 효과(mods)는 노드마다 독립이다 (부모 효과를 물려받지 않음).
 ## - desc 는 툴팁에 보이는 짧은 설명, 상세 능력치는 mods 에서 만든다.
 ## - unlocks(선택): 습득하면 열리는 기능 id (FEATURE_*). 표시 문구는 FEATURE_LABELS.
-## TODO(기획): Level 6 은 에너지 계열 1개뿐, Level 7 ~ MAX_LEVEL 스킬 미정 (UI 에는 잠긴 빈 칸으로 표시).
+## TODO(기획): Level 11 ~ MAX_LEVEL 스킬 미정 (UI 에는 잠긴 빈 칸으로 표시).
 ## 에너지 계열(최대 에너지): 보조 배터리 셀(L2) → 고밀도 셀 팩(L3) → 전고체 전지(L4) → 슈퍼커패시터 뱅크(L5) → 마이크로 융합 셀(L6).
 ## 절전 계열(초당 에너지 소모 감소): 보조 배터리 셀(L2) → 저전력 회로(L3) → 폐열 회수 회로(L4) → 적응형 전력 관리(L5).
+## 타격 절전 계열(공격당 에너지 감소): 반동 회수(L5, 선행 폐열 회수 회로 + 충격파 확산) → L6 → L7 → L8.
+## 충격파 계열: 역장 충격파(L5, 선행 중타격 + 구조 해석) → 역장 위상 동기화(L6, 확률) → 확률(L7) / 범위(L7~9) / 피해(L7~10).
 ## TODO(기획): Level 3 이상 노드의 부모 배정은 임시안.
 
 const MAX_LEVEL := 12
@@ -25,77 +28,135 @@ const RENAMED := {"grip": "actuator_stability"}
 const LEVELS := [
 	{   # Level 1 (루트)
 		"nodes": [
-			{"id": "actuator_stability", "name": "액츄에이터 안정성 강화", "parent": "", "cost": 5,
+			{"id": "actuator_stability", "name": "액츄에이터 안정성 강화", "parents": [], "cost": 5,
 				"desc": "관절 액츄에이터의 떨림을 억제해 타격 에너지를 손실 없이 전달한다.",
 				"mods": {"add": {"damage": 1}}},
 		],
 	},
 	{   # Level 2
 		"nodes": [
-			{"id": "battery_cell", "name": "보조 배터리 셀", "parent": "actuator_stability", "cost": 5,
+			{"id": "battery_cell", "name": "보조 배터리 셀", "parents": ["actuator_stability"], "cost": 5,
 				"desc": "규격 외 보조 셀을 증설해 한 번 충전으로 더 오래 작업한다.",
 				"mods": {"add": {"energy_max": 20}}},
-			{"id": "swing_rhythm", "name": "스윙 리듬", "parent": "actuator_stability", "cost": 15,
+			{"id": "swing_rhythm", "name": "스윙 리듬", "parents": ["actuator_stability"], "cost": 15,
 				"desc": "타격 후 복귀 동작을 최적화해 다음 스윙까지의 간격을 줄인다.",
 				"mods": {"add": {"attack_speed": 0.15}}},
-			{"id": "scavenger", "name": "수거 센서", "parent": "actuator_stability", "cost": 10,
+			{"id": "scavenger", "name": "수거 센서", "parents": ["actuator_stability"], "cost": 10,
 				"desc": "자원 신호를 감지해 더 먼 거리에서 잔해 속 자원을 회수한다.",
 				"mods": {"add": {"pickup_radius": 1.5}}},
-			{"id": "fabrication", "name": "제조술", "parent": "actuator_stability", "cost": 10,
+			{"id": "fabrication", "name": "제조술", "parents": ["actuator_stability"], "cost": 10,
 				"desc": "철거 장비를 직접 제조하는 공정을 익힌다. 캠프의 제조기로 새 장비를 만들 수 있다.",
 				"mods": {}, "unlocks": FEATURE_WEAPON_CRAFTING},
 		],
 	},
 	{   # Level 3
 		"nodes": [
-			{"id": "dense_cell_pack", "name": "고밀도 셀 팩", "parent": "battery_cell", "cost": 50,
+			{"id": "dense_cell_pack", "name": "고밀도 셀 팩", "parents": ["battery_cell"], "cost": 50,
 				"desc": "보조 셀을 고밀도 팩으로 묶어 같은 부피에 더 많은 전력을 담는다.",
 				"mods": {"add": {"energy_max": 20}}},
-			{"id": "low_power", "name": "저전력 회로", "parent": "battery_cell", "cost": 50,
+			{"id": "low_power", "name": "저전력 회로", "parents": ["battery_cell"], "cost": 50,
 				"desc": "쓰지 않는 회로의 대기 전력을 끊어 상시 소모를 줄인다.",
 				"mods": {"mul": {"energy_drain": -0.15}}},
-			{"id": "wide_impact", "name": "충격파 확산", "parent": "swing_rhythm", "cost": 40,
+			{"id": "wide_impact", "name": "충격파 확산", "parents": ["swing_rhythm"], "cost": 40,
 				"desc": "충격파를 넓게 퍼뜨려 한 번에 더 넓은 면적을 부순다.",
 				"mods": {"add": {"attack_radius": 0.3}}},
-			{"id": "precision", "name": "구조 해석", "parent": "scavenger", "cost": 40,
+			{"id": "precision", "name": "구조 해석", "parents": ["scavenger"], "cost": 40,
 				"desc": "구조 응력을 해석해 치명적인 지점을 더 자주 노린다.",
 				"mods": {"add": {"crit_chance": 0.03}}},
 		],
 	},
 	{   # Level 4
 		"nodes": [
-			{"id": "solid_state_cell", "name": "전고체 전지", "parent": "dense_cell_pack", "cost": 120,
+			{"id": "solid_state_cell", "name": "전고체 전지", "parents": ["dense_cell_pack"], "cost": 120,
 				"desc": "전해질을 고체로 바꿔 발열 걱정 없이 용량을 끌어올린다.",
 				"mods": {"add": {"energy_max": 30}}},
-			{"id": "heat_recovery", "name": "폐열 회수 회로", "parent": "low_power", "cost": 150,
+			{"id": "heat_recovery", "name": "폐열 회수 회로", "parents": ["low_power"], "cost": 150,
 				"desc": "구동부에서 새어 나가는 열을 전력으로 되돌려 상시 소모를 더 줄인다.",
 				"mods": {"mul": {"energy_drain": -0.10}}},
-			{"id": "heavy_blow", "name": "중타격", "parent": "wide_impact", "cost": 100,
+			{"id": "heavy_blow", "name": "중타격", "parents": ["wide_impact"], "cost": 100,
 				"desc": "치명타 순간 출력을 끌어올려 피해를 키운다.",
 				"mods": {"add": {"crit_mult": 0.5}}},
-			{"id": "recycler", "name": "선별 재활용", "parent": "precision", "cost": 100,
+			{"id": "recycler", "name": "선별 재활용", "parents": ["precision"], "cost": 100,
 				"desc": "잔해에서 재활용할 수 있는 자원을 골라내 회수량을 늘린다.",
 				"mods": {"mul": {"resource_yield": 0.25}}},
 		],
 	},
 	{   # Level 5
 		"nodes": [
-			{"id": "supercap_bank", "name": "슈퍼커패시터 뱅크", "parent": "solid_state_cell", "cost": 300,
+			{"id": "supercap_bank", "name": "슈퍼커패시터 뱅크", "parents": ["solid_state_cell"], "cost": 300,
 				"desc": "순간 방전용 커패시터 뱅크를 덧붙여 비축 전력을 크게 늘린다.",
 				"mods": {"add": {"energy_max": 40}}},
-			{"id": "adaptive_power", "name": "적응형 전력 관리", "parent": "heat_recovery", "cost": 400,
+			{"id": "adaptive_power", "name": "적응형 전력 관리", "parents": ["heat_recovery"], "cost": 400,
 				"desc": "작업 부하를 예측해 필요한 부위에만 전력을 나눠 준다. 놀고 있는 관절은 잠재운다.",
 				"mods": {"mul": {"energy_drain": -0.10}}},
-			{"id": "overclock", "name": "오버클럭", "parent": "heavy_blow", "cost": 250,
+			{"id": "overclock", "name": "오버클럭", "parents": ["heavy_blow", "solid_state_cell"], "cost": 250,
 				"desc": "구동 한계를 풀어 공격 속도를 크게 올린다. 타격마다 전력을 더 쓴다.",
 				"mods": {"mul": {"attack_speed": 0.25}, "add": {"energy_per_attack": 0.5}}},
+			{"id": "recoil_recovery", "name": "반동 회수", "parents": ["heat_recovery", "wide_impact"], "cost": 400,
+				"desc": "타격 순간 되튀는 반동을 붙잡아 다음 스윙의 구동력으로 돌려쓴다.",
+				"mods": {"mul": {"energy_per_attack": -0.10}}},
+			{"id": "shockwave", "name": "역장 충격파", "parents": ["heavy_blow", "precision"], "cost": 400,
+				"desc": "치명타 순간 해머 머리의 역장 발생기를 터뜨려, 공격 반경의 10배 안에 있는 천장과 벽 전부에 기본 피해량 5%의 충격파를 보낸다.",
+				"mods": {"add": {"shockwave_chance": 0.15}}},
 		],
 	},
 	{   # Level 6
 		"nodes": [
-			{"id": "fusion_microcell", "name": "마이크로 융합 셀", "parent": "supercap_bank", "cost": 700,
+			{"id": "fusion_microcell", "name": "마이크로 융합 셀", "parents": ["supercap_bank"], "cost": 700,
 				"desc": "상용화 직전의 초소형 핵융합 셀. 출처는 묻지 않는 편이 좋다.",
 				"mods": {"add": {"energy_max": 50}}},
+			{"id": "kinetic_buffer", "name": "운동에너지 버퍼", "parents": ["recoil_recovery"], "cost": 700,
+				"desc": "스윙의 운동에너지를 플라이휠에 잠깐 맡겨 두었다가 다음 타격에 되쓴다.",
+				"mods": {"mul": {"energy_per_attack": -0.10}}},
+			{"id": "resonance_tuning", "name": "역장 위상 동기화", "parents": ["shockwave"], "cost": 700,
+				"desc": "역장 발생기의 위상을 타격 순간에 맞춰 충격파가 더 자주 터진다.",
+				"mods": {"add": {"shockwave_chance": 0.05}}},
+		],
+	},
+	{   # Level 7
+		"nodes": [
+			{"id": "servo_tuning", "name": "서보 정밀 튜닝", "parents": ["kinetic_buffer"], "cost": 900,
+				"desc": "관절 서보의 헛도는 구간을 깎아 내 타격 한 번에 드는 전력을 줄인다.",
+				"mods": {"mul": {"energy_per_attack": -0.10}}},
+			{"id": "resonance_amplifier", "name": "역장 축전 코일", "parents": ["resonance_tuning"], "cost": 900,
+				"desc": "팔뚝 코일에 역장 에너지를 미리 채워 두어, 치명타를 놓치지 않고 충격파로 터뜨린다.",
+				"mods": {"add": {"shockwave_chance": 0.05}}},
+			{"id": "wave_spread", "name": "파동 확산", "parents": ["resonance_tuning"], "cost": 900,
+				"desc": "충격파가 슬래브를 타고 더 멀리 번지게 한다.",
+				"mods": {"add": {"shockwave_radius_mult": 2.0}}},
+			{"id": "wave_focus", "name": "파동 집속", "parents": ["resonance_tuning"], "cost": 900,
+				"desc": "흩어지던 파동을 모아 충격파 한 번의 파괴력을 키운다.",
+				"mods": {"add": {"shockwave_damage_ratio": 0.03}}},
+		],
+	},
+	{   # Level 8
+		"nodes": [
+			{"id": "lossless_drive", "name": "무손실 구동계", "parents": ["servo_tuning"], "cost": 1200,
+				"desc": "구동계 전 구간의 손실을 0에 가깝게 줄였다. 같은 전력으로 더 많이 때린다.",
+				"mods": {"mul": {"energy_per_attack": -0.10}}},
+			{"id": "long_wave", "name": "장거리 파동", "parents": ["wave_spread"], "cost": 1200,
+				"desc": "저주파 성분을 실어 충격파가 벽 몇 겹 너머까지 닿게 한다.",
+				"mods": {"add": {"shockwave_radius_mult": 2.0}}},
+			{"id": "pressure_wave", "name": "고압 파동", "parents": ["wave_focus"], "cost": 1200,
+				"desc": "충격파 앞머리의 압력을 높여 균열을 더 깊게 낸다.",
+				"mods": {"add": {"shockwave_damage_ratio": 0.03}}},
+		],
+	},
+	{   # Level 9
+		"nodes": [
+			{"id": "seismic_wave", "name": "인공 지진파", "parents": ["long_wave"], "cost": 1600,
+				"desc": "건물 골조 전체를 진동판처럼 써서 충격파를 층 끝까지 보낸다. 민원은 상부가 처리한다.",
+				"mods": {"add": {"shockwave_radius_mult": 3.0}}},
+			{"id": "shatter_wave", "name": "파쇄 파동", "parents": ["pressure_wave"], "cost": 1600,
+				"desc": "철근과 콘크리트의 접합부를 노리는 파형으로 충격파 피해를 끌어올린다.",
+				"mods": {"add": {"shockwave_damage_ratio": 0.04}}},
+		],
+	},
+	{   # Level 10
+		"nodes": [
+			{"id": "collapse_resonance", "name": "임계 붕괴 펄스", "parents": ["shatter_wave"], "cost": 2200,
+				"desc": "구조물이 스스로 무너지는 임계 하중점을 계산해 펄스를 맞춘다. 충격파 한 번이 망치질 여러 번 몫을 한다.",
+				"mods": {"add": {"shockwave_damage_ratio": 0.05}}},
 		],
 	},
 ]
@@ -127,22 +188,34 @@ static func level_of(id: String) -> int:
 	return 0
 
 
-## 부모 id 가 parent_id 인 노드 id 들 (정의 순서). parent_id = "" 이면 루트들
+## 선행 노드 id 목록 (루트는 빈 배열)
+static func parents_of(id: String) -> Array[String]:
+	var out: Array[String] = []
+	out.assign(get_node_def(id).get("parents", []))
+	return out
+
+
+## 배치 기준 부모(parents[0])가 parent_id 인 노드 id 들 (정의 순서). parent_id = "" 이면 루트들.
+## 그래프 배치용. 선행이 여러 개인 노드는 첫 선행 아래에 놓인다.
 static func children_of(parent_id: String) -> Array[String]:
 	var out: Array[String] = []
 	for node in all_nodes():
-		if node["parent"] == parent_id:
+		var ps: Array = node["parents"]
+		var primary: String = ps[0] if not ps.is_empty() else ""
+		if primary == parent_id:
 			out.append(node["id"])
 	return out
 
 
-## 개방 규칙 (게임·시뮬레이터 공용): 루트이거나 부모를 습득했으면 개방
+## 개방 규칙 (게임·시뮬레이터 공용): 선행 노드를 모두 습득했으면 개방 (루트는 항상)
 static func is_unlocked(id: String, owned: Array) -> bool:
 	var node := get_node_def(id)
 	if node.is_empty():
 		return false
-	var parent: String = node["parent"]
-	return parent.is_empty() or owned.has(parent)
+	for p in node["parents"]:
+		if not owned.has(p):
+			return false
+	return true
 
 
 ## 습득한 스킬(owned) 중 feature 를 해금하는 것이 있는지 (게임·시뮬레이터 공용)

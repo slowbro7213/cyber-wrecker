@@ -3,18 +3,17 @@ extends Control
 ## 스킬트리 노드 그래프 (캠프 메뉴 스킬트리 탭). Level 1 루트가 맨 아래, 위로 갈수록 레벨이 올라간다 (아래에서 위로 읽는다).
 ## - 노드는 모서리가 둥근 네모 버튼(글자 없음, 스킬명은 설명창에만). 상태(습득/습득 가능/경험치 부족/잠김)는 색으로 구분한다.
 ##   TODO(기획): 노드 안에 스킬 아이콘 표시 (아이콘 리소스 미정).
-## - 부모 → 자식은 꺾은선으로 잇는다. 마우스를 올리면 SkillTooltip 에 설명·효과·비용을 띄운다.
+## - 선행 → 노드는 꺾은선으로 잇는다. 선행이 여러 개면 선도 여러 개다. 노드는 첫 선행(parents[0]) 위에 배치하고,
+##   두 레벨 이상 아래의 선행에서 오는 선은 열 사이 빈 통로로 돌아 올라간다. 마우스를 올리면 SkillTooltip 에 설명·효과·비용을 띄운다.
 ## - 데이터는 SkillTreeDB, 상태 변경은 GameState API(buy_skill)만 쓴다.
 ## - 스킬이 없는 레벨(~ SkillTreeDB.MAX_LEVEL)은 잠긴 빈 칸("미정")으로 그린다.
 
-const NODE_SIZE := Vector2(172, 64)
-const COL_W := 188.0
-const ROW_H := 108.0
+const NODE_SIZE := Vector2(72, 72)   # 정사각형 (추후 아이콘)
+const COL_W := 104.0
+const ROW_H := 112.0
 const LABEL_W := 76.0
 const TOP := 12.0
 const CORNER := 12
-const FONT_SIZE := 16
-const FONT_SIZE_MIN := 11
 const PADDING := 8
 
 const C_OWNED := [Color(0.14, 0.32, 0.2), Color(0.45, 0.9, 0.55), Color(0.85, 1.0, 0.88)]
@@ -44,13 +43,13 @@ func _ready() -> void:
 		_level_labels.append(l)
 	for node in SkillTreeDB.all_nodes():
 		var id: String = node["id"]
-		var b := _make_button("", _node_rect(_slots[id]))   # 이름은 설명창에만 (노드는 추후 아이콘)
+		var b := _make_button(_node_rect(_slots[id]))   # 글자 없음: 이름은 설명창에만 (노드는 추후 아이콘)
 		b.pressed.connect(_on_node_pressed.bind(id))
 		b.mouse_entered.connect(_on_node_hovered.bind(id))
 		b.mouse_exited.connect(_on_node_unhovered.bind(id))
 		_buttons[id] = b
 	for lv in range(SkillTreeDB.LEVELS.size() + 1, SkillTreeDB.MAX_LEVEL + 1):
-		var b := _make_button("미정", _node_rect(Vector2((cols - 1) * 0.5, lv - 1)))
+		var b := _make_button(_node_rect(Vector2((cols - 1) * 0.5, lv - 1)))
 		var key := "#%d" % lv
 		b.mouse_entered.connect(_on_node_hovered.bind(key))
 		b.mouse_exited.connect(_on_node_unhovered.bind(key))
@@ -60,21 +59,33 @@ func _ready() -> void:
 
 func _draw() -> void:
 	for node in SkillTreeDB.all_nodes():
-		var parent: String = node["parent"]
-		if parent.is_empty():
-			continue
-		var p := _node_rect(_slots[parent])
-		var c := _node_rect(_slots[node["id"]])
-		# 부모(아래) 윗변 → 자식(위) 아랫변
-		var mid_y := (p.position.y + c.end.y) * 0.5
-		var pts := PackedVector2Array([Vector2(p.get_center().x, p.position.y), Vector2(p.get_center().x, mid_y),
-			Vector2(c.get_center().x, mid_y), Vector2(c.get_center().x, c.end.y)])
-		var col := EDGE_OFF
-		if GameState.has_skill(node["id"]):
-			col = EDGE_ON
-		elif GameState.has_skill(parent):
-			col = EDGE_OPEN
-		draw_polyline(pts, col, 3.0)
+		var id: String = node["id"]
+		for parent: String in SkillTreeDB.parents_of(id):
+			var col := EDGE_OFF
+			if GameState.has_skill(id):
+				col = EDGE_ON
+			elif GameState.has_skill(parent):
+				col = EDGE_OPEN
+			draw_polyline(edge_points(parent, id), col, 3.0)
+
+
+## 선행(아래) 윗변 → 노드(위) 아랫변 꺾은선. 바로 아래 레벨이 아니면 열 사이 통로로 돌아간다 (노드를 가로지르지 않게).
+## 가로 구간 높이는 노드(자식) 열마다 다르게 해서, 선행이 여러 개여도 어느 선이 어느 노드로 가는지 구분된다.
+func edge_points(parent: String, child: String) -> PackedVector2Array:
+	var p := _node_rect(_slots[parent])
+	var c := _node_rect(_slots[child])
+	var gap := ROW_H - NODE_SIZE.y
+	var off := gap * (0.2 + 0.2 * (int((_slots[child] as Vector2).x) % 4))   # 0.2 ~ 0.8 × 간격
+	var px := p.get_center().x
+	var cx := c.get_center().x
+	var below_child := c.end.y + off
+	if is_equal_approx(p.position.y - ROW_H, c.position.y):
+		return PackedVector2Array([Vector2(px, p.position.y), Vector2(px, below_child),
+			Vector2(cx, below_child), Vector2(cx, c.end.y)])
+	var above_parent := p.position.y - gap + off
+	var lane := px + (COL_W * 0.5 if cx >= px else -COL_W * 0.5)
+	return PackedVector2Array([Vector2(px, p.position.y), Vector2(px, above_parent), Vector2(lane, above_parent),
+		Vector2(lane, below_child), Vector2(cx, below_child), Vector2(cx, c.end.y)])
 
 
 ## 툴팁을 띄울 곳 (캠프 메뉴가 화면 맨 위에 두고 넘겨준다)
@@ -111,15 +122,6 @@ func node_button(id: String) -> Button:
 
 func placeholder_button(level: int) -> Button:
 	return _placeholders.get(level)
-
-
-## 글자가 노드 한 줄에 들어가는 글자 크기 (빈 레벨 칸 "미정") (FONT_SIZE 부터 FONT_SIZE_MIN 까지 줄임)
-static func fit_font_size(text: String, width: float) -> int:
-	var f := UiKit.font()
-	var size := FONT_SIZE
-	while size > FONT_SIZE_MIN and f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > width:
-		size -= 1
-	return size
 
 
 ## 노드 효과 문구: 능력치 모디파이어 + 해금 기능
@@ -182,12 +184,9 @@ func _node_rect(slot: Vector2) -> Rect2:
 	return Rect2(Vector2(x, _row_y(slot.y)), NODE_SIZE)
 
 
-func _make_button(text: String, rect: Rect2) -> Button:
+func _make_button(rect: Rect2) -> Button:
 	var b := Button.new()
-	b.text = text
-	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_font_size_override("font_size", fit_font_size(text, NODE_SIZE.x - PADDING * 2 - 4))
 	b.position = rect.position
 	b.size = rect.size
 	b.custom_minimum_size = rect.size
@@ -260,7 +259,11 @@ func _show_tooltip(key: String) -> void:
 		hint = "습득 완료"
 	elif not GameState.is_skill_unlocked(key):
 		status = "잠김"
-		hint = "선행 스킬 '%s' 습득 필요" % SkillTreeDB.get_node_def(node["parent"])["name"]
+		var missing: PackedStringArray = []
+		for p: String in SkillTreeDB.parents_of(key):
+			if not GameState.has_skill(p):
+				missing.append("'%s'" % SkillTreeDB.get_node_def(p)["name"])
+		hint = "선행 스킬 %s 습득 필요" % ", ".join(missing)
 		hint_color = Color(1.0, 0.5, 0.45)
 	elif GameState.can_buy_skill(key):
 		status = "습득 가능"
@@ -269,9 +272,11 @@ func _show_tooltip(key: String) -> void:
 		status = "철거 경험치 부족"
 		hint = "철거 경험치 %d 필요 (보유 %.1f)" % [cost, GameState.demolition_xp]
 		hint_color = Color(1.0, 0.75, 0.4)
-	var parent: String = node["parent"]
 	var sub := "Level %d  ·  %s" % [lv, status]
-	if not parent.is_empty():
-		sub += "  ·  선행: %s" % SkillTreeDB.get_node_def(parent)["name"]
+	var names: PackedStringArray = []
+	for p: String in SkillTreeDB.parents_of(key):
+		names.append(SkillTreeDB.get_node_def(p)["name"])
+	if not names.is_empty():
+		sub += "  ·  선행: %s" % ", ".join(names)
 	_tooltip.show_at((_buttons[key] as Button).get_global_rect(), node["name"], sub, node["desc"],
 		"효과: " + effect_text(node), "비용: 철거 경험치 %d" % cost, hint, hint_color)

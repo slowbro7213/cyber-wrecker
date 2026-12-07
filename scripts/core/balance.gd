@@ -28,6 +28,11 @@ const BASE_STATS := {
 	"drone_damage_ratio": 0.5, # 드론 피해 = 피해량 * 비율
 	"drone_miss_chance": 0.15, # 드론 타격이 빗맞을 확률 15% (플레이어 miss_chance 와 별개)
 	"resource_yield": 1.0,     # 자원 획득 배율
+	# 충격파: 플레이어 타격이 치명타일 때 shockwave_chance 확률로 발동. 기본 0 (스킬 '역장 충격파'로 개방).
+	# 범위(반지름) = 공격 반경 × shockwave_radius_mult, 피해 = 기본 피해량 × shockwave_damage_ratio (최소 1).
+	"shockwave_chance": 0.0,
+	"shockwave_radius_mult": 10.0,
+	"shockwave_damage_ratio": 0.05,
 }
 
 ## 조각 재질 표시 이름과 결과 화면 표시 순서
@@ -51,6 +56,9 @@ const STAT_LABELS := {
 	"drone_count": "철거 드론",
 	"drone_damage_ratio": "드론 피해 비율",
 	"drone_miss_chance": "드론 빗맞을 확률",
+	"shockwave_chance": "충격파 발동 확률",
+	"shockwave_radius_mult": "충격파 범위 배율",
+	"shockwave_damage_ratio": "충격파 피해 비율",
 	"resource_yield": "자원 획득 배율",
 }
 
@@ -61,6 +69,9 @@ const STAT_MIN := {
 	"crit_mult": 1.0,
 	"miss_chance": 0.0,
 	"drone_miss_chance": 0.0,
+	"shockwave_chance": 0.0,
+	"shockwave_radius_mult": 1.0,
+	"shockwave_damage_ratio": 0.0,
 	"weak_spot_chance": 0.0,
 	"attack_speed": 0.2,
 	"attack_radius": 0.2,
@@ -72,9 +83,14 @@ const STAT_MIN := {
 	"resource_yield": 0.1,
 }
 
-const PERCENT_STATS := ["crit_chance", "miss_chance", "weak_spot_chance", "drone_miss_chance"]
+const PERCENT_STATS := ["crit_chance", "miss_chance", "weak_spot_chance", "drone_miss_chance",
+	"shockwave_chance", "shockwave_damage_ratio"]
 ## 드론 스탯 (상태 탭에서 로봇 스탯과 따로 묶어 보여 준다)
 const DRONE_STATS := ["drone_count", "drone_damage_ratio", "drone_miss_chance"]
+## 충격파 스탯 (상태 탭에서 따로 묶어 보여 준다)
+const SHOCKWAVE_STATS := ["shockwave_chance", "shockwave_radius_mult", "shockwave_damage_ratio"]
+## 충격파 한 번이 찾는 조각 수 상한 (물리 질의 max_results)
+const SHOCKWAVE_MAX_PIECES := 512
 
 # ---------------------------------------------------------------- 건물
 const FLOOR_COUNT := 35           # 층수 (현재 층 + 아래층만 조각으로 생성, 그 아래는 외피)
@@ -150,14 +166,15 @@ const LOW_ENERGY_RATIO := 0.25
 # ---------------------------------------------------------------- 영감 카드
 ## 목표: 약 3일마다 1장. 하루 철거량은 초반엔 하루 약 1.7배씩, 성장이 포화되는 후반엔 약 1.2배씩 늘어난다.
 ## 그래서 카드 간 필요 철거량의 배율을 GROWTH 에서 시작해 장마다 GROWTH_DECAY 씩 줄인다 (하한 GROWTH_MIN).
-## 카드 간 필요량 = 30, 120, 360, 720, 1224, 2081 … → 누적 임계치 30, 150, 510, 1230, 2454, 4535 …
+## 카드 간 필요량 = 30, 120, 360, 720, 1368, 2599 … → 누적 임계치 30, 150, 510, 1230, 2598, 5197 …
 ## 빗맞을 확률(기본 10%) 도입으로 진행이 느려져 GROWTH 4.5 → 3.5 로 재조정 (간격 3~5일 → 2~4일).
 ## 에너지 계열 스킬(Level 3~6 최대 에너지) 추가로 진행이 빨라져 GROWTH 3.5 → 4.0 (간격 1~4일 → 2~4일).
+## 타격 절전·충격파 계열(Level 5~10) 추가로 다시 빨라져 GROWTH_MIN 1.7 → 1.9 (간격 1~4일 → 2~4일).
 ## ProgressionSim(35층, 시드 12개) 기준 약 3일 간격, 모든 간격 2~4일 (tests/unit/test_card_pacing.gd 가 검증).
 const CARD_THRESHOLD_BASE := 30.0
 const CARD_THRESHOLD_GROWTH := 4.0
 const CARD_THRESHOLD_GROWTH_DECAY := 1.0
-const CARD_THRESHOLD_GROWTH_MIN := 1.7
+const CARD_THRESHOLD_GROWTH_MIN := 1.9
 
 ## n번째(0부터) 영감 카드가 지급되는 누적 철거량
 static func card_threshold(index: int) -> float:

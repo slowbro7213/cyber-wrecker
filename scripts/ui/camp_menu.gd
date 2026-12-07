@@ -205,13 +205,28 @@ static func drone_status_lines(stats: StatBlock) -> PackedStringArray:
 	return lines
 
 
+## 상태 탭의 [충격파] 묶음. 충격파를 여는 스킬을 배우기 전(확률 0)에는 미습득으로 표시.
+static func shockwave_status_lines(stats: StatBlock) -> PackedStringArray:
+	var lines: PackedStringArray = ["[충격파]"]
+	var chance := stats.get_value("shockwave_chance")
+	lines.append("  발동: 치명타 시 %s%s" % [UiKit.format_stat("shockwave_chance", chance),
+		"  (스킬 '%s' 필요)" % SkillTreeDB.get_node_def("shockwave")["name"] if chance <= 0.0 else ""])
+	lines.append("  범위: 반지름 %.1fm  (공격 반경 × %.1f)" % [Combat.shockwave_radius(stats),
+		stats.get_value("shockwave_radius_mult")])
+	lines.append("  피해: %d  (피해량 × %s)" % [Combat.shockwave_damage(stats),
+		UiKit.format_stat("shockwave_damage_ratio", stats.get_value("shockwave_damage_ratio"))])
+	return lines
+
+
 func _build_status() -> void:
 	var lines: PackedStringArray = ["[로봇 스탯]", "  장착 무기: %s" % WeaponDB.get_weapon(GameState.equipped_weapon)["name"]]
 	for k in Balance.BASE_STATS:
-		if not Balance.DRONE_STATS.has(k):
+		if not Balance.DRONE_STATS.has(k) and not Balance.SHOCKWAVE_STATS.has(k):
 			lines.append("  %s: %s" % [Balance.STAT_LABELS.get(k, k), UiKit.format_stat(k, GameState.stat(k))])
 	_status_label.text = "\n".join(lines)
-	lines = drone_status_lines(GameState.stats)
+	lines = shockwave_status_lines(GameState.stats)
+	lines.append("")
+	lines.append_array(drone_status_lines(GameState.stats))
 	lines.append("")
 	lines.append("[진행]")
 	lines.append("  현재 층: %s" % ("완료" if GameState.current_floor < 0 else "%dF / %dF" % [GameState.current_floor + 1, Balance.FLOOR_COUNT]))

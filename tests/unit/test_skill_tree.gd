@@ -13,7 +13,7 @@ func test_level_structure() -> void:
 	assert_lte(SkillTreeDB.LEVELS.size(), SkillTreeDB.MAX_LEVEL, "레벨 수 ≤ 최대 레벨")
 	assert_eq(SkillTreeDB.MAX_LEVEL, 12, "최대 레벨 12")
 	assert_eq(SkillTreeDB.level_of("battery_cell"), 2, "보조 배터리 셀은 Level 2")
-	assert_eq(SkillTreeDB.get_node_def("battery_cell")["parent"], "actuator_stability", "배터리 셀의 부모 = 액츄에이터")
+	assert_eq(SkillTreeDB.parents_of("battery_cell"), ["actuator_stability"] as Array[String], "배터리 셀의 선행 = 액츄에이터")
 	assert_eq(SkillTreeDB.level_of("fabrication"), 2, "제조술은 Level 2")
 	assert_eq(SkillTreeDB.get_node_def("fabrication")["unlocks"], SkillTreeDB.FEATURE_WEAPON_CRAFTING, "제조술 = 무기 제조 해금")
 	assert_eq(int(SkillTreeDB.get_node_def("fabrication")["cost"]), 10, "제조술 비용 10")
@@ -24,7 +24,7 @@ func test_energy_chain_level_3_to_6() -> void:
 	for i in range(1, chain.size()):
 		var node := SkillTreeDB.get_node_def(chain[i])
 		assert_eq(SkillTreeDB.level_of(chain[i]), i + 2, "%s 는 Level %d" % [chain[i], i + 2])
-		assert_eq(node["parent"], chain[i - 1], "%s 의 선행 = %s" % [chain[i], chain[i - 1]])
+		assert_eq(SkillTreeDB.parents_of(chain[i]), [chain[i - 1]] as Array[String], "%s 의 선행 = %s" % [chain[i], chain[i - 1]])
 		assert_gt(float(node["mods"]["add"]["energy_max"]), 0.0, "최대 에너지 증가")
 		assert_gt(int(node["cost"]), int(SkillTreeDB.get_node_def(chain[i - 1])["cost"]), "비용은 레벨이 오를수록 증가")
 	assert_false(SkillTreeDB.is_unlocked("dense_cell_pack", ["actuator_stability"]), "배터리 셀 없이는 잠김")
@@ -36,13 +36,45 @@ func test_power_saving_chain_level_3_to_5() -> void:
 	for i in range(1, chain.size()):
 		var node := SkillTreeDB.get_node_def(chain[i])
 		assert_eq(SkillTreeDB.level_of(chain[i]), i + 2, "%s 는 Level %d" % [chain[i], i + 2])
-		assert_eq(node["parent"], chain[i - 1], "%s 의 선행 = %s" % [chain[i], chain[i - 1]])
+		assert_eq(SkillTreeDB.parents_of(chain[i]), [chain[i - 1]] as Array[String], "%s 의 선행 = %s" % [chain[i], chain[i - 1]])
 		assert_lt(float(node["mods"]["mul"]["energy_drain"]), 0.0, "초당 에너지 소모 감소")
 	var s := StatBlock.new()
 	for id in chain:
 		s.add_modifiers(SkillTreeDB.get_node_def(id)["mods"])
 	s.recompute()
 	assert_almost_eq(s.get_value("energy_drain"), 2.0 * (1.0 - 0.35), 0.0001, "세 스킬 합산 -35%")
+
+
+func test_multi_parent_nodes_need_all_parents() -> void:
+	var cases := {
+		"overclock": ["heavy_blow", "solid_state_cell"],
+		"recoil_recovery": ["heat_recovery", "wide_impact"],
+		"shockwave": ["heavy_blow", "precision"],
+	}
+	for id: String in cases:
+		var need: Array = cases[id]
+		assert_eq(SkillTreeDB.parents_of(id), Array(need, TYPE_STRING, "", null), "%s 선행" % id)
+		assert_false(SkillTreeDB.is_unlocked(id, [need[0]]), "%s: 선행 하나만으로는 잠김" % id)
+		assert_true(SkillTreeDB.is_unlocked(id, need), "%s: 선행 모두 → 개방" % id)
+
+
+func test_attack_energy_and_shockwave_chains() -> void:
+	var energy := ["recoil_recovery", "kinetic_buffer", "servo_tuning", "lossless_drive"]
+	for i in energy.size():
+		assert_eq(SkillTreeDB.level_of(energy[i]), 5 + i, "%s 는 Level %d" % [energy[i], 5 + i])
+		assert_lt(float(SkillTreeDB.get_node_def(energy[i])["mods"]["mul"]["energy_per_attack"]), 0.0, "공격당 에너지 감소")
+	assert_eq(SkillTreeDB.level_of("shockwave"), 5)
+	assert_almost_eq(float(SkillTreeDB.get_node_def("shockwave")["mods"]["add"]["shockwave_chance"]), 0.15, 0.0001)
+	assert_eq(SkillTreeDB.level_of("resonance_tuning"), 6)
+	assert_eq(SkillTreeDB.parents_of("resonance_amplifier"), ["resonance_tuning"] as Array[String], "확률 L7")
+	var radius := ["wave_spread", "long_wave", "seismic_wave"]
+	var damage := ["wave_focus", "pressure_wave", "shatter_wave", "collapse_resonance"]
+	for chain: Array in [radius, damage]:
+		assert_eq(SkillTreeDB.parents_of(chain[0]), ["resonance_tuning"] as Array[String], "L6 확률 스킬에서 갈라짐")
+		for i in chain.size():
+			assert_eq(SkillTreeDB.level_of(chain[i]), 7 + i)
+	assert_eq(SkillTreeDB.level_of("seismic_wave"), 9, "범위는 Level 9 까지")
+	assert_eq(SkillTreeDB.level_of("collapse_resonance"), 10, "피해는 Level 10 까지")
 
 
 func test_every_node_has_valid_parent_and_desc() -> void:
@@ -60,14 +92,21 @@ func test_every_node_has_valid_parent_and_desc() -> void:
 			bad.append("%s: 해금 기능 %s 표시 문구 없음" % [id, feature])
 		if SkillTreeGraph.effect_text(node).is_empty():
 			bad.append("%s: 효과 없음" % id)
-		var parent: String = node["parent"]
+		var parents := SkillTreeDB.parents_of(id)
 		var lv := SkillTreeDB.level_of(id)
 		if lv == 1:
-			if not parent.is_empty():
-				bad.append("%s: Level 1 은 부모 없음" % id)
-		elif SkillTreeDB.level_of(parent) != lv - 1:
-			bad.append("%s: 부모 %s 가 바로 아래 레벨이 아님" % [id, parent])
-	assert_eq(bad, [] as Array[String], "모든 노드: id 고유, 설명 있음, 부모는 바로 아래 레벨")
+			if not parents.is_empty():
+				bad.append("%s: Level 1 은 선행 없음" % id)
+		elif parents.is_empty():
+			bad.append("%s: 선행 없음" % id)
+		else:
+			if SkillTreeDB.level_of(parents[0]) != lv - 1:
+				bad.append("%s: 첫 선행 %s 가 바로 아래 레벨이 아님" % [id, parents[0]])
+			for p in parents:
+				var plv := SkillTreeDB.level_of(p)
+				if plv == 0 or plv >= lv:
+					bad.append("%s: 선행 %s 가 없거나 더 아래 레벨이 아님" % [id, p])
+	assert_eq(bad, [] as Array[String], "모든 노드: id 고유, 설명 있음, 첫 선행은 바로 아래 레벨, 나머지 선행은 더 아래")
 
 
 func test_layout_has_no_overlap_and_parents_above_children() -> void:
@@ -78,9 +117,9 @@ func test_layout_has_no_overlap_and_parents_above_children() -> void:
 		var s: Vector2 = slots[id]
 		assert_false(seen.has(s), "%s 자리 겹침 없음" % id)
 		seen[s] = true
-		var parent: String = SkillTreeDB.get_node_def(id)["parent"]
-		if not parent.is_empty():
-			assert_eq((slots[parent] as Vector2).y + 1.0, s.y, "%s 는 부모 바로 다음 행(레벨)" % id)
+		var parents := SkillTreeDB.parents_of(id)
+		if not parents.is_empty():
+			assert_eq((slots[parents[0]] as Vector2).y + 1.0, s.y, "%s 는 첫 선행 바로 다음 행(레벨)" % id)
 
 
 func test_graph_states_and_tooltip() -> void:
@@ -96,6 +135,20 @@ func test_graph_states_and_tooltip() -> void:
 		"최대 레벨이 맨 위")
 	assert_not_null(g.placeholder_button(SkillTreeDB.MAX_LEVEL), "빈 레벨(최대 레벨) 칸 생성")
 	assert_null(g.placeholder_button(SkillTreeDB.LEVELS.size()), "스킬이 있는 레벨에는 빈 칸 없음")
+	assert_eq(g.placeholder_button(SkillTreeDB.MAX_LEVEL).text, "", "미정 칸도 글자 없음")
+	# 선행 연결선이 다른 노드를 가로지르지 않음 (여러 레벨을 건너는 선은 열 사이 통로로)
+	for node in SkillTreeDB.all_nodes():
+		var id: String = node["id"]
+		for p: String in SkillTreeDB.parents_of(id):
+			var pts := g.edge_points(p, id)
+			for i in pts.size() - 1:
+				var seg := Rect2(pts[i], Vector2.ZERO).expand(pts[i + 1])
+				for other in SkillTreeDB.all_nodes():
+					var oid: String = other["id"]
+					if oid == id or oid == p:
+						continue
+					assert_false(g.node_rect(oid).grow(-1.0).intersects(seg, true),
+						"선 %s → %s 가 노드 %s 를 가로지르지 않음" % [p, id, oid])
 	for node in SkillTreeDB.all_nodes():
 		assert_eq(g.node_button(node["id"]).text, "", "%s 노드에는 스킬명 글자 없음 (추후 아이콘)" % node["id"])
 

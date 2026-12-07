@@ -195,6 +195,24 @@ func test_06a_miss_shows_text_and_deals_no_damage() -> void:
 	assert_almost_eq(GameState.demolition_total, demo0, 0.0001)
 
 
+func test_06a2_crit_shockwave_hits_wide_area() -> void:
+	_main.player.teleport(_main.building.room_point(_top, "A", "living"))
+	_main.player.head.rotation.x = deg_to_rad(85)
+	# 확정 치명타 + 확정 충격파, 빗맞음 없음
+	GameState.stats.add_modifiers({"add": {"crit_chance": 1.0, "shockwave_chance": 1.0, "miss_chance": -2.0}})
+	GameState.stats.recompute()
+	await wait_physics_frames(10)
+	assert_true(_main.player.attack.aim_valid)
+	var radius := Combat.shockwave_radius(GameState.stats)
+	watch_signals(EventBus)
+	await wait_for_signal(EventBus.shockwave_triggered, 2.0)
+	GameState.recalc_stats()
+	assert_signal_emitted(EventBus, "shockwave_triggered", "치명타 → 충격파 발동")
+	assert_gt(get_signal_emit_count(EventBus, "damage_dealt"), 10, "충격파가 넓은 범위의 조각 여러 개에 피해")
+	var params: Array = get_signal_parameters(EventBus, "shockwave_triggered")
+	assert_almost_eq(float(params[1]), radius, 0.001, "반지름 = 공격 반경 × 10")
+
+
 func test_06b_cannot_leave_building_through_broken_wall() -> void:
 	# A호 남측 외벽(창 포함)을 모두 부수고 밖으로 걸어 나가 본다 → 보이지 않는 벽에 막힘
 	for piece: Destructible in _main.building._alive[_top].duplicate():

@@ -114,6 +114,31 @@ func test_drone_status_lines() -> void:
 	assert_string_contains(text, "타격 주기")
 
 
+func test_shockwave_defaults_and_roll() -> void:
+	var s := _stats_with_damage(20)
+	assert_false(Combat.roll_shockwave(s, _rng), "스킬 없으면 충격파 없음 (확률 0)")
+	assert_almost_eq(Combat.shockwave_radius(s), Balance.BASE_STATS["attack_radius"] * 10.0, 0.0001, "반경 × 10")
+	assert_eq(Combat.shockwave_damage(s), 1, "피해량 20 × 5% = 1")
+	s.add_modifiers({"add": {"damage": 20, "shockwave_chance": 0.15}})
+	s.recompute()
+	assert_eq(Combat.shockwave_damage(s), 2, "피해량 40 × 5% = 2")
+	var n := 0
+	for i in 4000:
+		if Combat.roll_shockwave(s, _rng):
+			n += 1
+	assert_between(n, 500, 700, "4000회 중 약 15%% (%d회)" % n)
+	assert_eq(Combat.shockwave_damage(StatBlock.new()), 0, "피해량 0 이면 충격파 피해도 0")
+
+
+func test_shockwave_status_lines() -> void:
+	var s := _stats_with_damage(4)
+	var text := "
+".join(CampMenu.shockwave_status_lines(s))
+	assert_string_contains(text, "[충격파]")
+	assert_string_contains(text, SkillTreeDB.get_node_def("shockwave")["name"], "미습득 안내 (충격파 스킬 이름)")
+	assert_string_contains(text, "반지름 4.0m")
+
+
 func _stats_with_damage(amount: int) -> StatBlock:
 	var s := StatBlock.new()
 	s.add_modifiers({"add": {"damage": amount}})

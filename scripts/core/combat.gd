@@ -40,6 +40,21 @@ static func roll_drone_miss(stats: StatBlock, rng: RandomNumberGenerator) -> boo
 	return rng.randf() < drone_miss_chance(stats)
 
 
+## 충격파 발동 판정 (치명타가 난 공격에서 호출)
+static func roll_shockwave(stats: StatBlock, rng: RandomNumberGenerator) -> bool:
+	return rng.randf() < clampf(stats.get_value("shockwave_chance"), 0.0, 1.0)
+
+
+## 충격파 반지름(m) = 공격 반경 × 배율
+static func shockwave_radius(stats: StatBlock) -> float:
+	return stats.get_value("attack_radius") * stats.get_value("shockwave_radius_mult")
+
+
+## 충격파가 조각 하나에 주는 피해 (기본 피해량 × 비율, 최소 1)
+static func shockwave_damage(stats: StatBlock) -> int:
+	return hit_amount(stats, stats.get_value("shockwave_damage_ratio"))
+
+
 ## 약점이 없는 조각을 직접 때렸을 때 약점이 생기는지.
 static func roll_weak_spot(stats: StatBlock, rng: RandomNumberGenerator) -> bool:
 	return rng.randf() < stats.get_value("weak_spot_chance")

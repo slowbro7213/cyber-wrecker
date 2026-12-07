@@ -45,6 +45,30 @@ static func _float_text(parent: Node, pos: Vector3, text: String, font_size: int
 	tw.chain().tween_callback(label.queue_free)
 
 
+## 충격파 연출: 반투명 구가 반지름까지 커지며 사라진다
+static func shockwave(parent: Node, pos: Vector3, radius: float) -> void:
+	var mesh := SphereMesh.new()
+	mesh.radius = 1.0
+	mesh.height = 2.0
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.albedo_color = Color(1.0, 0.8, 0.35, 0.35)
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	mi.global_position = pos
+	mi.scale = Vector3.ONE * 0.1
+	var tw := mi.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(mi, "scale", Vector3.ONE * radius, 0.35).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tw.tween_property(mat, "albedo_color:a", 0.0, 0.45)
+	tw.chain().tween_callback(mi.queue_free)
+
+
 static func debris(parent: Node, pos: Vector3, color: Color, amount := 14) -> void:
 	if _debris_mesh == null:
 		_debris_mesh = BoxMesh.new()

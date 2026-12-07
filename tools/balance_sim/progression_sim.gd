@@ -12,8 +12,9 @@ extends RefCounted
 ## - 조각 수, 재질 구성비, 기대 드랍, 조각당 철거량은 실제 평면(Building 레이아웃)과 Balance 에서 계산한다.
 ## 캠프 모델: profile 의 스킬/구매/카드 선택 정책 (SimProfiles 참고).
 ##
+## - 충격파: 공격 1회에 치명타가 하나라도 나면(빗맞음 반영) shockwave_chance 확률로 SHOCKWAVE_PIECES 만큼 조각에 피해.
 ## - 플레이어 타격은 빗맞을 확률(Combat.miss_chance, 약점 아님 기준), 드론은 Combat.drone_miss_chance 만큼 피해가 줄어든다.
-## 이 모델이 모르는 것: 약점 치명타(실력)와 약점 적중 시 빗맞을 확률 절반, 기록물 아이패드 에너지, 카드 리롤, 자원 줍기 실패.
+## 이 모델이 모르는 것: 약점 치명타(실력)와 약점 적중 시 빗맞을 확률 절반·약점 치명타로 터지는 충격파, 기록물 아이패드 에너지, 카드 리롤, 자원 줍기 실패.
 ## 출근(로비 → 계단/엘리베이터 → 작업층)은 에너지를 쓰지 않으므로 모델에 없다. 두 세대 사이 이동 손실은 work_efficiency 에 포함된다.
 ## 새 시스템이 진행 속도에 영향을 주면 이 모델에 반영해야 시뮬레이션 결과를 믿을 수 있다.
 
@@ -21,6 +22,11 @@ extends RefCounted
 ## 평면(BuildingPlanDB/UnitPlanDB)이나 조각 분할 규칙을 바꾸면 `run_sim.gd -- --mode=calibrate` 로 다시 재서 갱신한다.
 const PIECES_PER_HIT := [
 	[0.3, 2.2], [0.4, 2.6], [0.5, 2.9], [0.75, 4.0], [1.0, 5.3], [1.5, 8.4],
+]
+
+## 충격파 반지름(m) → 한 번에 맞는 조각 수 평균 (질의 상한 Balance.SHOCKWAVE_MAX_PIECES). HitCalibrator 실측값.
+const SHOCKWAVE_PIECES := [
+	[2.0, 11.9], [4.0, 33.7], [6.0, 61.6], [8.0, 91.4], [12.0, 142.5], [16.0, 189.3], [24.0, 234.1],
 ]
 
 ## 카드 임계치 기본 파라미터 (Balance 값). params 로 덮어써 후보값을 비교한다.
@@ -109,7 +115,15 @@ func simulate_day() -> void:
 
 
 static func pieces_per_hit(radius: float) -> float:
-	var t: Array = PIECES_PER_HIT
+	return _lookup(PIECES_PER_HIT, radius)
+
+
+## 충격파 반지름 → 맞는 조각 수 (표 사이 선형 보간)
+static func shockwave_pieces(radius: float) -> float:
+	return _lookup(SHOCKWAVE_PIECES, radius)
+
+
+static func _lookup(t: Array, radius: float) -> float:
 	if radius <= t[0][0]:
 		return t[0][1]
 	for i in range(1, t.size()):
@@ -163,8 +177,9 @@ func _work_seconds() -> float:
 func _work(seconds: float) -> float:
 	var s := stats
 	var attacks := seconds * float(profile["work_efficiency"]) * s.get_value("attack_speed")
-	var damage := attacks * pieces_per_hit(s.get_value("attack_radius")) * _expected_hit(1.0) \
-		* (1.0 - Combat.miss_chance(s))
+	var per_hit := pieces_per_hit(s.get_value("attack_radius"))
+	var damage := attacks * per_hit * _expected_hit(1.0) * (1.0 - Combat.miss_chance(s))
+	damage += attacks * _expected_shockwave(per_hit)
 	damage += seconds * s.get_value("drone_count") / Balance.DRONE_INTERVAL * _expected_hit(s.get_value("drone_damage_ratio")) \
 		* (1.0 - Combat.drone_miss_chance(s))
 	var fm := floor_model()
@@ -188,6 +203,16 @@ func _work(seconds: float) -> float:
 	demolition_total += gained
 	demolition_xp += gained
 	return gained
+
+
+## 공격 1회당 충격파 기대 피해: P(치명타 1개 이상) × 발동 확률 × 맞는 조각 수 × 조각당 피해
+func _expected_shockwave(pieces_hit: float) -> float:
+	var chance := clampf(stats.get_value("shockwave_chance"), 0.0, 1.0)
+	if chance <= 0.0:
+		return 0.0
+	var crit_per_piece := clampf(stats.get_value("crit_chance"), 0.0, 1.0) * (1.0 - Combat.miss_chance(stats))
+	var any_crit := 1.0 - pow(1.0 - crit_per_piece, pieces_hit)
+	return any_crit * chance * shockwave_pieces(Combat.shockwave_radius(stats)) * Combat.shockwave_damage(stats)
 
 
 ## 1타당 기대 피해 (Combat.roll_hit 와 같은 반올림 규칙)

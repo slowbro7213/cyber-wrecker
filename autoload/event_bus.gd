@@ -22,3 +22,4 @@ signal adjutant_message(text: String)
 signal lore_opened(entry: Dictionary)
 signal damage_dealt(world_pos: Vector3, amount: int, crit: bool, from_drone: bool)
 signal hit_missed(world_pos: Vector3)   # 조각 하나에 대한 타격이 빗나감
+signal shockwave_triggered(world_pos: Vector3, radius: float)   # 치명타 충격파 발동

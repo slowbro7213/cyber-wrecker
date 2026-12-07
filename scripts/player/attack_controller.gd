@@ -68,6 +68,17 @@ func _perform_attack() -> void:
 		any_crit = any_crit or hit["crit"]
 		t.take_hit(hit["amount"], hit["crit"], point, is_primary, false, is_primary and reveal_weak)
 	_player.play_swing(any_crit)
+	if any_crit and Combat.roll_shockwave(GameState.stats, GameState.rng):
+		_shockwave(point)
+
+
+## 충격파: 조준점 중심 구(반지름 = 공격 반경 × 배율) 안의 현재 층 조각 전부에 같은 피해. 빗맞음 판정 없음.
+func _shockwave(center: Vector3) -> void:
+	var radius := Combat.shockwave_radius(GameState.stats)
+	var amount := Combat.shockwave_damage(GameState.stats)
+	EventBus.shockwave_triggered.emit(center, radius)
+	for t in query_pieces(_player, center, radius, Balance.SHOCKWAVE_MAX_PIECES):
+		t.take_hit(amount, false, t.global_position, false)
 
 
 ## 지점 반경 내 현재 층의 파괴 가능 조각 목록
