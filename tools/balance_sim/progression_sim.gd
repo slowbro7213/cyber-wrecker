@@ -13,6 +13,8 @@ extends RefCounted
 ## 캠프 모델: profile 의 스킬/구매/카드 선택 정책 (SimProfiles 참고).
 ##
 ## - 충격파: 공격 1회에 치명타가 하나라도 나면(빗맞음 반영) shockwave_chance 확률로 SHOCKWAVE_PIECES 만큼 조각에 피해.
+## - 오버클럭: 켜져 있는 시간 비율(Overclock.uptime, 기대 대기 공격 수 기준)만큼 '지속 중 스탯'으로 작업한다고 보고
+##   피해·에너지 소모를 시간 가중 평균한다.
 ## - 플레이어 타격은 빗맞을 확률(Combat.miss_chance, 약점 아님 기준), 드론은 Combat.drone_miss_chance 만큼 피해가 줄어든다.
 ## 이 모델이 모르는 것: 약점 치명타(실력)와 약점 적중 시 빗맞을 확률 절반·약점 치명타로 터지는 충격파, 기록물 아이패드 에너지, 카드 리롤, 자원 줍기 실패.
 ## 출근(로비 → 계단/엘리베이터 → 작업층)은 에너지를 쓰지 않으므로 모델에 없다. 두 세대 사이 이동 손실은 work_efficiency 에 포함된다.
@@ -55,6 +57,8 @@ var skills: Array[String] = []
 var cards: Array[String] = []
 var items := {}
 var stats := StatBlock.new()
+## 오버클럭 지속 중 스탯 (발동 스킬이 없으면 null)
+var _oc_stats: StatBlock = null
 ## 일자별 기록: {day, demolition, total, cards, floor, work_seconds}
 var days_log: Array[Dictionary] = []
 ## 무기 id -> 획득한 날
@@ -168,21 +172,42 @@ static func expected_drops_per_piece(harvest: Array, yield_mult: float, drop_bon
 
 
 func _work_seconds() -> float:
-	var s := stats
-	var drain := s.get_value("energy_drain") + s.get_value("attack_speed") * s.get_value("energy_per_attack") \
-		+ s.get_value("drone_count") * Balance.DRONE_ENERGY_PER_HIT / Balance.DRONE_INTERVAL
-	return s.get_value("energy_max") / maxf(0.01, drain)
+	var u := _overclock_uptime()
+	var drain := _drain(stats) * (1.0 - u)
+	if u > 0.0:
+		drain += _drain(_oc_stats) * u
+	return stats.get_value("energy_max") / maxf(0.01, drain)
+
+
+## 작업 1초당 에너지 소모
+static func _drain(s: StatBlock) -> float:
+	return s.get_value("energy_drain") + s.get_value("attack_speed") * s.get_value("energy_per_attack") 		+ s.get_value("drone_count") * Balance.DRONE_ENERGY_PER_HIT / Balance.DRONE_INTERVAL
+
+
+## 작업 시간 중 오버클럭이 켜져 있는 비율
+func _overclock_uptime() -> float:
+	if _oc_stats == null:
+		return 0.0
+	return Overclock.uptime(stats, stats.get_value("attack_speed") * float(profile["work_efficiency"]))
+
+
+## 작업 1초당 기대 피해 (플레이어 + 충격파 + 드론)
+func _damage_rate(s: StatBlock) -> float:
+	var attacks := float(profile["work_efficiency"]) * s.get_value("attack_speed")
+	var per_hit := pieces_per_hit(s.get_value("attack_radius"))
+	var damage := attacks * per_hit * _expected_hit(s, 1.0) * (1.0 - Combat.miss_chance(s))
+	damage += attacks * _expected_shockwave(s, per_hit)
+	damage += s.get_value("drone_count") / Balance.DRONE_INTERVAL * _expected_hit(s, s.get_value("drone_damage_ratio")) 		* (1.0 - Combat.drone_miss_chance(s))
+	return damage
 
 
 ## 하루 작업 → 오늘 얻은 철거량
 func _work(seconds: float) -> float:
 	var s := stats
-	var attacks := seconds * float(profile["work_efficiency"]) * s.get_value("attack_speed")
-	var per_hit := pieces_per_hit(s.get_value("attack_radius"))
-	var damage := attacks * per_hit * _expected_hit(1.0) * (1.0 - Combat.miss_chance(s))
-	damage += attacks * _expected_shockwave(per_hit)
-	damage += seconds * s.get_value("drone_count") / Balance.DRONE_INTERVAL * _expected_hit(s.get_value("drone_damage_ratio")) \
-		* (1.0 - Combat.drone_miss_chance(s))
+	var u := _overclock_uptime()
+	var damage := seconds * _damage_rate(s) * (1.0 - u)
+	if u > 0.0:
+		damage += seconds * _damage_rate(_oc_stats) * u
 	var fm := floor_model()
 	var broken := damage / float(fm["hp_per_piece"])   # 피해가 조각에 고르게 간다고 보고 재질별 HP 평균을 쓴다
 	var per_floor := float(fm["pieces"])
@@ -208,23 +233,23 @@ func _work(seconds: float) -> float:
 
 
 ## 공격 1회당 충격파 기대 피해: P(치명타 1개 이상) × 발동 확률 × 맞는 조각 수 × 조각당 피해
-func _expected_shockwave(pieces_hit: float) -> float:
-	var chance := clampf(stats.get_value("shockwave_chance"), 0.0, 1.0)
+static func _expected_shockwave(s: StatBlock, pieces_hit: float) -> float:
+	var chance := clampf(s.get_value("shockwave_chance"), 0.0, 1.0)
 	if chance <= 0.0:
 		return 0.0
-	var crit_per_piece := clampf(stats.get_value("crit_chance"), 0.0, 1.0) * (1.0 - Combat.miss_chance(stats))
+	var crit_per_piece := clampf(s.get_value("crit_chance"), 0.0, 1.0) * (1.0 - Combat.miss_chance(s))
 	var any_crit := 1.0 - pow(1.0 - crit_per_piece, pieces_hit)
-	return any_crit * chance * shockwave_pieces(Combat.shockwave_radius(stats)) * Combat.shockwave_damage(stats)
+	return any_crit * chance * shockwave_pieces(Combat.shockwave_radius(s)) * Combat.shockwave_damage(s)
 
 
 ## 1타당 기대 피해 (Combat.roll_hit 와 같은 반올림 규칙)
-func _expected_hit(ratio: float) -> float:
-	var base := stats.get_value("damage") * ratio
+static func _expected_hit(s: StatBlock, ratio: float) -> float:
+	var base := s.get_value("damage") * ratio
 	if base <= 0.0:
 		return 0.0
 	var normal := maxf(1.0, roundf(base))
-	var crit := maxf(1.0, roundf(base * stats.get_value("crit_mult")))
-	var cc := clampf(stats.get_value("crit_chance"), 0.0, 1.0)
+	var crit := maxf(1.0, roundf(base * s.get_value("crit_mult")))
+	var cc := clampf(s.get_value("crit_chance"), 0.0, 1.0)
 	return normal * (1.0 - cc) + crit * cc
 
 
@@ -350,12 +375,23 @@ func _next_weapon() -> String:
 
 
 func _recalc() -> void:
-	stats.clear_modifiers()
-	stats.add_modifiers(WeaponDB.get_weapon(weapon)["mods"])
+	_apply_mods(stats)
+	_oc_stats = null
+	if stats.get_value("overclock_chance") > 0.0:
+		_oc_stats = StatBlock.new()
+		_apply_mods(_oc_stats)
+		_oc_stats.add_modifiers(Overclock.active_mods(_oc_stats))
+		_oc_stats.recompute()
+
+
+## 무기·스킬·카드·아이템 모디파이어를 s 에 다시 쌓는다 (GameState.recalc_stats 와 같은 순서)
+func _apply_mods(s: StatBlock) -> void:
+	s.clear_modifiers()
+	s.add_modifiers(WeaponDB.get_weapon(weapon)["mods"])
 	for id in skills:
-		stats.add_modifiers(SkillTreeDB.get_node_def(id).get("mods", {}))
+		s.add_modifiers(SkillTreeDB.get_node_def(id).get("mods", {}))
 	for id in cards:
-		stats.add_modifiers(CardDB.get_card(id).get("mods", {}))
+		s.add_modifiers(CardDB.get_card(id).get("mods", {}))
 	for id in items:
-		stats.add_modifiers(ShopDB.get_item(id).get("mods", {}), int(items[id]))
-	stats.recompute()
+		s.add_modifiers(ShopDB.get_item(id).get("mods", {}), int(items[id]))
+	s.recompute()

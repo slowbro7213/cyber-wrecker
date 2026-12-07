@@ -218,10 +218,27 @@ static func shockwave_status_lines(stats: StatBlock) -> PackedStringArray:
 	return lines
 
 
+## 상태 탭 [오버클럭] 묶음
+static func overclock_status_lines(stats: StatBlock) -> PackedStringArray:
+	var lines: PackedStringArray = ["[오버클럭]"]
+	var chance := stats.get_value("overclock_chance")
+	if chance <= 0.0:
+		lines.append("  (스킬 '%s' 필요)" % SkillTreeDB.get_node_def("overclock")["name"])
+		return lines
+	lines.append("  발동: %d번째 공격부터 %s, %d타마다 %s 증가" % [Balance.OVERCLOCK_MIN_HITS,
+		UiKit.format_stat("overclock_chance", chance), Balance.OVERCLOCK_RAMP_HITS,
+		UiKit.format_stat("overclock_chance_ramp", stats.get_value("overclock_chance_ramp"))])
+	lines.append("  지속: %.1f초" % stats.get_value("overclock_duration"))
+	lines.append("  효과: 공격 속도 +%s, 공격 반경 +%.2fm, 공격당 에너지 +%.1f" % [
+		UiKit.format_stat("overclock_attack_speed", stats.get_value("overclock_attack_speed")),
+		stats.get_value("overclock_attack_radius"), stats.get_value("overclock_energy_per_attack")])
+	return lines
+
+
 func _build_status() -> void:
 	var lines: PackedStringArray = ["[로봇 스탯]", "  장착 무기: %s" % WeaponDB.get_weapon(GameState.equipped_weapon)["name"]]
 	for k in Balance.BASE_STATS:
-		if Balance.DRONE_STATS.has(k) or Balance.SHOCKWAVE_STATS.has(k):
+		if Balance.DRONE_STATS.has(k) or Balance.SHOCKWAVE_STATS.has(k) or Balance.OVERCLOCK_STATS.has(k):
 			continue
 		# 드랍 확률 가산은 스킬로 얻었을 때만 보인다
 		if Balance.DROP_CHANCE_STATS.values().has(k) and GameState.stat(k) <= 0.0:
@@ -229,6 +246,8 @@ func _build_status() -> void:
 		lines.append("  %s: %s" % [Balance.STAT_LABELS.get(k, k), UiKit.format_stat(k, GameState.stat(k))])
 	_status_label.text = "\n".join(lines)
 	lines = shockwave_status_lines(GameState.stats)
+	lines.append("")
+	lines.append_array(overclock_status_lines(GameState.stats))
 	lines.append("")
 	lines.append_array(drone_status_lines(GameState.stats))
 	lines.append("")

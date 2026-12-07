@@ -1,11 +1,13 @@
 class_name Hud
 extends CanvasLayer
 ## 인게임 HUD: 에너지, 자원, 층/철거 진행, 영감 카드 진행, 부관 로그, 상호작용 프롬프트,
-## 처음 한 번만 뜨는 힌트(HintDB).
+## 처음 한 번만 뜨는 힌트(HintDB), 오버클럭 발동 문구.
 
 const LOG_LINES := 5
 const LOG_LIFETIME := 6.0
 const LOG_WIDTH := 340.0  # 하단 중앙 에너지 바(420px)와 겹치지 않는 폭
+const OVERCLOCK_TEXT := "오버클럭 발동!!"
+const OVERCLOCK_TEXT_SECONDS := 1.5  # 문구 유지 시간 (이후 0.5초 동안 사라짐)
 
 var player: Player
 var building: Building
@@ -21,6 +23,8 @@ var _prompt_label: Label
 var _hint_label: Label
 var _first_hint_label: Label
 var _first_hint_tween: Tween
+var _overclock_label: Label
+var _overclock_tween: Tween
 var _log_box: VBoxContainer
 
 
@@ -87,7 +91,15 @@ func _ready() -> void:
 	_log_box.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 16)
 
 	EventBus.adjutant_message.connect(push_log)
+	_overclock_label = UiKit.label(OVERCLOCK_TEXT, 34, Color(1, 0.45, 0.2))
+	_overclock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_overclock_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_overclock_label.visible = false
+	_root.add_child(_overclock_label)
+	_overclock_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 170)
+
 	EventBus.weak_spot_revealed.connect(_on_weak_spot_revealed)
+	EventBus.overclock_started.connect(_on_overclock_started)
 
 
 func bind(p: Player, b: Building) -> void:
@@ -131,6 +143,10 @@ func is_first_hint_visible() -> bool:
 	return _first_hint_label.visible
 
 
+func is_overclock_text_visible() -> bool:
+	return _overclock_label.visible
+
+
 func _process(_delta: float) -> void:
 	if not visible:
 		return
@@ -162,6 +178,17 @@ func _process(_delta: float) -> void:
 		prompt = player.nearby_interactable.prompt_text()
 	_prompt_label.text = prompt
 	_hint_label.text = hint_text
+
+
+func _on_overclock_started(_duration: float) -> void:
+	_overclock_label.modulate.a = 1.0
+	_overclock_label.visible = true
+	if _overclock_tween != null:
+		_overclock_tween.kill()
+	_overclock_tween = _overclock_label.create_tween()
+	_overclock_tween.tween_interval(OVERCLOCK_TEXT_SECONDS)
+	_overclock_tween.tween_property(_overclock_label, "modulate:a", 0.0, 0.5)
+	_overclock_tween.tween_callback(_overclock_label.hide)
 
 
 func _on_weak_spot_revealed(_piece: Node) -> void:

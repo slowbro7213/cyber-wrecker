@@ -72,10 +72,10 @@
 
 ```
 autoload/      EventBus(시그널 허브), GameState(영속 상태·규칙·저장)  ← 로드 순서: EventBus → GameState
-scripts/core/  Balance(수치), StatBlock(스탯 계산), Combat(피해/드랍)  ← 순수 로직, 노드 비의존
+scripts/core/  Balance(수치), StatBlock(스탯 계산), Combat(피해/드랍), Overclock(오버클럭 발동 규칙)  ← 순수 로직, 노드 비의존
 scripts/data/  *DB — 정적 데이터 정의 (무기/스킬/카드/상점/기록물/대사/힌트/엔딩/동 평면 BuildingPlanDB/세대 평면 UnitPlanDB)
 scripts/world/ Building, BuildingCore, Elevator, ClickPanel, StaticGeo, Destructible, Pickup, LoreItem, Fx, AdjutantNpc, Fabricator
-scripts/player/Player, AttackController, DroneController
+scripts/player/Player, AttackController, DroneController, OverclockController
 scripts/ui/    Hud, Crosshair, CampMenu, SkillTreeGraph, SkillTooltip, WeaponCraftMenu, DayReportPopup, CardPicker, TextPopup, UiKit
 scripts/main.gd 하루 사이클 상태 머신 + 씬 조립
 tests/         GUT 테스트 — unit/(순수 로직), integration/(하루 사이클 흐름), hooks/(세이브·설정 경로 격리)

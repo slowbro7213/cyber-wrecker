@@ -1,6 +1,7 @@
 class_name Player
 extends CharacterBody3D
-## 1인칭 철거 로봇. 이동/시점/상호작용만 담당하고 공격은 AttackController, 자동화는 DroneController.
+## 1인칭 철거 로봇. 이동/시점/상호작용만 담당하고 공격은 AttackController, 자동화는 DroneController,
+## 오버클럭은 OverclockController.
 
 const SPEED := 5.5
 const JUMP_VELOCITY := 4.5
@@ -13,6 +14,7 @@ var head: Node3D
 var camera: Camera3D
 var attack: AttackController
 var drones: DroneController
+var overclock: OverclockController
 var weapon_view: MeshInstance3D
 var headlamp: SpotLight3D
 
@@ -64,6 +66,10 @@ func _ready() -> void:
 	add_child(attack)
 	attack.setup(self, camera)
 
+	overclock = OverclockController.new()
+	add_child(overclock)
+	attack.attacked.connect(overclock.on_attacked)
+
 	drones = DroneController.new()
 	add_child(drones)
 	drones.setup(self)
@@ -76,6 +82,7 @@ func set_active(active: bool, is_working: bool) -> void:
 	working = is_working and active
 	attack.enabled = working
 	drones.enabled = working
+	overclock.enabled = working
 	headlamp.visible = working
 	velocity = Vector3.ZERO
 

@@ -3,6 +3,9 @@ extends Node
 ## 조준 자동 공격: 화면 중앙 레이가 사거리 내 '현재 층' 구조물에 닿으면
 ## 공격 속도에 맞춰 자동으로 타격. 타격 지점 반경 내 모든 조각에 피해.
 
+## 공격(스윙) 1회를 마침 (빗맞음 포함). 오버클럭 횟수 세기에 쓴다.
+signal attacked
+
 var enabled := false
 ## HUD 표시용 조준 상태
 var aim_valid := false
@@ -70,6 +73,7 @@ func _perform_attack() -> void:
 	_player.play_swing(any_crit)
 	if any_crit and Combat.roll_shockwave(GameState.stats, GameState.rng):
 		_shockwave(point)
+	attacked.emit()
 
 
 ## 충격파: 조준점 중심 구(반지름 = 공격 반경 × 배율) 안의 현재 층 조각 전부에 같은 피해. 빗맞음 판정 없음.

@@ -40,6 +40,16 @@ const BASE_STATS := {
 	"drop_chance_copper": 0.0,
 	"drop_chance_glass": 0.0,
 	"drop_chance_rubber": 0.0,
+	# 오버클럭 (규칙은 Overclock): overclock_chance 기본 0 (스킬 '오버클럭'으로 개방).
+	# OVERCLOCK_MIN_HITS 번째 공격부터 매 공격 발동 판정, OVERCLOCK_RAMP_HITS 번마다 overclock_chance_ramp 만큼 확률 증가.
+	# 발동하면 overclock_duration 초 동안 공격 속도 ×(1 + overclock_attack_speed), 공격 반경 + overclock_attack_radius,
+	# 공격당 에너지 + overclock_energy_per_attack.
+	"overclock_chance": 0.0,
+	"overclock_chance_ramp": 0.0,
+	"overclock_duration": 5.0,
+	"overclock_attack_speed": 0.25,
+	"overclock_attack_radius": 0.0,
+	"overclock_energy_per_attack": 0.5,
 }
 
 ## 자원 id → 드랍 확률 가산 스탯 키
@@ -81,6 +91,12 @@ const STAT_LABELS := {
 	"drop_chance_copper": "구리 드랍 확률",
 	"drop_chance_glass": "유리 드랍 확률",
 	"drop_chance_rubber": "고무 드랍 확률",
+	"overclock_chance": "오버클럭 발동 확률",
+	"overclock_chance_ramp": "오버클럭 확률 증가(5타마다)",
+	"overclock_duration": "오버클럭 지속시간(초)",
+	"overclock_attack_speed": "오버클럭 공격 속도",
+	"overclock_attack_radius": "오버클럭 공격 반경",
+	"overclock_energy_per_attack": "오버클럭 공격당 에너지",
 }
 
 ## 스탯 하한 (디버프 누적으로 0/음수가 되는 것 방지)
@@ -107,15 +123,29 @@ const STAT_MIN := {
 	"drop_chance_copper": 0.0,
 	"drop_chance_glass": 0.0,
 	"drop_chance_rubber": 0.0,
+	"overclock_chance": 0.0,
+	"overclock_chance_ramp": 0.0,
+	"overclock_duration": 0.5,
+	"overclock_attack_speed": 0.0,
+	"overclock_attack_radius": 0.0,
+	"overclock_energy_per_attack": 0.0,
 }
 
 const PERCENT_STATS := ["crit_chance", "miss_chance", "weak_spot_chance", "drone_miss_chance",
 	"shockwave_chance", "shockwave_damage_ratio",
-	"drop_chance_rebar", "drop_chance_wood", "drop_chance_copper", "drop_chance_glass", "drop_chance_rubber"]
+	"drop_chance_rebar", "drop_chance_wood", "drop_chance_copper", "drop_chance_glass", "drop_chance_rubber",
+	"overclock_chance", "overclock_chance_ramp", "overclock_attack_speed"]
 ## 드론 스탯 (상태 탭에서 로봇 스탯과 따로 묶어 보여 준다)
 const DRONE_STATS := ["drone_count", "drone_damage_ratio", "drone_miss_chance"]
 ## 충격파 스탯 (상태 탭에서 따로 묶어 보여 준다)
 const SHOCKWAVE_STATS := ["shockwave_chance", "shockwave_radius_mult", "shockwave_damage_ratio"]
+## 오버클럭 스탯 (상태 탭에서 따로 묶어 보여 준다)
+const OVERCLOCK_STATS := ["overclock_chance", "overclock_chance_ramp", "overclock_duration",
+	"overclock_attack_speed", "overclock_attack_radius", "overclock_energy_per_attack"]
+## 오버클럭: 대기 중 이 번째 공격부터 발동 판정
+const OVERCLOCK_MIN_HITS := 5
+## 오버클럭: 이 공격 수마다 발동 확률이 overclock_chance_ramp 만큼 오른다
+const OVERCLOCK_RAMP_HITS := 5
 ## 충격파 한 번이 찾는 조각 수 상한 (물리 질의 max_results)
 const SHOCKWAVE_MAX_PIECES := 512
 

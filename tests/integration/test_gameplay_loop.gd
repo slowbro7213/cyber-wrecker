@@ -213,6 +213,29 @@ func test_06a2_crit_shockwave_hits_wide_area() -> void:
 	assert_almost_eq(float(params[1]), radius, 0.001, "반지름 = 공격 반경 × 10")
 
 
+func test_06a3_overclock_triggers_and_shows_text() -> void:
+	# A호 거실 천장은 06a2 충격파로 깨졌을 수 있으므로 B호 거실 천장을 조준
+	_main.player.teleport(_main.building.room_point(_top, "B", "living"))
+	_main.player.head.rotation.x = deg_to_rad(85)
+	# 확정 발동 + 빠른 공격 → 5번째 공격에 발동
+	GameState.stats.add_modifiers({"add": {"overclock_chance": 1.0, "attack_speed": 8.0}})
+	GameState.stats.recompute()
+	GameState.refill_energy()
+	await wait_physics_frames(10)
+	assert_true(_main.player.attack.aim_valid, "B호 천장 조준")
+	watch_signals(EventBus)
+	await wait_for_signal(EventBus.overclock_started, 3.0)
+	assert_signal_emitted(EventBus, "overclock_started", "5번째 공격에 오버클럭 발동")
+	assert_true(_main.player.overclock.is_active())
+	assert_true(GameState.overclock_active, "지속 중 스탯 반영")
+	await wait_process_frames(1)
+	assert_true(_main.hud.is_overclock_text_visible(), "\"오버클럭 발동!!\" 표시")
+	_main.player.overclock.stop()
+	assert_false(GameState.overclock_active, "stop → 끝")
+	GameState.recalc_stats()
+	GameState.refill_energy()
+
+
 func test_06b_cannot_leave_building_through_broken_wall() -> void:
 	# A호 남측 외벽(창 포함)을 모두 부수고 밖으로 걸어 나가 본다 → 보이지 않는 벽에 막힘
 	for piece: Destructible in _main.building._alive[_top].duplicate():

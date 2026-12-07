@@ -30,6 +30,8 @@ var energy := 0.0
 var stats := StatBlock.new()
 var day_stats := {}
 var reroll_count := 0
+## 오버클럭 지속 중 (OverclockController 가 켜고 끈다, 저장하지 않음)
+var overclock_active := false
 var rng := RandomNumberGenerator.new()
 
 
@@ -58,6 +60,7 @@ func reset_new_game() -> void:
 	hints_seen = []
 	building_done = false
 	reroll_count = 0
+	overclock_active = false
 	_reset_day_stats()
 	recalc_stats()
 	energy = stat("energy_max")
@@ -74,9 +77,20 @@ func recalc_stats() -> void:
 	for id in item_levels:
 		stats.add_modifiers(ShopDB.get_item(id).get("mods", {}), int(item_levels[id]))
 	stats.recompute()
+	if overclock_active:
+		stats.add_modifiers(Overclock.active_mods(stats))
+		stats.recompute()
 	energy = minf(energy, stat("energy_max"))
 	EventBus.stats_changed.emit()
 	EventBus.energy_changed.emit(energy, stat("energy_max"))
+
+
+## 오버클럭 켜기/끄기 → 스탯 재계산
+func set_overclock_active(active: bool) -> void:
+	if overclock_active == active:
+		return
+	overclock_active = active
+	recalc_stats()
 
 
 func stat(key: String) -> float:
