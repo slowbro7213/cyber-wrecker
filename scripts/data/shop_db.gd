@@ -46,8 +46,8 @@ const ITEMS := {
 		"mods": {"add": {"auto_collect": 1.0}},
 	},
 	"demolition_drone": {
-		"name": "철거 드론",
-		"desc": "주변 구조물을 자동으로 타격하는 드론 +1",
+		"name": "궤도 파쇄 드론",
+		"desc": "로봇 주위를 궤도 비행하며 작업 반경 안의 구조물을 자동으로 때려 부수는 드론 +1",
 		"category": "automation",
 		"max_level": 5,
 		"base_cost": {"aggregate": 120},

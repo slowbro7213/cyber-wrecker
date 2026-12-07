@@ -1,7 +1,7 @@
 class_name DroneController
 extends Node3D
-## 자동화: 철거 드론. drone_count 만큼 플레이어 주변을 돌며
-## 주기적으로 주변 현재 층 조각을 자동 타격한다.
+## 자동화: 궤도 파쇄 드론. drone_count 기만큼 로봇 주위를 궤도 비행하며,
+## 주기적으로 작업 반경(drone_range) 안의 현재 층 조각을 자동 타격한다.
 
 var enabled := false
 
@@ -58,7 +58,7 @@ func _process(delta: float) -> void:
 func _drone_strike(i: int) -> void:
 	if GameState.energy <= 0.0:
 		return
-	var candidates := AttackController.query_pieces(_player, _player.global_position + Vector3(0, 1.2, 0), Balance.DRONE_RANGE)
+	var candidates := AttackController.query_pieces(_player, _player.global_position + Vector3(0, 1.2, 0), GameState.stat("drone_range"))
 	if candidates.is_empty():
 		return
 	var target: Destructible = candidates[GameState.rng.randi_range(0, candidates.size() - 1)]

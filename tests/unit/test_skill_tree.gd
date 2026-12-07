@@ -132,6 +132,31 @@ func test_weak_spot_branches_level_7_to_12() -> void:
 	assert_eq(int(s.get_value("weak_chain_count")), 6, "최대 연쇄 2 → 4 → 6")
 
 
+func test_orbital_drone_damage_and_range_chains() -> void:
+	assert_eq(SkillTreeDB.level_of("drone_power_link"), 6)
+	assert_eq(SkillTreeDB.parents_of("drone_power_link"), ["adaptive_power", "shockwave"] as Array[String],
+		"L6 드론 피해 = 적응형 전력 관리 + 역장 충격파 선행")
+	assert_false(SkillTreeDB.is_unlocked("drone_power_link", ["adaptive_power"]), "선행 하나라도 없으면 잠김")
+	var damage := ["drone_power_link", "drone_impact_core", "drone_resonant_blade", "drone_molecular_cutter"]
+	var s := StatBlock.new()
+	for i in damage.size():
+		assert_eq(SkillTreeDB.level_of(damage[i]), 6 + i)
+		if i > 0:
+			assert_eq(SkillTreeDB.parents_of(damage[i]), [damage[i - 1]] as Array[String])
+		s.add_modifiers(SkillTreeDB.get_node_def(damage[i])["mods"])
+	assert_eq(SkillTreeDB.parents_of("orbit_thrusters"), ["drone_impact_core", "resonance_tuning"] as Array[String],
+		"L8 드론 반경 = L7 드론 충격 코어 + 역장 위상 동기화 선행")
+	var reach := ["orbit_thrusters", "orbit_radar", "swarm_orbit_control"]
+	for i in reach.size():
+		assert_eq(SkillTreeDB.level_of(reach[i]), 8 + i)
+		if i > 0:
+			assert_eq(SkillTreeDB.parents_of(reach[i]), [reach[i - 1]] as Array[String])
+		s.add_modifiers(SkillTreeDB.get_node_def(reach[i])["mods"])
+	s.recompute()
+	assert_almost_eq(s.get_value("drone_damage_ratio"), 1.2, 0.0001, "드론 피해 50% → 75% → … → 120%")
+	assert_almost_eq(s.get_value("drone_range"), 14.0, 0.0001, "드론 작업 반경 8 → 14m")
+
+
 func test_every_node_has_valid_parent_and_desc() -> void:
 	var ids: Array[String] = []
 	var bad: Array[String] = []

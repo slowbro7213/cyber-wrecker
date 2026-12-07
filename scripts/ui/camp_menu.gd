@@ -14,7 +14,7 @@ var _skill_tooltip: SkillTooltip
 var _skill_view: SkillTreeView
 var _shop_box: VBoxContainer
 var _status_label: Label         # 왼쪽 열: 로봇 스탯
-var _status_side_label: Label    # 오른쪽 열: 철거 드론 + 진행
+var _status_side_label: Label    # 오른쪽 열: 궤도 파쇄 드론 + 진행
 var _close_btn: Button
 
 
@@ -185,10 +185,10 @@ func _purchase(ok: bool) -> void:
 
 
 # ---------------------------------------------------------------- 상태
-## 상태 탭의 [철거 드론] 묶음. 드론 스탯 + 1타 피해·주기·반경·에너지 (드론이 없어도 성능은 보여 준다).
+## 상태 탭의 [궤도 파쇄 드론] 묶음. 드론 스탯 + 1타 피해·주기·작업 반경·에너지 (드론이 없어도 성능은 보여 준다).
 static func drone_status_lines(stats: StatBlock) -> PackedStringArray:
 	var count := int(round(stats.get_value("drone_count")))
-	var lines: PackedStringArray = ["[철거 드론]"]
+	var lines: PackedStringArray = ["[궤도 파쇄 드론]"]
 	lines.append("  보유: %d기%s" % [count, "  (청구 탭에서 배치)" if count == 0 else ""])
 	lines.append("  1타 피해: %d  (피해량 × %s)" % [
 		Combat.hit_amount(stats, stats.get_value("drone_damage_ratio")),
@@ -196,7 +196,7 @@ static func drone_status_lines(stats: StatBlock) -> PackedStringArray:
 	lines.append("  %s: %s" % [Balance.STAT_LABELS["drone_miss_chance"],
 		UiKit.format_stat("drone_miss_chance", stats.get_value("drone_miss_chance"))])
 	lines.append("  타격 주기: 1기당 %.1f초" % Balance.DRONE_INTERVAL)
-	lines.append("  탐지 반경: %.1fm" % Balance.DRONE_RANGE)
+	lines.append("  %s: %.1fm" % [Balance.STAT_LABELS["drone_range"], stats.get_value("drone_range")])
 	lines.append("  타격당 에너지: %.1f" % Balance.DRONE_ENERGY_PER_HIT)
 	return lines
 

@@ -153,11 +153,12 @@ func test_drone_miss_chance_separate_from_player() -> void:
 func test_drone_status_lines() -> void:
 	var s := _stats_with_damage(4)
 	var text := "\n".join(CampMenu.drone_status_lines(s))
-	assert_string_contains(text, "[철거 드론]")
+	assert_string_contains(text, "[궤도 파쇄 드론]")
 	assert_string_contains(text, "보유: 0기")
 	assert_string_contains(text, "1타 피해: 2", "피해량 4 × 0.5")
 	assert_string_contains(text, "드론 빗맞을 확률: 15.0%")
 	assert_string_contains(text, "타격 주기")
+	assert_string_contains(text, "드론 작업 반경: 8.0m")
 
 
 func test_shockwave_defaults_and_roll() -> void:

@@ -24,8 +24,10 @@ const BASE_STATS := {
 	"energy_drain": 2.0,       # 초당 상시 에너지 소모
 	"pickup_radius": 2.0,      # 자원 자동 습득 반경(m)
 	"auto_collect": 0.0,       # >0 이면 거리 무관 자동 습득
-	"drone_count": 0.0,        # 자동화: 철거 드론 수
-	"drone_damage_ratio": 0.5, # 드론 피해 = 피해량 * 비율
+	# 자동화: 궤도 파쇄 드론. 로봇 주위를 궤도 비행하며 작업 반경 안의 현재 층 구조물을 주기적으로 때린다.
+	"drone_count": 0.0,        # 궤도 파쇄 드론 수
+	"drone_damage_ratio": 0.5, # 드론 1타 피해 = 로봇 피해량 * 비율 (스킬 '드론 출력 동기화' 계열로 증가)
+	"drone_range": 8.0,        # 드론 작업 반경(m, 로봇 기준). 이 안의 조각을 표적으로 고른다
 	"drone_miss_chance": 0.15, # 드론 타격이 빗맞을 확률 15% (플레이어 miss_chance 와 별개)
 	"resource_yield": 1.0,     # 자원 획득 배율
 	# 충격파: 플레이어 타격이 치명타일 때 shockwave_chance 확률로 발동. 기본 0 (스킬 '역장 충격파'로 개방).
@@ -87,8 +89,9 @@ const STAT_LABELS := {
 	"energy_drain": "초당 에너지 소모",
 	"pickup_radius": "습득 반경",
 	"auto_collect": "자동 회수",
-	"drone_count": "철거 드론",
+	"drone_count": "궤도 파쇄 드론",
 	"drone_damage_ratio": "드론 피해 비율",
+	"drone_range": "드론 작업 반경",
 	"drone_miss_chance": "드론 빗맞을 확률",
 	"shockwave_chance": "충격파 발동 확률",
 	"shockwave_radius_mult": "충격파 범위 배율",
@@ -118,6 +121,8 @@ const STAT_MIN := {
 	"crit_mult": 1.0,
 	"miss_chance": 0.0,
 	"drone_miss_chance": 0.0,
+	"drone_damage_ratio": 0.0,
+	"drone_range": 1.0,
 	"shockwave_chance": 0.0,
 	"shockwave_radius_mult": 1.0,
 	"shockwave_damage_ratio": 0.0,
@@ -152,7 +157,7 @@ const PERCENT_STATS := ["crit_chance", "miss_chance", "weak_spot_chance", "drone
 	"drop_chance_rebar", "drop_chance_wood", "drop_chance_copper", "drop_chance_glass", "drop_chance_rubber",
 	"overclock_chance", "overclock_chance_ramp", "overclock_attack_speed", "weak_chain_damage_ratio"]
 ## 드론 스탯 (상태 탭에서 로봇 스탯과 따로 묶어 보여 준다)
-const DRONE_STATS := ["drone_count", "drone_damage_ratio", "drone_miss_chance"]
+const DRONE_STATS := ["drone_count", "drone_damage_ratio", "drone_range", "drone_miss_chance"]
 ## 충격파 스탯 (상태 탭에서 따로 묶어 보여 준다)
 const SHOCKWAVE_STATS := ["shockwave_chance", "shockwave_radius_mult", "shockwave_damage_ratio"]
 ## 오버클럭 스탯 (상태 탭에서 따로 묶어 보여 준다)
@@ -233,7 +238,6 @@ const WEAK_SPOT_MISS_MULT := 0.5
 
 # ---------------------------------------------------------------- 자동화
 const DRONE_INTERVAL := 1.5       # 드론 1기당 타격 주기(초)
-const DRONE_RANGE := 8.0             # 드론이 타깃을 고르는 반경(m, 플레이어 기준)
 const DRONE_ENERGY_PER_HIT := 0.5    # 드론 타격 1회당 에너지 (빗맞아도 소모)
 
 # ---------------------------------------------------------------- 기타

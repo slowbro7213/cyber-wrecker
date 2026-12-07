@@ -57,7 +57,7 @@ const PROFILES := {
 	},
 	"automation": {
 		"name": "자동화 위주",
-		"desc": "회수·철거 드론을 먼저 사 모은다 (엔딩 2/3 경로).",
+		"desc": "회수 드론·궤도 파쇄 드론을 먼저 사 모은다 (엔딩 2/3 경로).",
 		"work_efficiency": 0.75,
 		"skills": "cheapest",
 		"shop": "ordered",

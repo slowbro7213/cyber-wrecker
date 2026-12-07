@@ -20,6 +20,8 @@ extends RefCounted
 ## 약점 계열: 응력 지도 작성(L7, 선행 운동에너지 버퍼 + 스윙 리듬 + 적응형 전력 관리) → L8 → L9 → L10 (약점 발생 확률).
 ##   L9 초음파 탐상에서 약점 연쇄 타격(L10) → 반경 / 피해 비율 / 최대 개수(각 L11 → L12),
 ##   약점 파열(L10, 약점 적중 시 공격 반경) → L11 → L12 로 갈라진다.
+## 궤도 파쇄 드론 계열: 드론 출력 동기화(L6, 선행 적응형 전력 관리 + 역장 충격파, 드론 피해 50% → 75%)
+##   → 드론 피해 L7 → L8 → L9. L7 드론 충격 코어 + 역장 위상 동기화 → 드론 작업 반경 L8 → L9 → L10.
 ## TODO(기획): Level 3 이상 노드의 부모 배정은 임시안.
 
 const MAX_LEVEL := 12
@@ -140,6 +142,9 @@ const LEVELS := [
 			{"id": "heat_sink_fins", "name": "방열 핀 확장", "parents": ["overclock"], "cost": 700,
 				"desc": "등판 방열 핀을 넓혀 오버클럭을 더 오래 버틴다.",
 				"mods": {"add": {"overclock_duration": 1.0}}},
+			{"id": "drone_power_link", "name": "드론 출력 동기화", "parents": ["adaptive_power", "shockwave"], "cost": 700,
+				"desc": "궤도 파쇄 드론을 로봇 주 전원과 역장 발생기에 직결한다. 드론 1타 피해가 로봇 피해량의 50%에서 75%로 오른다.",
+				"mods": {"add": {"drone_damage_ratio": 0.25}}},
 		],
 	},
 	{   # Level 7
@@ -178,6 +183,9 @@ const LEVELS := [
 				"cost": 900,
 				"desc": "타격 리듬과 전력 흐름으로 구조물의 응력 분포를 실시간으로 그린다. 약점(주황색 구)이 더 자주 드러난다.",
 				"mods": {"add": {"weak_spot_chance": 0.03}}},
+			{"id": "drone_impact_core", "name": "드론 충격 코어", "parents": ["drone_power_link"], "cost": 900,
+				"desc": "드론 기체 앞머리에 고밀도 충격 코어를 달아, 궤도를 돌며 내리꽂는 한 방이 묵직해진다.",
+				"mods": {"add": {"drone_damage_ratio": 0.10}}},
 		],
 	},
 	{   # Level 8
@@ -212,6 +220,13 @@ const LEVELS := [
 			{"id": "fatigue_scanner", "name": "피로 균열 스캐너", "parents": ["stress_mapping"], "cost": 1200,
 				"desc": "콘크리트 속 미세 피로 균열을 스캔해 약점이 될 지점을 먼저 찾아낸다.",
 				"mods": {"add": {"weak_spot_chance": 0.03}}},
+			{"id": "drone_resonant_blade", "name": "드론 공진 블레이드", "parents": ["drone_impact_core"], "cost": 1200,
+				"desc": "드론 날개를 고주파 공진 블레이드로 바꿨다. 스치기만 해도 콘크리트가 갈려 나간다.",
+				"mods": {"add": {"drone_damage_ratio": 0.15}}},
+			{"id": "orbit_thrusters", "name": "궤도 확장 추진기", "parents": ["drone_impact_core", "resonance_tuning"],
+				"cost": 1200,
+				"desc": "역장 위상에 맞춰 드론 추진기를 키워, 로봇에게서 더 멀리 떨어진 구조물까지 날아가 때린다.",
+				"mods": {"add": {"drone_range": 1.5}}},
 		],
 	},
 	{   # Level 9
@@ -240,6 +255,12 @@ const LEVELS := [
 			{"id": "ultrasonic_probe", "name": "초음파 탐상", "parents": ["fatigue_scanner"], "cost": 1600,
 				"desc": "타격마다 초음파를 흘려 내부 공극과 부식 철근을 짚어 낸다. 약점이 훨씬 자주 드러난다.",
 				"mods": {"add": {"weak_spot_chance": 0.04}}},
+			{"id": "drone_molecular_cutter", "name": "드론 분자 절단기", "parents": ["drone_resonant_blade"], "cost": 1600,
+				"desc": "분자 결합을 끊는 절단 필드를 드론마다 실었다. 드론 1타가 로봇의 한 방에 버금간다.",
+				"mods": {"add": {"drone_damage_ratio": 0.20}}},
+			{"id": "orbit_radar", "name": "광역 궤도 레이더", "parents": ["orbit_thrusters"], "cost": 1600,
+				"desc": "궤도 위의 드론들이 레이더 망을 엮어 더 넓은 범위의 구조물을 표적으로 잡는다.",
+				"mods": {"add": {"drone_range": 2.0}}},
 		],
 	},
 	{   # Level 10
@@ -259,6 +280,9 @@ const LEVELS := [
 			{"id": "weak_burst", "name": "약점 파열", "parents": ["ultrasonic_probe"], "cost": 2200,
 				"desc": "약점을 맞히는 순간 구조물이 안쪽부터 터져 나간다. 약점 적중 시 그 타격의 공격 반경이 넓어진다.",
 				"mods": {"add": {"weak_hit_radius_bonus": 0.3}}},
+			{"id": "swarm_orbit_control", "name": "군집 궤도 관제", "parents": ["orbit_radar"], "cost": 2200,
+				"desc": "하위 AI 가 드론 궤도를 군집 단위로 관제한다. 드론 작업 반경이 크게 넓어진다.",
+				"mods": {"add": {"drone_range": 2.5}}},
 		],
 	},
 	{   # Level 11
