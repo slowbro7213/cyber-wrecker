@@ -6,6 +6,10 @@ func before_each() -> void:
 	GameState.reset_new_game()
 
 
+func after_all() -> void:
+	GameState.reset_new_game()   # 드론 등 청구 상태가 뒤 테스트(통합 흐름)로 새지 않게
+
+
 func test_weapon_crafting_requires_fabrication_skill() -> void:
 	GameState.add_resource(Res.AGGREGATE, 1000)
 	assert_false(GameState.has_feature(SkillTreeDB.FEATURE_WEAPON_CRAFTING), "처음엔 무기 제조 잠김")
@@ -74,3 +78,20 @@ func test_old_skill_id_migrates() -> void:
 	GameState.from_dict({"skills": ["grip", "battery_cell", "unknown_skill"]})
 	assert_eq(GameState.skills, ["actuator_stability", "battery_cell"] as Array[String], "grip → 액츄에이터 안정성 강화, 없는 id 는 버림")
 	assert_almost_eq(GameState.stat("damage") - dmg0, 1.0, 0.0001, "옮긴 스킬 효과 적용")
+
+
+func test_item_level_caps() -> void:
+	assert_eq(int(ShopDB.get_item("demolition_drone")["max_level"]), 1, "궤도 파쇄 드론 최대 1기")
+	assert_eq(int(ShopDB.get_item("cutter_drone")["max_level"]), 1, "커터 드론 최대 1기")
+	assert_eq(int(ShopDB.get_item("battery_pack")["max_level"]), 3, "배터리 팩 최대 Lv.3")
+	assert_eq(int(ShopDB.get_item("weapon_reinforce")["max_level"]), 3, "무기 강화 최대 Lv.3")
+	GameState.add_resource(Res.AGGREGATE, 100000)
+	assert_true(GameState.buy_item("demolition_drone"), "드론 1기 청구")
+	assert_false(GameState.buy_item("demolition_drone"), "2기째는 청구 불가")
+
+
+func test_old_save_item_levels_clamped() -> void:
+	GameState.from_dict({"item_levels": {"demolition_drone": 5, "weapon_reinforce": 10, "unknown_item": 2}})
+	assert_eq(GameState.item_level("demolition_drone"), 1, "옛 세이브 드론 5기 → 1기")
+	assert_eq(GameState.item_level("weapon_reinforce"), 3, "옛 세이브 Lv.10 → Lv.3")
+	assert_eq(int(GameState.stat("drone_count")), 1, "스탯도 상한 기준")

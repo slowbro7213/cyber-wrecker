@@ -397,7 +397,11 @@ func from_dict(d: Dictionary) -> void:
 	item_levels = {}
 	var items_in: Dictionary = d.get("item_levels", {})
 	for id in items_in:
-		item_levels[id] = int(items_in[id])
+		var lvl := int(items_in[id])
+		var item := ShopDB.get_item(id)
+		if not item.is_empty():
+			lvl = mini(lvl, int(item["max_level"]))   # 상한이 내려간 아이템은 옛 세이브 레벨을 깎는다
+		item_levels[id] = lvl
 	var version := int(d.get("version", 1))
 	current_floor = int(d.get("current_floor", Balance.FLOOR_COUNT - 1))
 	destroyed_ids = {}
