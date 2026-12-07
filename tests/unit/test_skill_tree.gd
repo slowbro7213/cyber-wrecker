@@ -298,6 +298,21 @@ func test_signal_amplifier_widens_pickup_radius() -> void:
 	assert_gt(float(SkillTreeDB.get_node_def("signal_amplifier")["mods"]["add"]["pickup_radius"]), 0.0, "습득 반경 증가")
 
 
+func test_attack_range_nodes() -> void:
+	assert_eq(SkillTreeDB.level_of("telescopic_arm"), 4)
+	assert_eq(SkillTreeDB.parents_of("telescopic_arm"), ["signal_amplifier"] as Array[String])
+	assert_eq(SkillTreeDB.level_of("lunge_predictor"), 10)
+	assert_eq(SkillTreeDB.parents_of("lunge_predictor"), ["quantum_timing", "fusion_leg_drive"] as Array[String])
+	assert_eq(SkillTreeDB.level_of("field_extended_head"), 11)
+	assert_eq(SkillTreeDB.parents_of("field_extended_head"), ["sweep_barrage"] as Array[String])
+	var s := StatBlock.new()
+	for id in ["telescopic_arm", "lunge_predictor", "field_extended_head"]:
+		s.add_modifiers(SkillTreeDB.get_node_def(id)["mods"])
+	s.recompute()
+	assert_almost_eq(s.get_value("attack_range") - Balance.BASE_STATS["attack_range"], 2.5, 0.0001,
+		"사거리 +0.5 / +1 / +1")
+
+
 func test_every_node_has_valid_parent_and_desc() -> void:
 	var ids: Array[String] = []
 	var bad: Array[String] = []

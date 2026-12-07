@@ -38,6 +38,8 @@ extends RefCounted
 ## 만물 회수 프로토콜(L12, 선행 과급 보행 프로토콜 + 고분자 회수 촉매, 둘 다 L10): 모든 자원 드랍 확률 +5%p.
 ## 광역 연타 알고리즘(L10, 선행 타격 스케줄러 + 하중 경로 타격): 공격 속도 + 공격 반경.
 ## 수거 신호 증폭기(L3, 선행 수거 센서): 자원 습득 반경 +1.5m.
+## 공격 사거리: 텔레스코픽 팔 관절(L4, 선행 수거 신호 증폭기) / 도약 타격 예측(L10, 선행 양자 타이밍 코어 + 융합 각부 구동기)
+##   / 역장 연장 해머(L11, 선행 광역 연타 알고리즘).
 ## 궤도 파쇄 드론 계열: 드론 출력 동기화(L6, 선행 적응형 전력 관리 + 역장 충격파, 드론 피해 50% → 75%)
 ##   → 드론 피해 L7 → L8 → L9. L7 드론 충격 코어 + 역장 위상 동기화 → 드론 작업 반경 L8 → L9 → L10.
 ## TODO(기획): Level 3 이상 노드의 부모 배정은 임시안.
@@ -116,6 +118,9 @@ const LEVELS := [
 			{"id": "load_path_strike", "name": "하중 경로 타격", "parents": ["precision", "wide_impact"], "cost": 150,
 				"desc": "구조 해석으로 찾은 하중 경로를 따라 충격을 퍼뜨린다. 한 번에 휘말리는 범위가 넓어진다.",
 				"mods": {"add": {"attack_radius": 0.10}}},
+			{"id": "telescopic_arm", "name": "텔레스코픽 팔 관절", "parents": ["signal_amplifier"], "cost": 150,
+				"desc": "증폭된 수거 신호로 거리를 재며 팔 관절을 한 마디 더 뽑아낸다. 공격 사거리가 늘어난다.",
+				"mods": {"add": {"attack_range": 0.5}}},
 		],
 	},
 	{   # Level 5
@@ -365,6 +370,9 @@ const LEVELS := [
 				"cost": 2200,
 				"desc": "하중 경로를 따라 퍼지는 충격과 미리 짜 둔 타격 순서를 하나로 묶었다. 더 빠르게, 더 넓게 몰아친다.",
 				"mods": {"add": {"attack_speed": 0.15, "attack_radius": 0.10}}},
+			{"id": "lunge_predictor", "name": "도약 타격 예측", "parents": ["quantum_timing", "fusion_leg_drive"], "cost": 2200,
+				"desc": "양자 타이밍 코어로 다음 타격 순간을 읽고, 융합 구동기로 그 순간에 맞춰 몸을 내민다. 공격 사거리가 늘어난다.",
+				"mods": {"add": {"attack_range": 1.0}}},
 		],
 	},
 	{   # Level 11
@@ -398,6 +406,9 @@ const LEVELS := [
 			{"id": "plasma_shock_shell", "name": "플라스마 충격 외피", "parents": ["fusion_impact_field"], "cost": 3000,
 				"desc": "충격장을 플라스마 외피로 감싸 더 멀리까지 밀어낸다. 해머가 닿지 않은 곳까지 함께 무너진다.",
 				"mods": {"add": {"attack_radius": 0.20}}},
+			{"id": "field_extended_head", "name": "역장 연장 해머", "parents": ["sweep_barrage"], "cost": 3000,
+				"desc": "해머 머리 앞에 역장 날을 길게 세운다. 손이 닿지 않는 곳까지 해머가 닿는다. 공격 사거리가 늘어난다.",
+				"mods": {"add": {"attack_range": 1.0}}},
 		],
 	},
 	{   # Level 12
