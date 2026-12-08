@@ -9,6 +9,7 @@ extends RefCounted
 ## - 그중 profile.work_efficiency 비율만 실제 타격 (이동, 조준, 층 이동 손실).
 ## - 1타당 함께 맞는 조각 수 = PIECES_PER_HIT (반경별 실측 표, HitCalibrator 로 재측정).
 ## - 조각 파괴 수 = 총 기대 피해 / 조각 HP. 층의 FLOOR_CLEAR_RATIO 를 넘으면 나머지는 붕괴.
+## - 조각 = 겹 하나. 겹 HP·철거량·자원은 겹 수로 나뉘고, 남은 피해는 뒤 겹으로 넘어가므로 피해를 고르게 나누는 근사가 그대로 맞다.
 ## - 조각 수, 재질 구성비, 기대 드랍, 조각당 철거량은 실제 평면(Building 레이아웃)과 Balance 에서 계산한다.
 ## 캠프 모델: profile 의 스킬/구매/카드 선택 정책 (SimProfiles 참고).
 ##
@@ -28,12 +29,12 @@ extends RefCounted
 ## 공격 반경(m) → 1타당 함께 맞는 조각 수 평균 (벽 조준). HitCalibrator 실측값.
 ## 평면(BuildingPlanDB/UnitPlanDB)이나 조각 분할 규칙을 바꾸면 `run_sim.gd -- --mode=calibrate` 로 다시 재서 갱신한다.
 const PIECES_PER_HIT := [
-	[0.3, 2.2], [0.4, 2.6], [0.5, 2.9], [0.75, 4.0], [1.0, 5.3], [1.5, 8.4],
+	[0.3, 2.1], [0.4, 2.6], [0.5, 3.0], [0.75, 4.0], [1.0, 5.2], [1.5, 8.5],
 ]
 
 ## 충격파 반지름(m) → 한 번에 맞는 조각 수 평균 (질의 상한 Balance.SHOCKWAVE_MAX_PIECES). HitCalibrator 실측값.
 const SHOCKWAVE_PIECES := [
-	[2.0, 11.9], [4.0, 33.7], [6.0, 61.6], [8.0, 91.4], [12.0, 142.5], [16.0, 189.3], [24.0, 234.1],
+	[2.0, 13.0], [4.0, 35.3], [6.0, 64.0], [8.0, 93.4], [12.0, 111.6], [16.0, 108.8], [24.0, 108.7],
 ]
 
 ## 일격이 터질 때 조각에 남아 있던 HP 비율 (평균 근사)
@@ -145,22 +146,28 @@ static func _lookup(t: Array, radius: float) -> float:
 	return t[-1][1]
 
 
-## 실제 평면에서 계산한 층 모델: 조각 수, 조각당 평균 철거량·HP, 재질별 조각 수
+## 실제 평면에서 계산한 층 모델: 조각(겹) 수, 조각당 평균 철거량·HP, 재질별 조각 수와 몫 합.
+## 겹 조각은 HP 가 Balance.layer_hp, 철거량·자원이 1/겹 수 (몫 = share). weights[재질] = 그 재질 조각 몫의 합.
 static func floor_model() -> Dictionary:
 	if _floor_model.is_empty():
 		var mats := {}
-		for _p in Building.ceiling_layout():
-			mats["ceiling"] = int(mats.get("ceiling", 0)) + 1
-		for p in Building.wall_layout():
-			mats[p["mat"]] = int(mats.get(p["mat"], 0)) + 1
+		var weights := {}
 		var n := 0
 		var demo := 0.0
 		var hp := 0.0
-		for m in mats:
-			n += int(mats[m])
-			demo += float(Balance.DEMOLITION_PER_PIECE.get(m, 1.0)) * int(mats[m])
-			hp += Balance.piece_hp(m) * int(mats[m])
-		_floor_model = {"pieces": n, "demo_per_piece": demo / n, "hp_per_piece": hp / n, "materials": mats}
+		var entries := Building.ceiling_layout()
+		entries.append_array(Building.wall_layout())
+		for p: Dictionary in entries:
+			var m: String = p["mat"]
+			var layers := int(p["layers"])
+			var share := 1.0 / layers
+			n += 1
+			mats[m] = int(mats.get(m, 0)) + 1
+			weights[m] = float(weights.get(m, 0.0)) + share
+			demo += float(Balance.DEMOLITION_PER_PIECE.get(m, 1.0)) * share
+			hp += Balance.layer_hp(m, int(p["layer"]), layers)
+		_floor_model = {"pieces": n, "demo_per_piece": demo / n, "hp_per_piece": hp / n, "materials": mats,
+			"weights": weights}
 	return _floor_model
 
 
@@ -168,8 +175,8 @@ static func floor_model() -> Dictionary:
 static func expected_drops_per_piece(harvest: Array, yield_mult: float, drop_bonus: Dictionary = {}) -> Dictionary:
 	var fm := floor_model()
 	var out := {}
-	for m in fm["materials"]:
-		var share := float(fm["materials"][m]) / int(fm["pieces"])
+	for m in fm["weights"]:
+		var share := float(fm["weights"][m]) / int(fm["pieces"])   # 조각 1개당 이 재질의 몫
 		for e in Balance.DROP_TABLES.get(m, []):
 			var chance := Combat.drop_chance(e, harvest, drop_bonus)
 			if chance <= 0.0:

@@ -1,7 +1,7 @@
 class_name AttackController
 extends Node
 ## 조준 자동 공격: 화면 중앙 레이가 사거리 내 '현재 층' 구조물에 닿으면
-## 공격 속도에 맞춰 자동으로 타격. 타격 지점 반경 내 모든 조각에 피해.
+## 공격 속도에 맞춰 자동으로 타격. 타격 지점 반경 내 조각 중 카메라 쪽에서 드러난 겹에 피해.
 
 ## 공격(스윙) 1회를 마침 (빗맞음 포함). 오버클럭 횟수 세기에 쓴다.
 signal attacked
@@ -61,7 +61,8 @@ func _perform_attack() -> void:
 	# 주 타격을 먼저 판정한다: 약점 적중 성공 여부가 이번 공격 반경과 약점 연쇄에 쓰인다.
 	var primary_missed := Combat.roll_miss(GameState.stats, GameState.rng, weak_hit)
 	var weak_success := weak_hit and not primary_missed
-	var targets := query_pieces(_player, point, Combat.attack_radius(GameState.stats, weak_success))
+	var targets := query_pieces(_player, point, Combat.attack_radius(GameState.stats, weak_success), 64,
+		_camera.global_position)
 	if not targets.has(primary):
 		targets.append(primary)
 	var any_crit := false
@@ -94,7 +95,7 @@ func weak_chain(primary: Destructible, origin: Vector3) -> void:
 	var radius := GameState.stat("weak_chain_radius")
 	var pieces: Array[Destructible] = []
 	var points: Array[Vector3] = []
-	for t in query_pieces(_player, origin, radius, Balance.SHOCKWAVE_MAX_PIECES):
+	for t in query_pieces(_player, origin, radius, Balance.SHOCKWAVE_MAX_PIECES, _camera.global_position):
 		if t != primary and t.has_weak_spot():
 			pieces.append(t)
 			points.append(t.weak_spot_position())
@@ -115,12 +116,14 @@ func _shockwave(center: Vector3) -> void:
 	var radius := Combat.shockwave_radius(GameState.stats)
 	var amount := Combat.shockwave_damage(GameState.stats)
 	EventBus.shockwave_triggered.emit(center, radius)
-	for t in query_pieces(_player, center, radius, Balance.SHOCKWAVE_MAX_PIECES):
+	for t in query_pieces(_player, center, radius, Balance.SHOCKWAVE_MAX_PIECES, _camera.global_position):
 		t.take_hit(amount, false, t.global_position, false)
 
 
-## 지점 반경 내 현재 층의 파괴 가능 조각 목록
-static func query_pieces(from_node: Node3D, center: Vector3, radius: float, max_results := 64) -> Array[Destructible]:
+## 지점 반경 내 현재 층의 파괴 가능 조각 목록.
+## viewpoint 를 주면 그 지점에서 볼 때 드러난 겹만 남긴다 (뒤 겹은 앞 겹이 깨질 때까지 맞지 않음).
+static func query_pieces(from_node: Node3D, center: Vector3, radius: float, max_results := 64,
+		viewpoint := Vector3.INF) -> Array[Destructible]:
 	var shape := SphereShape3D.new()
 	shape.radius = radius
 	var params := PhysicsShapeQueryParameters3D.new()
@@ -130,6 +133,10 @@ static func query_pieces(from_node: Node3D, center: Vector3, radius: float, max_
 	var out: Array[Destructible] = []
 	for r in from_node.get_world_3d().direct_space_state.intersect_shape(params, max_results):
 		var c: Object = r["collider"]
-		if c is Destructible and (c as Destructible).floor_index == GameState.current_floor and not (c as Destructible).is_broken():
-			out.append(c)
+		var d := c as Destructible
+		if d == null or d.floor_index != GameState.current_floor or d.is_broken():
+			continue
+		if viewpoint != Vector3.INF and not d.is_exposed_from(viewpoint):
+			continue
+		out.append(d)
 	return out

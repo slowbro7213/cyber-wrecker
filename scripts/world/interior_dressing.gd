@@ -29,8 +29,12 @@ static func dress_wall_piece(piece: Destructible, entry: Dictionary) -> void:
 	if is_equal_approx(float(entry["y1"]), Balance.CEILING_HEIGHT):
 		var stretch := Basis.from_scale(Vector3(along / InteriorModelDB.MOLDING_LENGTH, 1.0, 1.0))
 		var normal := Vector3(0.0, 0.0, 1.0) if on_x else Vector3(1.0, 0.0, 0.0)
-		for side: float in sides:
-			var pos := Vector3(0.0, h * 0.5, 0.0) + normal * side * Balance.WALL_THICKNESS * 0.5
+		var molding_sides := sides
+		if int(entry.get("layers", 1)) > 1:
+			molding_sides = finish_sides(entry)
+		var half: float = float(entry.get("thick", Balance.WALL_THICKNESS)) * 0.5
+		for side: float in molding_sides:
+			var pos := Vector3(0.0, h * 0.5, 0.0) + normal * side * half
 			piece.add_decor(mesh(InteriorModelDB.CROWN_MOLDING),
 				Transform3D(_basis(on_x, side) * stretch, pos))
 
@@ -42,6 +46,17 @@ static func room_sides(center: Vector2, on_x: bool) -> Array[float]:
 		var offset := Vector2(0.0, side) if on_x else Vector2(side, 0.0)
 		if BuildingPlanDB.unit_at(center + offset * _ROOM_PROBE) != "":
 			out.append(side)
+	return out
+
+
+## 겹 조각에서 몰딩을 붙일 면: 내장 마감(skin "finish") 겹의 마감 면 쪽만. +1 = 벽 법선 쪽, -1 = 반대쪽.
+## 그래서 실내면마다 몰딩이 한 번만 붙는다 (외벽은 안쪽 겹 하나, 내벽은 두 겹이 각자 한 면).
+static func finish_sides(entry: Dictionary) -> Array[float]:
+	var out: Array[float] = []
+	if entry.get("skin", "") != "finish":
+		return out
+	var dir: Vector3 = entry["face_dir"]
+	out.append(signf(dir.z if bool(entry["on_x"]) else dir.x))
 	return out
 
 

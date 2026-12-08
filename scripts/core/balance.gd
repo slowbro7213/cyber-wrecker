@@ -219,6 +219,13 @@ const SILL_HEIGHT := 0.9 * HEIGHT_SCALE   # 허리창 창대 높이
 const CEILING_TILE_MAX := 2.0 * PLAN_SCALE  # 천장 타일 최대 한 변
 const WALL_SEG_MAX := 2.0 * PLAN_SCALE      # 벽 조각 최대 폭
 const WALL_ROWS := 2              # 개구부 없는 벽은 높이 방향 2분할
+## 겹 구조: 벽·천장 조각은 두께 방향으로 여러 겹이다 (전체 두께는 WALL_THICKNESS / SLAB_THICKNESS 그대로).
+## 겹마다 HP(layer_hp)·철거량·자원을 겹 수로 나눠, 한 자리의 총량은 1겹일 때와 같다.
+## 범위 타격은 보는 쪽에서 드러난 겹에만 들어가고, 겹을 깨고 남은 피해는 바로 뒤 겹으로 넘어간다 (Destructible).
+const LAYERED_MATERIALS := ["ceiling", "wall"]   # 겹으로 나누는 재질 (문·창은 1겹)
+const CEILING_LAYERS := 3
+const EXTERIOR_WALL_LAYERS := 3   # 건물 바깥·계단홀에 닿는 벽
+const INTERIOR_WALL_LAYERS := 2   # 세대 안 칸막이벽
 const ELEVATOR_SPEED := 10.0       # 엘리베이터 속도 (m/s). 1층 → 35층 약 10.5초 (작업 시작 시에는 작업층으로 바로 이동하므로 출근 이동에는 안 씀)
 const PIECE_HP := 10
 ## 재질별 조각 HP (없으면 PIECE_HP). 문은 쉽게 깨지게
@@ -310,3 +317,12 @@ static func reroll_cost(reroll_index: int) -> Dictionary:
 ## 재질별 조각 HP
 static func piece_hp(mat_id: String) -> int:
 	return int(PIECE_HP_BY_MATERIAL.get(mat_id, PIECE_HP))
+
+
+## 겹 조각 HP: 재질 HP 를 겹 수로 나누고 나머지는 바깥 겹(0번)부터 1씩 더한다. 합 = piece_hp (예: 10 → 4/3/3).
+static func layer_hp(mat_id: String, layer: int, layers: int) -> int:
+	var total := piece_hp(mat_id)
+	if layers <= 1:
+		return total
+	@warning_ignore("integer_division")
+	return maxi(1, total / layers + (1 if layer < total % layers else 0))

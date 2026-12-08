@@ -6,6 +6,8 @@
 //   top faces    -> top_* set    (floor finish: slab top = floor of the storey above)
 //   bottom faces -> bottom_* set (ceiling finish: slab bottom = ceiling of this storey)
 // With top_bottom_enabled = false every face uses the side set.
+// face_enabled: faces whose normal points along face_dir use the face_* set instead
+// (one finished side of a layered wall piece; the other faces keep the side set).
 //
 // Walls: the albedo alpha is a paint mask (1 = painted, may be tinted; 0 = bare material).
 // The wall colour is split at dado_height above each floor (floor_height / floor_offset),
@@ -51,6 +53,15 @@ uniform sampler2D bottom_orm : hint_default_white, filter_linear_mipmap_anisotro
 uniform vec2 bottom_tile = vec2(2.4, 2.4);
 uniform vec4 bottom_tint : source_color = vec4(1.0);
 
+group_uniforms face;
+uniform bool face_enabled = false;
+uniform vec3 face_dir = vec3(0.0, 0.0, 1.0);
+uniform sampler2D face_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D face_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D face_orm : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform vec2 face_tile = vec2(2.8, 3.075);
+uniform vec4 face_tint : source_color = vec4(1.0);
+
 group_uniforms wear;
 uniform float normal_strength = 1.0;
 uniform sampler2D grime_map : hint_default_white, filter_linear_mipmap, repeat_enable;
@@ -79,7 +90,7 @@ void fragment() {
 	vec3 an = abs(n);
 	// Projection: planar coordinates in meters (u right, v up as seen facing the surface)
 	// and the matching world tangent frame.
-	int kind = 0; // 0 side, 1 top, 2 bottom
+	int kind = 0; // 0 side, 1 top, 2 bottom, 3 face
 	vec2 p;
 	vec3 t_axis;
 	vec3 b_axis;
@@ -103,6 +114,9 @@ void fragment() {
 	if (!top_bottom_enabled) {
 		kind = 0;
 	}
+	if (face_enabled && dot(n, face_dir) > 0.5) {
+		kind = 3;
+	}
 
 	vec4 alb;
 	vec3 nrm_c;
@@ -120,6 +134,12 @@ void fragment() {
 		nrm_c = texture(bottom_normal, uv).rgb;
 		orm = texture(bottom_orm, uv).rgb;
 		tint = bottom_tint;
+	} else if (kind == 3) {
+		vec2 uv = vec2(p.x / face_tile.x, -p.y / face_tile.y);
+		alb = texture(face_albedo, uv);
+		nrm_c = texture(face_normal, uv).rgb;
+		orm = texture(face_orm, uv).rgb;
+		tint = face_tint;
 	} else {
 		vec2 uv = vec2(p.x / side_tile.x, -p.y / side_tile.y);
 		alb = texture(side_albedo, uv);
@@ -129,7 +149,9 @@ void fragment() {
 	}
 
 	float h = mod(v_wpos.y - floor_offset, floor_height);
-	float is_side = kind == 0 && an.y < 0.5 ? 1.0 : 0.0;
+	// Dado / baseboard belong to the finish: the face set when it is enabled, else the side set.
+	int finish_kind = face_enabled ? 3 : 0;
+	float is_side = kind == finish_kind && an.y < 0.5 ? 1.0 : 0.0;
 	if (dado_enabled && is_side > 0.5) {
 		float aa = fwidth(h) * 1.5;
 		float lower = 1.0 - smoothstep(dado_height - aa, dado_height + aa, h);
@@ -145,7 +167,7 @@ void fragment() {
 		orm.g = mix(orm.g, 0.45, bb);
 	}
 
-	vec2 gp = kind == 0 ? vec2(p.x, v_wpos.y) : v_wpos.xz;
+	vec2 gp = (kind == 0 || kind == 3) ? vec2(p.x, v_wpos.y) : v_wpos.xz;
 	float g = texture(grime_map, gp / grime_scale).r;
 	col *= 1.0 + (g - 0.5) * 2.0 * grime_strength;
 

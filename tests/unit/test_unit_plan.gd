@@ -215,10 +215,23 @@ func test_v3_save_keeps_floor_drops_single_unit_ids() -> void:
 	GameState.reset_new_game()
 
 
+func test_v4_save_marks_all_layers_of_broken_pieces() -> void:
+	var d := GameState.to_dict()
+	d["version"] = 4
+	d["current_floor"] = 30
+	d["destroyed_ids"] = ["f30_A_w_0_0_0", "f30_B_c_0_1_1"]
+	GameState.from_dict(d)
+	assert_eq(GameState.current_floor, 30, "층 진행 유지")
+	for layer in Balance.CEILING_LAYERS:
+		assert_true(GameState.destroyed_ids.has("f30_A_w_0_0_0_%d" % layer), "부서진 벽 자리의 겹 %d" % layer)
+		assert_true(GameState.destroyed_ids.has("f30_B_c_0_1_1_%d" % layer), "부서진 천장 자리의 겹 %d" % layer)
+	GameState.reset_new_game()
+
+
 func test_current_save_keeps_piece_ids() -> void:
 	var d := GameState.to_dict()
 	d["current_floor"] = 30
-	d["destroyed_ids"] = ["f30_A_w_0_0_0", "f30_B_c_0_1_1"]
+	d["destroyed_ids"] = ["f30_A_w_0_0_0_2", "f30_B_c_0_1_1_0"]
 	GameState.from_dict(d)
 	assert_eq(GameState.destroyed_ids.size(), 2, "현재 버전 세이브는 파괴 기록 유지")
 	GameState.reset_new_game()

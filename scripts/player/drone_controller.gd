@@ -88,8 +88,8 @@ func _add_drone(cutter: bool) -> void:
 func _drone_strike(i: int) -> void:
 	if GameState.energy <= 0.0:
 		return
-	var candidates := AttackController.query_pieces(_player, _player.global_position + Vector3(0, 1.2, 0),
-		GameState.stat("drone_range"))
+	var eye := _player.global_position + Vector3(0, 1.2, 0)
+	var candidates := AttackController.query_pieces(_player, eye, GameState.stat("drone_range"), 64, eye)
 	if candidates.is_empty():
 		return
 	var target: Destructible = candidates[GameState.rng.randi_range(0, candidates.size() - 1)]

@@ -3,7 +3,9 @@ extends Node
 ## 월드(씬)는 이 상태를 읽어 구성되고, 변경은 반드시 이 API를 통한다.
 
 const DEFAULT_SAVE_PATH := "user://save.json"
-const SAVE_VERSION := 4  # 2: 32평형 평면(UnitPlanDB)으로 조각 id 체계 변경, 3: 6층 → 35층, 4: 계단식 2세대/층(조각 id 에 세대 추가)
+const SAVE_VERSION := 5  # 2: 32평형 평면(UnitPlanDB)으로 조각 id 체계 변경, 3: 6층 → 35층, 4: 계단식 2세대/층(조각 id 에 세대 추가), 5: 벽·천장 겹 구조(조각 id 끝에 겹 번호)
+## v4 조각 하나 → v5 겹 조각 id 로 옮길 때 붙일 겹 번호 수 (가장 많은 겹 수. 없는 겹 id 는 무시된다)
+const V4_LAYER_SUFFIXES := 3
 const LEGACY_FLOOR_COUNT := 6  # v2 이하 세이브의 층수
 
 var save_path := DEFAULT_SAVE_PATH  # 테스트에서 교체 가능
@@ -420,6 +422,13 @@ func from_dict(d: Dictionary) -> void:
 	# v3 이하는 1세대/층 평면의 조각 id → 현재 층을 온전한 상태로 다시 시작 (층 진행은 유지)
 	if version < 4:
 		destroyed_ids = {}
+	# v4 는 겹 구조 이전 → 부서진 자리의 모든 겹을 부서진 것으로 옮긴다 (현재 층 진행 유지)
+	if version == 4:
+		var layered := {}
+		for id: String in destroyed_ids:
+			for layer in V4_LAYER_SUFFIXES:
+				layered["%s_%d" % [id, layer]] = true
+		destroyed_ids = layered
 	lore_read.assign(d.get("lore_read", []))
 	hints_seen.assign(d.get("hints_seen", []))
 	building_done = bool(d.get("building_done", false))

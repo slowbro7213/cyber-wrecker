@@ -77,7 +77,7 @@
 autoload/      EventBus(시그널 허브), GameState(영속 상태·규칙·저장)  ← 로드 순서: EventBus → GameState
 scripts/core/  Balance(수치), StatBlock(스탯 계산), Combat(피해/드랍), Overclock(오버클럭 발동 규칙)  ← 순수 로직, 노드 비의존
 scripts/data/  *DB — 정적 데이터 정의 (무기/스킬/카드/상점/기록물/대사/힌트/엔딩/동 평면 BuildingPlanDB/세대 평면 UnitPlanDB/조각 키트 메쉬 InteriorModelDB)
-scripts/world/ Building, BuildingCore, Elevator, ClickPanel, StaticGeo, Destructible, InteriorDressing, Pickup, LoreItem, Fx, AdjutantNpc, Fabricator
+scripts/world/ Building, BuildingCore, Elevator, ClickPanel, StaticGeo, Destructible, SurfaceMaterials, InteriorDressing, Pickup, LoreItem, Fx, AdjutantNpc, Fabricator
 scripts/player/Player, AttackController, DroneController, OverclockController
 scripts/ui/    Hud, Crosshair, CampMenu, StatusPopup, ItemCard, SkillTreeView, SkillTreeGraph, SkillTooltip, WeaponCraftMenu, DayReportPopup, CardPicker, TextPopup, UiKit
 scripts/main.gd 하루 사이클 상태 머신 + 씬 조립
@@ -247,11 +247,12 @@ _private 메서드
 - 공격과 드론은 **`GameState.current_floor`에 속한 조각만** 대상으로 한다. 발밑 슬래브는 아래층 천장이다.
 - `destroyed_ids`에는 현재 층 것만 저장한다. 철거가 끝난 윗층은 아예 생성하지 않는다.
 - 35층 전체를 조각으로 만들지 않는다. 조각은 현재 층과 아래층만 만들고(`Building.LIVE_FLOORS`), 그 아래는 외피(`_shell`)다. 층을 내려갈 때 `_stream_floors()`가 다음 층을 만든다. 모든 층의 조각이 있다고 가정하는 코드(`_alive[f]` 직접 접근 등)를 쓰지 않는다. `built_floors()`로 확인한다.
-- 조각 id(`f{층}_{세대}_c_{사각형}_{x}_{z}`, `f{층}_{세대}_w_{벽}_{열}_{행}`)는 평면이 결정론적이라는 전제로 저장된다. **`BuildingPlanDB.UNITS`(순서·offset·mirror), `UnitPlanDB` 각 유형의 footprint/walls 순서나 개구부, `Building`의 분할 규칙(`CEILING_TILE_MAX`, `WALL_SEG_MAX`, 세로 구성)을 바꾸면 기존 세이브와 호환되지 않으므로** `SAVE_VERSION`을 올리고 `GameState.from_dict`에 마이그레이션을 넣는다 (v1→v2: 파괴 기록만 버리고 층 진행은 유지, v2→v3: 6층 → 35층으로 철거한 층 수를 유지한 채 층 번호와 조각 id를 옮김, v3→v4: 1세대 → 2세대, 파괴 기록만 버림).
+- 조각 id(`f{층}_{세대}_c_{사각형}_{x}_{z}_{겹}`, `f{층}_{세대}_w_{벽}_{열}_{행}_{겹}`)는 평면이 결정론적이라는 전제로 저장된다. **`BuildingPlanDB.UNITS`(순서·offset·mirror), `UnitPlanDB` 각 유형의 footprint/walls 순서나 개구부, `Building`의 분할 규칙(`CEILING_TILE_MAX`, `WALL_SEG_MAX`, 세로 구성, 겹 수 `CEILING_LAYERS`/`EXTERIOR_WALL_LAYERS`/`INTERIOR_WALL_LAYERS`)을 바꾸면 기존 세이브와 호환되지 않으므로** `SAVE_VERSION`을 올리고 `GameState.from_dict`에 마이그레이션을 넣는다 (v1→v2: 파괴 기록만 버리고 층 진행은 유지, v2→v3: 6층 → 35층으로 철거한 층 수를 유지한 채 층 번호와 조각 id를 옮김, v3→v4: 1세대 → 2세대, 파괴 기록만 버림, v4→v5: 겹 구조, 부서진 조각 id 마다 겹 번호 `_0`~`_2` 를 붙여 모든 겹을 부서진 것으로 옮김).
 - 세대 평면 유형(32평형, 판상형 `flat` / 타워형 ㄴ자 `tower_l`, 도면 천장고 2.3m)은 `UnitPlanDB.TYPES`에 데이터로 둔다. 평면 수치는 **도면 좌표(실제 치수)** 이고 월드 = 도면 × `Balance.PLAN_SCALE`(세로는 `HEIGHT_SCALE`)이다. 월드 좌표는 `BuildingPlanDB`의 배율 적용 함수(`to_world`, `hall()`, `shaft()`, `stair()`, `core_walls()`, `hall_spawn()` 등)로만 얻는다. 분할 기준(`CEILING_TILE_MAX`, `WALL_SEG_MAX`)도 같은 배율이라 배율 변경은 조각 id를 바꾸지 않지만, 1타당 조각 수가 바뀌므로 §8 절차(calibrate + summary)를 따른다. 벽은 세대 로컬 축 정렬 중심선 `a→b`(a<b)이고, 개구부는 `at`(축 좌표)·`w`·`type`(door/window/sliding)으로 적는다. 동 배치(세대 offset/mirror_x, 코어 홀·샤프트·계단실, 코어 벽)는 `BuildingPlanDB`에 둔다. 세대 좌표 → 건물 좌표 변환은 `BuildingPlanDB.to_world`/`unit_walls`만 쓴다. 실(rooms)과 기록물(`unit` + 세대 로컬 `pos`)은 평면 안이어야 하고, 두 현관문은 계단홀로 나야 하며, 세대·코어는 겹치지 않아야 한다 (`tests/unit/test_unit_plan.gd`가 검증).
 - 코어(`BuildingCore`)는 파괴되지 않는 WORLD 구조이고 1층~작업층만 있다. 계단은 경사로 충돌(40° 미만) + 시각용 단이다. 엘리베이터 정지층은 1층과 작업층뿐이고, 승강장 문은 카가 서 있을 때만 열린다.
 - **건물 밖으로 나가는 것은 원천 차단한다.** 작업층 외곽선(`BuildingPlanDB.outline()`, 세대+코어 직사각형 합집합의 경계) 바로 바깥에 보이지 않는 벽(`BuildingCore._boundary`, WORLD)을 둔다. 외벽 조각보다 바깥이라 조준 레이는 조각에 먼저 닿는다. 평면을 바꾸면 외곽선도 자동으로 따라간다.
 - 조각 HP는 재질별이다(`Balance.piece_hp`, 문 5 / 나머지 10).
+- **벽·천장은 겹 구조다.** 천장·외벽(건물 바깥 또는 계단홀에 닿는 벽) 3겹, 세대 안 칸막이벽 2겹, 문·창은 1겹이고 전체 두께는 그대로다. 겹은 같은 자리의 묶음(`stack`)을 공유한다. 겹 HP는 `Balance.layer_hp`(10 → 4/3/3, 5/5)이고, 철거량·자원은 `Destructible.share`(1/겹 수)를 곱해 한 자리의 총량이 1겹일 때와 같다. 범위 질의(`query_pieces`의 `viewpoint`)는 보는 쪽에서 드러난 겹만 돌려주고(`Destructible.is_exposed_from`), 겹을 깨고 남은 피해는 바로 뒤 겹으로 넘어간다(`Destructible._apply_damage`, 피해 숫자는 처음 맞은 조각에서 한 번만). 공격·드론·충격파·약점 연쇄는 모두 viewpoint를 넘긴다. 겹 표면은 `Building.WALL_SKINS`/`CEILING_SKINS` → `SurfaceMaterials`(interior_surface 셰이더의 face 세트: 한 방향 면만 마감).
 - 피해량은 정수다 (`Combat.roll_hit`). 기본 피해가 0보다 크면 최소 1이다.
 - 충돌 레이어(`Layers`): 1 = `WORLD`, 2 = `DESTRUCTIBLE`, 3(값 4) = `PLAYER`, 4(값 8) = `CLICKABLE`. 좌클릭 대상의 규약은 `CLICKABLE` 레이어 + `click()` + `click_prompt()`이다 (예: `AdjutantNpc`, `Fabricator`).
 - 좌클릭 입력은 `Player.try_click()`에서 처리한다. 헤드리스 환경에서는 마우스를 캡처할 수 없으므로, 테스트에서는 `try_click()`을 직접 호출한다.

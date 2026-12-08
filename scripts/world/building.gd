@@ -14,6 +14,17 @@ signal floor_cleared(floor_index: int)
 ## 조각으로 생성해 두는 층 수 (현재 층 + 아래층)
 const LIVE_FLOORS := 2
 
+## 벽 종류별 겹 표면 (바깥 겹 → 안쪽 겹). [skin, 마감 면 방향] — 방향 -1 = 바깥쪽, +1 = 안쪽, 0 = 없음.
+## 겹 수는 Balance.EXTERIOR_WALL_LAYERS / INTERIOR_WALL_LAYERS 와 같아야 한다 (test_layered_pieces 검증).
+## exterior: 건물 바깥에 닿는 벽 / core: 계단홀·코어에 닿는 벽 (홀 쪽은 맨벽) / interior: 세대 안 칸막이벽
+const WALL_SKINS := {
+	"exterior": [["facade", -1], ["bare_wall", 0], ["finish", 1]],
+	"core": [["bare_wall", 0], ["bare_wall", 0], ["finish", 1]],
+	"interior": [["finish", -1], ["finish", 1]],
+}
+## 천장 슬래브 겹 표면 (위 → 아래). 겹 수 = Balance.CEILING_LAYERS
+const CEILING_SKINS := ["slab_floor", "slab_bare", "slab_ceiling"]
+
 const MAT_COLORS := {
 	"ceiling": Color(0.72, 0.71, 0.68),
 	"wall": Color(0.78, 0.74, 0.66),
@@ -28,6 +39,7 @@ var _meshes := {}
 var _shapes := {}
 var _materials := {}
 var _damaged_materials := {}
+var _surfaces := SurfaceMaterials.new()
 var _flash_material: StandardMaterial3D
 var _weak_material: StandardMaterial3D
 var _weak_mesh: SphereMesh
@@ -180,26 +192,30 @@ func _build_floor(f: int) -> void:
 	_totals[f] = 0
 	_spawn_lore(f)
 	var y0 := floor_surface_y(f)
-	var slab_y := y0 + Balance.CEILING_HEIGHT + Balance.SLAB_THICKNESS * 0.5
+	var stacks := {}   # 겹 묶음 key -> Array[Destructible] (같은 자리의 겹끼리 공유)
 	for piece in ceiling_layout():
 		var r: Rect2 = piece["rect"]
 		var c := r.get_center()
-		_add_piece(f, "f%d_%s" % [f, piece["key"]], "ceiling", Vector3(c.x, slab_y, c.y),
-			Vector3(r.size.x, Balance.SLAB_THICKNESS, r.size.y))
+		var y := y0 + Balance.CEILING_HEIGHT + (float(piece["y0"]) + float(piece["y1"])) * 0.5
+		_add_piece(f, piece, Vector3(c.x, y, c.y),
+			Vector3(r.size.x, float(piece["y1"]) - float(piece["y0"]), r.size.y), Vector3.DOWN, stacks)
 	for entry in wall_layout():
 		var along: float = entry["len"]
+		var thick: float = entry["thick"]
 		var on_x: bool = entry["on_x"]
 		var h: float = entry["y1"] - entry["y0"]
 		var c: Vector2 = entry["center"]
-		var box := Vector3(along, h, Balance.WALL_THICKNESS) if on_x else Vector3(Balance.WALL_THICKNESS, h, along)
-		var piece := _add_piece(f, "f%d_%s" % [f, entry["key"]], entry["mat"],
-			Vector3(c.x, y0 + (entry["y0"] + entry["y1"]) * 0.5, c.y), box)
+		var axis: Vector2 = entry["axis"]
+		var box := Vector3(along, h, thick) if on_x else Vector3(thick, h, along)
+		var piece := _add_piece(f, entry, Vector3(c.x, y0 + (entry["y0"] + entry["y1"]) * 0.5, c.y), box,
+			Vector3(axis.x, 0.0, axis.y), stacks)
 		if piece != null:
 			InteriorDressing.dress_wall_piece(piece, entry)
 
 
-## 천장 슬래브 타일 목록 (층과 무관한 평면 정보, 건물 좌표). key = "세대_c_사각형_x_z" (조각 id 접미사).
-## 세대마다 각 직사각형을 CEILING_TILE_MAX 이하의 균등 타일로 나눈다.
+## 천장 슬래브 조각 목록 (층과 무관한 평면 정보, 건물 좌표). key = "세대_c_사각형_x_z_겹" (조각 id 접미사).
+## 세대마다 각 직사각형을 CEILING_TILE_MAX 이하의 균등 타일로 나누고, 타일마다 두께 방향으로 CEILING_LAYERS 겹
+## (0 = 맨 위, 위층 바닥 쪽). y0/y1 은 슬래브 아랫면(= 천장고) 기준 높이. stack = 같은 타일의 겹끼리 같은 값.
 static func ceiling_layout() -> Array:
 	var out := []
 	for unit: Dictionary in BuildingPlanDB.UNITS:
@@ -211,14 +227,23 @@ static func ceiling_layout() -> Array:
 			var t := Vector2(r.size.x / nx, r.size.y / nz)
 			for ix in nx:
 				for iz in nz:
-					out.append({"key": "%s_c_%d_%d_%d" % [unit["id"], ri, ix, iz], "unit": unit["id"],
-						"rect": Rect2(r.position + Vector2(t.x * ix, t.y * iz), t)})
+					var stack := "%s_c_%d_%d_%d" % [unit["id"], ri, ix, iz]
+					var rect := Rect2(r.position + Vector2(t.x * ix, t.y * iz), t)
+					var n := Balance.CEILING_LAYERS
+					var lt := Balance.SLAB_THICKNESS / n
+					for layer in n:
+						out.append({"key": "%s_%d" % [stack, layer], "stack": stack, "unit": unit["id"],
+							"mat": "ceiling", "rect": rect, "layer": layer, "layers": n,
+							"y0": Balance.SLAB_THICKNESS - lt * (layer + 1), "y1": Balance.SLAB_THICKNESS - lt * layer,
+							"skin": CEILING_SKINS[layer], "face_dir": Vector3.ZERO})
 	return out
 
 
 ## 벽 조각 목록 (층과 무관한 평면 정보, 건물 좌표).
 ## 벽 선분을 [솔리드 구간 | 개구부] 로 자르고, 각 구간을 WALL_SEG_MAX 이하 폭의 열로 나눈 뒤
-## 열마다 세로 구성(_vertical_profile)으로 조각을 만든다. key = "세대_w_벽_열_행".
+## 열마다 세로 구성(_vertical_profile)으로 조각을 만든다. 벽 재질 조각은 두께 방향으로 겹을 나눈다
+## (벽 종류 _classify_wall, 겹 0 = 바깥쪽). key = "세대_w_벽_열_행_겹", stack = 겹 번호를 뺀 key.
+## axis: 겹 0 → 마지막 겹 방향 (건물 xz), thick: 겹 두께, center: 겹 중심.
 ## span = 그 열의 구간 종류("solid" 또는 개구부 type). 문·창 메쉬 선택에 쓴다 (InteriorDressing).
 static func wall_layout() -> Array:
 	var out := []
@@ -237,6 +262,10 @@ static func _append_unit_walls(out: Array, unit: Dictionary) -> void:
 		var s0 := a.x if on_x else a.y
 		var s1 := b.x if on_x else b.y
 		var fixed := a.y if on_x else a.x
+		var cls := _classify_wall(unit, a, b, on_x)
+		var kind: String = cls["kind"]
+		var axis: Vector2 = cls["axis"]
+		var skins: Array = WALL_SKINS[kind]
 		var col := 0
 		for span in split_spans(s0, s1, wall["openings"]):
 			var span_len: float = span["s1"] - span["s0"]
@@ -248,10 +277,49 @@ static func _append_unit_walls(out: Array, unit: Dictionary) -> void:
 				var profile := _vertical_profile(span["type"])
 				for row in profile.size():
 					var part: Array = profile[row]
-					out.append({"key": "%s_w_%d_%d_%d" % [unit["id"], wi, col, row], "unit": unit["id"], "mat": part[0],
-						"y0": part[1], "y1": part[2], "center": center, "len": w, "on_x": on_x,
-						"span": span["type"]})
+					var stack := "%s_w_%d_%d_%d" % [unit["id"], wi, col, row]
+					var base := {"stack": stack, "unit": unit["id"], "mat": part[0], "y0": part[1], "y1": part[2],
+						"len": w, "on_x": on_x, "axis": axis, "kind": kind, "span": span["type"]}
+					var nl := skins.size() if Balance.LAYERED_MATERIALS.has(part[0]) else 1
+					var lt := Balance.WALL_THICKNESS / nl
+					for layer in nl:
+						var e := base.duplicate()
+						e["key"] = "%s_%d" % [stack, layer]
+						e["layer"] = layer
+						e["layers"] = nl
+						e["thick"] = lt
+						e["center"] = center + axis * (-Balance.WALL_THICKNESS * 0.5 + lt * (layer + 0.5))
+						var skin: Array = skins[layer] if nl > 1 else ["", 0]
+						e["skin"] = skin[0]
+						e["face_dir"] = Vector3(axis.x, 0.0, axis.y) * float(skin[1])
+						out.append(e)
 				col += 1
+
+
+## 벽 종류와 겹 축. 벽 중심선 양옆을 세대 바닥 안/밖으로 판정한다.
+## 한쪽만 세대 안 → 바깥쪽이 계단홀·코어면 "core", 아니면 "exterior" (axis = 바깥 → 세대 안).
+## 양쪽 다 세대 안 → "interior" (axis = 벽 법선 +방향).
+static func _classify_wall(unit: Dictionary, a: Vector2, b: Vector2, on_x: bool) -> Dictionary:
+	var normal := Vector2(0, 1) if on_x else Vector2(1, 0)
+	var rects := BuildingPlanDB.unit_footprint(unit)
+	var mid := (a + b) * 0.5
+	var probe := Balance.WALL_THICKNESS * 1.25
+	var in_pos := _in_rects(rects, mid + normal * probe)
+	var in_neg := _in_rects(rects, mid - normal * probe)
+	if in_pos and in_neg:
+		return {"kind": "interior", "axis": normal}
+	var inward := normal if in_pos else -normal
+	var core_rects: Array[Rect2] = [BuildingPlanDB.shaft(), BuildingPlanDB.stair()]
+	core_rects.append_array(BuildingPlanDB.hall())
+	var kind := "core" if _in_rects(core_rects, mid - inward * probe) else "exterior"
+	return {"kind": kind, "axis": inward}
+
+
+static func _in_rects(rects: Array[Rect2], p: Vector2) -> bool:
+	for r in rects:
+		if r.has_point(p):
+			return true
+	return false
 
 
 ## 벽 선분 [s0, s1] 을 개구부 기준으로 구간 분할. type "solid" 또는 개구부 type. (BuildingCore 도 사용)
@@ -291,13 +359,29 @@ static func _vertical_profile(type: String) -> Array:
 
 
 ## 조각을 만든다. 이미 파괴된 조각이면 만들지 않고 null 을 돌려준다.
-func _add_piece(f: int, id: String, mat_id: String, pos: Vector3, box_size: Vector3) -> Destructible:
+## entry: ceiling_layout / wall_layout 항목. axis: 겹 0 → 마지막 겹 방향 (월드). stacks: 층 안에서 겹 묶음 공유용.
+func _add_piece(f: int, entry: Dictionary, pos: Vector3, box_size: Vector3, axis: Vector3,
+		stacks: Dictionary) -> Destructible:
 	_totals[f] = int(_totals[f]) + 1
+	var id := "f%d_%s" % [f, entry["key"]]
 	if f == GameState.current_floor and GameState.destroyed_ids.has(id):
 		return null
+	var mat_id: String = entry["mat"]
+	var skin: String = entry["skin"]
+	var face_dir: Vector3 = entry["face_dir"]
+	var mat: Material = _materials[mat_id] if skin.is_empty() else _surfaces.get_material(skin, face_dir, false)
+	var dmg: Material = _damaged_materials[mat_id] if skin.is_empty() else _surfaces.get_material(skin, face_dir, true)
 	var piece := Destructible.new()
 	piece.setup(id, f, mat_id, box_size, _get_mesh(box_size), _get_shape(box_size),
-		_materials[mat_id], _damaged_materials[mat_id], _flash_material, _weak_material, _weak_mesh)
+		mat, dmg, _flash_material, _weak_material, _weak_mesh)
+	var layers := int(entry["layers"])
+	if layers > 1:
+		var stack_key: String = entry["stack"]
+		if not stacks.has(stack_key):
+			var arr: Array[Destructible] = []
+			stacks[stack_key] = arr
+		var layer := int(entry["layer"])
+		piece.set_layer(stacks[stack_key], layer, axis, Balance.layer_hp(mat_id, layer, layers), 1.0 / layers)
 	piece.position = pos
 	add_child(piece)
 	piece.broken.connect(_on_piece_broken)
@@ -341,7 +425,7 @@ func _on_piece_broken(piece: Destructible, with_drops: bool) -> void:
 	_alive[f].erase(piece)
 	if f == GameState.current_floor:
 		GameState.mark_destroyed(piece.piece_id, piece.material_id)
-	var demo: float = Balance.DEMOLITION_PER_PIECE.get(piece.material_id, 1.0)
+	var demo: float = Balance.DEMOLITION_PER_PIECE.get(piece.material_id, 1.0) * piece.share
 	if not with_drops:
 		demo *= Balance.COLLAPSE_DEMOLITION_RATIO
 	GameState.add_demolition(demo)
@@ -354,7 +438,7 @@ func _on_piece_broken(piece: Destructible, with_drops: bool) -> void:
 			Fx.luck_text(fx_parent, piece.global_position, luck)
 			EventBus.luck_triggered.emit(piece.global_position, luck)
 		var drops := Combat.roll_drops(piece.material_id, GameState.harvestable(),
-			GameState.stat("resource_yield") * luck, GameState.rng,
+			GameState.stat("resource_yield") * luck * piece.share, GameState.rng,
 			Combat.drop_bonuses(GameState.stats, piece.kill_drop_bonus()))
 		for res_id in drops:
 			var pk := Pickup.new()

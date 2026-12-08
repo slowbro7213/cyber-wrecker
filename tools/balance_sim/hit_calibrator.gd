@@ -2,7 +2,7 @@ class_name HitCalibrator
 extends RefCounted
 ## 1타당 함께 맞는 조각 수 실측 → ProgressionSim.PIECES_PER_HIT 갱신용.
 ## 실제 Building(현재 평면)을 만들고, 현재 층의 벽/천장 표면 위 무작위 조준점에서
-## AttackController.query_pieces(실제 공격과 같은 질의)로 맞는 조각 수를 센다. 물리 프레임이 필요하므로 await 로 호출한다.
+## AttackController.query_pieces(실제 공격과 같은 질의, 세대 안 시점에서 드러난 겹만)로 맞는 조각 수를 센다. 물리 프레임이 필요하므로 await 로 호출한다.
 
 const DEFAULT_RADII := [0.3, 0.4, 0.5, 0.75, 1.0, 1.5]
 ## 충격파 반지름(공격 반경 × 배율) 후보 → ProgressionSim.SHOCKWAVE_PIECES
@@ -36,20 +36,38 @@ static func _sample(host: Node3D, pieces: Array, radius: float, samples: int, rn
 		max_results: int) -> Array:
 	var total := 0
 	var mx := 0
-	for i in samples:
+	var rooms := BuildingPlanDB.footprint()
+	var done := 0
+	var tries := 0
+	while done < samples and tries < samples * 50:
+		tries += 1
 		var p: Destructible = pieces[rng.randi() % pieces.size()]
 		var sz := p.size
 		var off := Vector3(rng.randf_range(-0.5, 0.5) * sz.x, rng.randf_range(-0.5, 0.5) * sz.y, rng.randf_range(-0.5, 0.5) * sz.z)
-		if ceiling:
-			off.y = -sz.y * 0.5          # 천장 아랫면
-		elif sz.x < sz.z:
-			off.x = sz.x * 0.5           # z 방향 벽의 표면
-		else:
-			off.z = sz.z * 0.5           # x 방향 벽의 표면
-		var n := AttackController.query_pieces(host, p.global_position + off, radius, max_results).size()
-		total += n
-		mx = maxi(mx, n)
-	return [float(total) / samples, mx]
+		var n := Vector3.DOWN                        # 천장 아랫면
+		if not ceiling:
+			var side := 1.0 if rng.randf() < 0.5 else -1.0
+			n = Vector3(side, 0, 0) if sz.x < sz.z else Vector3(0, 0, side)   # 벽 두께 방향의 한쪽 면
+		off -= off * n.abs()
+		off += n * (sz * n.abs()).length() * 0.5
+		var point := p.global_position + off
+		# 실제 플레이처럼 세대 안(바닥 위 눈높이 근처)에서 드러난 겹을 조준한 경우만 센다
+		var eye := point + n * 1.5
+		var eye_local := eye - host.global_position
+		if not _in_rects(rooms, Vector2(eye_local.x, eye_local.z)) or not p.is_exposed_from(eye):
+			continue
+		var hit := AttackController.query_pieces(host, point, radius, max_results, eye).size()
+		total += hit
+		mx = maxi(mx, hit)
+		done += 1
+	return [float(total) / maxi(1, done), mx]
+
+
+static func _in_rects(rects: Array[Rect2], p: Vector2) -> bool:
+	for r in rects:
+		if r.has_point(p):
+			return true
+	return false
 
 
 ## PIECES_PER_HIT / SHOCKWAVE_PIECES 에 붙여 넣을 형식 (벽 평균 기준)

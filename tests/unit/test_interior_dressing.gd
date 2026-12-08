@@ -82,13 +82,22 @@ func test_damage_swaps_glass_to_cracked() -> void:
 
 
 func test_crown_molding_on_room_faces_of_top_row() -> void:
+	# 겹 구조: 실내면마다 내장 마감 겹 하나에만 붙는다 → 같은 자리(stack)의 겹을 모두 합쳐 센다
 	var crown := InteriorDressing.mesh(InteriorModelDB.CROWN_MOLDING)
 	var top := func(e: Dictionary) -> bool: return is_equal_approx(float(e["y1"]), Balance.CEILING_HEIGHT)
-	var outer := _find(func(e: Dictionary) -> bool:
-		return (top.call(e) and InteriorDressing.room_sides(e["center"], e["on_x"]).size() == 1))
-	var inner := _find(func(e: Dictionary) -> bool:
-		return (top.call(e) and InteriorDressing.room_sides(e["center"], e["on_x"]).size() == 2))
-	assert_eq(_meshes_of(_make_piece(outer)).count(crown), 1, "외벽은 실내 쪽 한 면만")
-	assert_eq(_meshes_of(_make_piece(inner)).count(crown), 2, "내벽은 양면")
-	var low := _find(func(e: Dictionary) -> bool: return not top.call(e))
-	assert_eq(_meshes_of(_make_piece(low)).count(crown), 0, "아랫줄 조각에는 몰딩이 없다")
+	var outer := _find(func(e: Dictionary) -> bool: return top.call(e) and e["kind"] == "exterior")
+	var inner := _find(func(e: Dictionary) -> bool: return top.call(e) and e["kind"] == "interior")
+	assert_eq(_stack_count(outer["stack"], crown), 1, "외벽은 실내 쪽 한 면만")
+	assert_eq(_stack_count(inner["stack"], crown), 2, "내벽은 양면")
+	var low := _find(func(e: Dictionary) -> bool: return not top.call(e) and e["mat"] == "wall")
+	assert_eq(_stack_count(low["stack"], crown), 0, "아랫줄 조각에는 몰딩이 없다")
+
+
+## 같은 자리 겹 조각들에 붙은 mesh 개수 합
+func _stack_count(stack: String, mesh: Mesh) -> int:
+	var n := 0
+	for e: Dictionary in Building.wall_layout():
+		if e["stack"] == stack:
+			n += _meshes_of(_make_piece(e)).count(mesh)
+	return n
+
