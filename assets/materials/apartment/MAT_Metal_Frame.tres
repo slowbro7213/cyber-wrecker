@@ -1,0 +1,7 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[resource]
+resource_name = "MAT_Metal_Frame"
+albedo_color = Color(0.170, 0.180, 0.190, 1)
+metallic = 0.60
+roughness = 0.42

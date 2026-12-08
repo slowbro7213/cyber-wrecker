@@ -1,2 +1,41 @@
 # Normalize EOL for all files that Git considers text files.
 * text=auto eol=lf
+
+# ---------------------------------------------------------------------------
+# Git LFS — 3D 모델링 / 아트 바이너리 (AGENTS.md §9)
+# Godot 의 *.import / *.uid / *.tres / *.tscn 은 텍스트로 일반 커밋한다.
+# ---------------------------------------------------------------------------
+
+# 3D 원본·교환 포맷 (프로젝트 어디서든)
+*.blend   filter=lfs diff=lfs merge=lfs -text
+*.glb     filter=lfs diff=lfs merge=lfs -text
+*.fbx     filter=lfs diff=lfs merge=lfs -text
+*.obj     filter=lfs diff=lfs merge=lfs -text
+*.abc     filter=lfs diff=lfs merge=lfs -text
+*.usd     filter=lfs diff=lfs merge=lfs -text
+*.usdc    filter=lfs diff=lfs merge=lfs -text
+*.usdz    filter=lfs diff=lfs merge=lfs -text
+*.vox     filter=lfs diff=lfs merge=lfs -text
+
+# 텍스처 작업 원본 (프로젝트 어디서든)
+*.psd     filter=lfs diff=lfs merge=lfs -text
+*.kra     filter=lfs diff=lfs merge=lfs -text
+*.spp     filter=lfs diff=lfs merge=lfs -text
+*.sbs     filter=lfs diff=lfs merge=lfs -text
+*.sbsar   filter=lfs diff=lfs merge=lfs -text
+*.exr     filter=lfs diff=lfs merge=lfs -text
+*.hdr     filter=lfs diff=lfs merge=lfs -text
+*.tif     filter=lfs diff=lfs merge=lfs -text
+*.tiff    filter=lfs diff=lfs merge=lfs -text
+*.tga     filter=lfs diff=lfs merge=lfs -text
+
+# 에셋 폴더의 이미지·glTF 버퍼·오디오 (addons/ 등 기존 파일은 건드리지 않도록 assets/ 로 한정)
+assets/**/*.png   filter=lfs diff=lfs merge=lfs -text
+assets/**/*.jpg   filter=lfs diff=lfs merge=lfs -text
+assets/**/*.jpeg  filter=lfs diff=lfs merge=lfs -text
+assets/**/*.webp  filter=lfs diff=lfs merge=lfs -text
+assets/**/*.ktx2  filter=lfs diff=lfs merge=lfs -text
+assets/**/*.bin   filter=lfs diff=lfs merge=lfs -text
+assets/**/*.wav   filter=lfs diff=lfs merge=lfs -text
+assets/**/*.ogg   filter=lfs diff=lfs merge=lfs -text
+assets/**/*.mp3   filter=lfs diff=lfs merge=lfs -text
