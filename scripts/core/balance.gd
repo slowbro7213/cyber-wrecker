@@ -224,7 +224,7 @@ const PIECE_HP := 10
 ## 재질별 조각 HP (없으면 PIECE_HP). 문은 쉽게 깨지게
 const PIECE_HP_BY_MATERIAL := {"door": 5}
 ## 현재 층의 이 비율 이상을 부수면 나머지는 붕괴 처리되고 아래층으로 이동
-const FLOOR_CLEAR_RATIO := 0.9
+const FLOOR_CLEAR_RATIO := 0.95
 
 ## 재질별 철거량(= 스킬 경험치 획득량)
 const DEMOLITION_PER_PIECE := {
