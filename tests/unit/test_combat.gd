@@ -264,10 +264,11 @@ func test_pierce_ratio_and_amount() -> void:
 	s.recompute()
 	assert_almost_eq(Combat.pierce_ratio(s, 0), 0.10, 0.0001, "바로 뒤 겹 10%")
 	assert_eq(Combat.pierce_ratio(s, 1), 0.0, "pierce_ratio 는 바로 뒤 겹만")
-	s.add_modifiers({"add": {"pierce_deep_ratio": 0.20}})
+	s.add_modifiers(WeaponDB.get_weapon("massive_breaker")["mods"])
 	s.recompute()
-	assert_almost_eq(Combat.pierce_ratio(s, 0), 0.30, 0.0001, "바로 뒤 = 10% + 20%")
-	assert_almost_eq(Combat.pierce_ratio(s, 2), 0.20, 0.0001, "그 뒤 겹 = 뒤 모든 겹 비율")
+	assert_almost_eq(Combat.pierce_ratio(s, 0), 0.30, 0.0001, "매시브 브레이커 + 스킬: 바로 뒤 = 20% + 10%")
+	assert_almost_eq(Combat.pierce_ratio(s, 1), 0.15, 0.0001, "스킬 비율도 뒤 겹에 적용, 한 겹마다 × 0.5")
+	assert_almost_eq(Combat.pierce_ratio(s, 2), 0.075, 0.0001, "멀수록 낮다")
 	assert_eq(Combat.pierce_amount(20, 0.15), 3, "20 × 15% = 3")
 	assert_eq(Combat.pierce_amount(2, 0.10), 1, "최소 1")
 	assert_eq(Combat.pierce_amount(0, 0.5), 0, "앞 겹 피해 0 이면 관통도 0")
@@ -277,7 +278,9 @@ func test_weapon_pierce_traits() -> void:
 	var drill: Dictionary = WeaponDB.get_weapon("hammer_drill")["mods"]["add"]
 	assert_almost_eq(float(drill["pierce_ratio"]), 0.15, 0.0001, "해머드릴: 바로 뒤 겹 15%")
 	var breaker: Dictionary = WeaponDB.get_weapon("massive_breaker")["mods"]["add"]
-	assert_almost_eq(float(breaker["pierce_deep_ratio"]), 0.20, 0.0001, "매시브 브레이커: 뒤 모든 겹 20%")
+	assert_almost_eq(float(breaker["pierce_ratio"]), 0.20, 0.0001, "매시브 브레이커: 바로 뒤 20%")
+	assert_between(float(breaker["pierce_falloff"]), 0.01, 0.99, "매시브 브레이커: 뒤 모든 겹, 멀수록 낮다")
+	assert_false(drill.has("pierce_falloff"), "해머드릴: 바로 뒤 겹만")
 
 
 func test_shockwave_pierce() -> void:

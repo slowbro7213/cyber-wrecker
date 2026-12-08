@@ -260,7 +260,7 @@ func test_06a2b_pierce_damages_layers_behind() -> void:
 	_main.player.teleport(_main.building.room_point(_top, "A", "master"))
 	_main.player.head.rotation.x = deg_to_rad(85)
 	GameState.stats.add_modifiers({"add": {"damage": 1.0 - GameState.stat("damage"), "miss_chance": -2.0,
-		"pierce_deep_ratio": 1.0}})
+		"pierce_ratio": 1.0, "pierce_falloff": 1.0}})
 	GameState.stats.recompute()
 	await wait_physics_frames(10)
 	assert_true(_main.player.attack.aim_valid)

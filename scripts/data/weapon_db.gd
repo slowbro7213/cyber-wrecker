@@ -4,7 +4,9 @@ extends RefCounted
 ## TODO(기획): 요구자원(cost)은 기획서 미정 → 임시값.
 ## 빗맞을 확률은 장비마다 mods.add.miss_chance 로 더하거나 뺀다 (예: -0.03 = 3%p 감소, 기본 10%).
 ## TODO(기획): 장비별 빗맞을 확률 증감 수치 미정 → 지금은 모두 0.
-## 관통: mods.add.pierce_ratio = 맞은 겹 바로 뒤 겹에 타격 피해 × 비율, pierce_deep_ratio = 뒤에 남은 모든 겹 (Combat.pierce_ratio).
+## 관통: mods.add.pierce_ratio = 맞은 겹 바로 뒤 겹에 타격 피해 × 비율. pierce_falloff > 0 이면 뒤에 남은 모든 겹을
+## 관통하고 한 겹 멀어질 때마다 비율 × pierce_falloff (스킬로 얻은 비율에도 적용, Combat.pierce_ratio).
+## TODO(기획): 매시브 브레이커의 감쇠 배율 0.5(바로 뒤 20% → 맨 뒤 10%)는 임시값.
 ## side = true 인 무기는 곁가지(같은 티어의 대안 장비)다. 주 진행 경로(upgrade_path)에서 빠지고, 제조 목록(ORDER)에는 있다.
 
 const DEFAULT_WEAPON := "sledgehammer"
@@ -53,11 +55,12 @@ const WEAPONS := {
 		"name": "매시브 브레이커",
 		"tier": 3,
 		"side": true,
-		"desc": "구조물을 잘게 부수기보다 통째로 뜯어내는 거대 파쇄기입니다. 에너지를 많이 먹고 느리지만, 잔해에서 건지는 골재와 철근이 훨씬 많습니다. 충격이 맞은 겹 뒤의 모든 겹까지 전해집니다.",
+		"desc": "구조물을 잘게 부수기보다 통째로 뜯어내는 거대 파쇄기입니다. 에너지를 많이 먹고 느리지만, 잔해에서 건지는 골재와 철근이 훨씬 많습니다. 충격이 맞은 겹 뒤의 모든 겹까지 전해지고, 멀어질수록 약해집니다.",
 		"cost": {"aggregate": 1500, "rebar": 60},
 		"mods": {
 			"add": {"damage": 12, "attack_speed": -0.15, "attack_radius": 0.2, "attack_range": 2.0, "energy_per_attack": 3.0,
-				"drop_chance_rebar": 0.15, "miss_chance": 0.0, "pierce_deep_ratio": 0.20},
+				"drop_chance_rebar": 0.15, "miss_chance": 0.0,
+				"pierce_ratio": 0.20, "pierce_falloff": 0.5},
 			"mul": {"resource_yield": 0.5},
 		},
 		"harvest": ["aggregate", "rebar"],

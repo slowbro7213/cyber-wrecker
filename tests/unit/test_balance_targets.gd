@@ -55,12 +55,18 @@ func test_sim_uses_real_floor_model() -> void:
 
 func test_sim_models_pierce() -> void:
 	var fm := ProgressionSim.floor_model()
-	assert_between(float(fm["pierce_near"]), 0.1, 1.0, "바로 뒤 겹이 있는 비율")
-	assert_gte(float(fm["pierce_deep"]), float(fm["pierce_near"]), "뒤 겹 수 평균 ≥ 바로 뒤 비율")
+	var behind: Array = fm["pierce_behind"]
+	assert_eq(behind.size(), maxi(Balance.CEILING_LAYERS, Balance.EXTERIOR_WALL_LAYERS) - 1, "최대 뒤 겹 수")
+	assert_between(float(behind[0]), 0.1, 1.0, "바로 뒤 겹이 있는 비율")
+	assert_lt(float(behind[1]), float(behind[0]), "더 뒤 겹은 더 드물다")
 	var s := StatBlock.new()
 	s.add_modifiers({"add": {"damage": 20}})
 	s.recompute()
 	assert_eq(ProgressionSim._expected_pierce(s), 0.0, "관통 없으면 0")
 	s.add_modifiers({"add": {"pierce_ratio": 0.15}})
 	s.recompute()
-	assert_gt(ProgressionSim._expected_pierce(s), 0.0, "관통 피해가 진행 모델에 들어간다")
+	var near_only := ProgressionSim._expected_pierce(s)
+	assert_gt(near_only, 0.0, "관통 피해가 진행 모델에 들어간다")
+	s.add_modifiers({"add": {"pierce_falloff": 0.5}})
+	s.recompute()
+	assert_gt(ProgressionSim._expected_pierce(s), near_only, "감쇠 관통은 더 뒤 겹까지")
