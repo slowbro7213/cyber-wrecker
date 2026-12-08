@@ -1,0 +1,7 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[resource]
+resource_name = "MAT_Int_Conduit"
+albedo_color = Color(0.550, 0.550, 0.530, 1)
+metallic = 0.4
+roughness = 0.45

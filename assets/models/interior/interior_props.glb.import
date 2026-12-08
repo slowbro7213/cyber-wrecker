@@ -1,0 +1,173 @@
+[remap]
+
+importer="scene"
+importer_version=1
+type="PackedScene"
+uid="uid://cmm1epknl5edt"
+path="res://.godot/imported/interior_props.glb-65d1011859ffbac8875693b0658bb006.scn"
+
+[deps]
+
+source_file="res://assets/models/interior/interior_props.glb"
+dest_files=["res://.godot/imported/interior_props.glb-65d1011859ffbac8875693b0658bb006.scn"]
+
+[params]
+
+nodes/root_type=""
+nodes/root_name=""
+nodes/root_script=null
+mesh_library/use_node_names_as_mesh_names=false
+array_mesh/deduplicate_surfaces=true
+nodes/apply_root_scale=true
+nodes/root_scale=1.0
+nodes/import_as_skeleton_bones=false
+nodes/use_name_suffixes=true
+nodes/use_node_type_suffixes=true
+meshes/ensure_tangents=true
+meshes/generate_lods=true
+meshes/create_shadow_meshes=true
+meshes/light_baking=1
+meshes/lightmap_texel_size=0.2
+meshes/force_disable_compression=false
+skins/use_named_skins=true
+animation/import=true
+animation/fps=30
+animation/trimming=false
+animation/remove_immutable_tracks=true
+animation/import_rest_as_RESET=false
+import_script/path=""
+materials/extract=0
+materials/extract_format=0
+materials/extract_path=""
+_subresources={
+"materials": {
+"MAT_Int_Cable": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/materials/interior/MAT_Int_Cable.tres",
+"use_external/path": "res://assets/materials/interior/MAT_Int_Cable.tres"
+},
+"MAT_Int_Conduit": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/materials/interior/MAT_Int_Conduit.tres",
+"use_external/path": "res://assets/materials/interior/MAT_Int_Conduit.tres"
+},
+"MAT_Int_Door_Steel": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/materials/interior/MAT_Int_Door_Steel.tres",
+"use_external/path": "res://assets/materials/interior/MAT_Int_Door_Steel.tres"
+},
+"MAT_Int_Door_Steel_Damaged": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/materials/interior/MAT_Int_Door_Steel_Damaged.tres",
+"use_external/path": "res://assets/materials/interior/MAT_Int_Door_Steel_Damaged.tres"
+},
+"MAT_Int_Floor_Terrazzo": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/materials/interior/MAT_Int_Floor_Terrazzo.tres",
+"use_external/path": "res://assets/materials/interior/MAT_Int_Floor_Terrazzo.tres"
+},
+"MAT_Int_Floor_Terrazzo_Damaged": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/materials/interior/MAT_Int_Floor_Terrazzo_Damaged.tres",
+"use_external/path": "res://assets/materials/interior/MAT_Int_Floor_Terrazzo_Damaged.tres"
+},
+"MAT_Int_Glass_Dirty": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/materials/interior/MAT_Int_Glass_Dirty.tres",
+"use_external/path": "res://assets/materials/interior/MAT_Int_Glass_Dirty.tres"
+},
+"MAT_Int_Light_Housing": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/materials/interior/MAT_Int_Light_Housing.tres",
+"use_external/path": "res://assets/materials/interior/MAT_Int_Light_Housing.tres"
+},
+"MAT_Int_Light_Tube": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/materials/interior/MAT_Int_Light_Tube.tres",
+"use_external/path": "res://assets/materials/interior/MAT_Int_Light_Tube.tres"
+},
+"MAT_Int_Metal_Painted": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/materials/interior/MAT_Int_Metal_Painted.tres",
+"use_external/path": "res://assets/materials/interior/MAT_Int_Metal_Painted.tres"
+},
+"MAT_Int_Paint_Red": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/materials/interior/MAT_Int_Paint_Red.tres",
+"use_external/path": "res://assets/materials/interior/MAT_Int_Paint_Red.tres"
+},
+"MAT_Int_Pipe_Blue": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/materials/interior/MAT_Int_Pipe_Blue.tres",
+"use_external/path": "res://assets/materials/interior/MAT_Int_Pipe_Blue.tres"
+},
+"MAT_Int_Rail_Dark": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/materials/interior/MAT_Int_Rail_Dark.tres",
+"use_external/path": "res://assets/materials/interior/MAT_Int_Rail_Dark.tres"
+},
+"MAT_Int_Slab_Corridor": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/materials/interior/MAT_Int_Slab_Corridor.tres",
+"use_external/path": "res://assets/materials/interior/MAT_Int_Slab_Corridor.tres"
+},
+"MAT_Int_Slab_Corridor_Damaged": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/materials/interior/MAT_Int_Slab_Corridor_Damaged.tres",
+"use_external/path": "res://assets/materials/interior/MAT_Int_Slab_Corridor_Damaged.tres"
+},
+"MAT_Int_Slab_Unit": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/materials/interior/MAT_Int_Slab_Unit.tres",
+"use_external/path": "res://assets/materials/interior/MAT_Int_Slab_Unit.tres"
+},
+"MAT_Int_Slab_Unit_Damaged": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/materials/interior/MAT_Int_Slab_Unit_Damaged.tres",
+"use_external/path": "res://assets/materials/interior/MAT_Int_Slab_Unit_Damaged.tres"
+},
+"MAT_Int_Wall_Concrete": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/materials/interior/MAT_Int_Wall_Concrete.tres",
+"use_external/path": "res://assets/materials/interior/MAT_Int_Wall_Concrete.tres"
+},
+"MAT_Int_Wall_Concrete_Damaged": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/materials/interior/MAT_Int_Wall_Concrete_Damaged.tres",
+"use_external/path": "res://assets/materials/interior/MAT_Int_Wall_Concrete_Damaged.tres"
+},
+"MAT_Int_Wall_Plaster": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/materials/interior/MAT_Int_Wall_Plaster.tres",
+"use_external/path": "res://assets/materials/interior/MAT_Int_Wall_Plaster.tres"
+},
+"MAT_Int_Wall_PlasterMint": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/materials/interior/MAT_Int_Wall_PlasterMint.tres",
+"use_external/path": "res://assets/materials/interior/MAT_Int_Wall_PlasterMint.tres"
+},
+"MAT_Int_Wall_PlasterMint_Damaged": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/materials/interior/MAT_Int_Wall_PlasterMint_Damaged.tres",
+"use_external/path": "res://assets/materials/interior/MAT_Int_Wall_PlasterMint_Damaged.tres"
+},
+"MAT_Int_Wall_Plaster_Damaged": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/materials/interior/MAT_Int_Wall_Plaster_Damaged.tres",
+"use_external/path": "res://assets/materials/interior/MAT_Int_Wall_Plaster_Damaged.tres"
+},
+"MAT_Int_Wall_Wallpaper": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/materials/interior/MAT_Int_Wall_Wallpaper.tres",
+"use_external/path": "res://assets/materials/interior/MAT_Int_Wall_Wallpaper.tres"
+},
+"MAT_Int_Wall_Wallpaper_Damaged": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/materials/interior/MAT_Int_Wall_Wallpaper_Damaged.tres",
+"use_external/path": "res://assets/materials/interior/MAT_Int_Wall_Wallpaper_Damaged.tres"
+}
+}
+}
+gltf/naming_version=2
+gltf/embedded_image_handling=1
+gltf/texture_map_mode=1

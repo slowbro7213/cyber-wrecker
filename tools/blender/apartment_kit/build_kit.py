@@ -32,7 +32,10 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
-import texgen  # noqa: E402
+import texgen  # noqa: E402  (also puts ../common on sys.path)
+import bl_image  # noqa: E402
+import meshkit  # noqa: E402
+from meshkit import new_collection, srgb_to_linear  # noqa: E402
 
 ROOT = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
 SET = "apartment"
@@ -53,10 +56,6 @@ CROWN_H = 4.6
 CROWN_D = 0.6
 
 # ---------------------------------------------------------------- materials
-def srgb_to_linear(c: float) -> float:
-    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
-
-
 # name -> texture set (None = flat), tint (sRGB), roughness, metallic
 MATERIALS = {
     "MAT_Panel_Cream": ("PanelSiding", (0.89, 0.87, 0.82), 1.0, 0.0),
@@ -82,20 +81,8 @@ def tex_path(tex: str, kind: str) -> str:
 
 
 def write_textures(size: int) -> None:
-    os.makedirs(DIR_TEX, exist_ok=True)
     for name, (fn, _tile) in texgen.TEXTURE_SETS.items():
-        maps = fn(size)
-        for kind, colorspace in (("BC", "sRGB"), ("N", "Non-Color"), ("ORM", "Non-Color")):
-            arr = maps[kind.lower()]
-            h, w, _ = arr.shape
-            rgba = np.concatenate([arr[::-1], np.ones((h, w, 1), np.float32)], axis=-1)
-            img = bpy.data.images.new("tmp_%s_%s" % (name, kind), w, h, alpha=False)
-            img.colorspace_settings.name = colorspace
-            img.pixels.foreach_set(rgba.ravel())
-            img.filepath_raw = tex_path(name, kind)
-            img.file_format = "PNG"
-            img.save()
-            bpy.data.images.remove(img)
+        bl_image.write_maps(fn(size), DIR_TEX, name)
         print("[kit] texture set %s (%d px)" % (name, size))
 
 
@@ -172,59 +159,8 @@ def write_godot_materials() -> None:
 
 
 # ---------------------------------------------------------------- mesh building
-class MeshBuilder:
-    """Quads with per-face material. Box faces are wound counter-clockwise from outside."""
-
-    def __init__(self) -> None:
-        self.verts: list[tuple[float, float, float]] = []
-        self.faces: list[tuple[list[int], str]] = []
-
-    def quad(self, pts, mat: str) -> None:
-        base = len(self.verts)
-        self.verts.extend(pts)
-        self.faces.append(([base, base + 1, base + 2, base + 3], mat))
-
-    def box(self, x0, x1, y0, y1, z0, z1, mat: str, skip: tuple = ()) -> None:
-        f = {
-            "-y": [(x0, y0, z0), (x1, y0, z0), (x1, y0, z1), (x0, y0, z1)],
-            "+y": [(x1, y1, z0), (x0, y1, z0), (x0, y1, z1), (x1, y1, z1)],
-            "-x": [(x0, y1, z0), (x0, y0, z0), (x0, y0, z1), (x0, y1, z1)],
-            "+x": [(x1, y0, z0), (x1, y1, z0), (x1, y1, z1), (x1, y0, z1)],
-            "-z": [(x0, y1, z0), (x1, y1, z0), (x1, y0, z0), (x0, y0, z0)],
-            "+z": [(x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)],
-        }
-        for key, pts in f.items():
-            if key not in skip:
-                self.quad(pts, mat)
-
-    def skin(self, x0, x1, z0, z1, y_front, y_back, mat: str, openings=(), reveal_to=None,
-             sides: tuple = ("-x", "+x", "-z", "+z")) -> None:
-        """Front face of a cladding slab with rectangular openings, its outer edges and
-        the reveals (jambs) of each opening down to reveal_to. No back face (hidden)."""
-        xs = sorted({x0, x1, *[o[0] for o in openings], *[o[1] for o in openings]})
-        zs = sorted({z0, z1, *[o[2] for o in openings], *[o[3] for o in openings]})
-        for i in range(len(xs) - 1):
-            for j in range(len(zs) - 1):
-                cx, cz = (xs[i] + xs[i + 1]) * 0.5, (zs[j] + zs[j + 1]) * 0.5
-                if any(o[0] < cx < o[1] and o[2] < cz < o[3] for o in openings):
-                    continue
-                a, b, c, e = xs[i], xs[i + 1], zs[j], zs[j + 1]
-                self.quad([(a, y_front, c), (b, y_front, c), (b, y_front, e), (a, y_front, e)], mat)
-        yf, yb = y_front, y_back
-        if "-x" in sides:
-            self.quad([(x0, yb, z0), (x0, yf, z0), (x0, yf, z1), (x0, yb, z1)], mat)
-        if "+x" in sides:
-            self.quad([(x1, yf, z0), (x1, yb, z0), (x1, yb, z1), (x1, yf, z1)], mat)
-        if "-z" in sides:
-            self.quad([(x0, yb, z0), (x1, yb, z0), (x1, yf, z0), (x0, yf, z0)], mat)
-        if "+z" in sides:
-            self.quad([(x0, yf, z1), (x1, yf, z1), (x1, yb, z1), (x0, yb, z1)], mat)
-        rt = y_back if reveal_to is None else reveal_to
-        for ox0, ox1, oz0, oz1 in openings:
-            self.quad([(ox0, yf, oz0), (ox0, rt, oz0), (ox0, rt, oz1), (ox0, yf, oz1)], mat)  # +x
-            self.quad([(ox1, rt, oz0), (ox1, yf, oz0), (ox1, yf, oz1), (ox1, rt, oz1)], mat)  # -x
-            self.quad([(ox0, yf, oz0), (ox1, yf, oz0), (ox1, rt, oz0), (ox0, rt, oz0)], mat)  # +z
-            self.quad([(ox0, rt, oz1), (ox1, rt, oz1), (ox1, yf, oz1), (ox0, yf, oz1)], mat)  # -z
+class MeshBuilder(meshkit.MeshBuilder):
+    """Facade builder: shared quads/boxes/skins plus aluminium windows."""
 
     def window(self, ox0, ox1, oz0, oz1, mullions=(), transoms=(), y_face=-D,
                frame=0.06, sill=True, glass="MAT_Glass_Window") -> None:
@@ -248,49 +184,8 @@ class MeshBuilder:
             self.box(ox0 - 0.03, ox1 + 0.03, y_face - 0.045, fy1, oz0 - 0.03, oz0 + 0.005, m, ("+y",))
 
 
-def assign_uvs(mesh: bpy.types.Mesh) -> None:
-    """Box projection in module space, scaled by each material's texture tile so joints
-    land on module edges (u) and floor lines (v)."""
-    uv = mesh.uv_layers.new(name="UVMap")
-    mats = [m.name for m in mesh.materials]
-    for poly in mesh.polygons:
-        tu, tv = tile_size(mats[poly.material_index])
-        n = poly.normal
-        ax = max(range(3), key=lambda i: abs(n[i]))
-        for li in poly.loop_indices:
-            co = mesh.vertices[mesh.loops[li].vertex_index].co
-            if ax == 1:      # facing +-Y
-                u = (co.x + HW) * (1 if n.y < 0 else -1)
-                v = co.z
-            elif ax == 0:    # facing +-X
-                u = co.y * (1 if n.x > 0 else -1)
-                v = co.z
-            else:            # facing +-Z
-                u = co.x + HW
-                v = co.y * (1 if n.z > 0 else -1)
-            uv.data[li].uv = (u / tu, v / tv)
-
-
 def make_object(name: str, mb: MeshBuilder, collection: bpy.types.Collection) -> bpy.types.Object:
-    mesh = bpy.data.meshes.new(name)
-    mat_names = list(dict.fromkeys(m for _, m in mb.faces))
-    mesh.from_pydata(mb.verts, [], [f for f, _ in mb.faces])
-    for m in mat_names:
-        mesh.materials.append(bpy.data.materials[m])
-    for poly, (_, m) in zip(mesh.polygons, mb.faces):
-        poly.material_index = mat_names.index(m)
-    mesh.update()
-    assign_uvs(mesh)
-    # Weld coincident vertices (UVs stay per loop).
-    import bmesh
-    bm = bmesh.new()
-    bm.from_mesh(mesh)
-    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
-    bm.to_mesh(mesh)
-    bm.free()
-    obj = bpy.data.objects.new(name, mesh)
-    collection.objects.link(obj)
-    return obj
+    return meshkit.make_object(name, mb, collection, tile_size, HW)
 
 
 # ---------------------------------------------------------------- modules
@@ -528,12 +423,6 @@ MODULES = {
 
 
 # ---------------------------------------------------------------- scene
-def new_collection(name: str, parent: bpy.types.Collection) -> bpy.types.Collection:
-    col = bpy.data.collections.new(name)
-    parent.children.link(col)
-    return col
-
-
 def reset_scene() -> None:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene

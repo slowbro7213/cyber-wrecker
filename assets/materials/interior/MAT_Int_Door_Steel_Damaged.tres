@@ -1,0 +1,24 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://assets/shader/interior_surface.gdshader" id="1_shader"]
+[ext_resource type="Texture2D" path="res://assets/textures/interior/T_Cracks_Mask.png" id="2_tex"]
+[ext_resource type="Texture2D" path="res://assets/textures/interior/T_GrimeMacro_Mask.png" id="3_tex"]
+[ext_resource type="Texture2D" path="res://assets/textures/interior/T_SteelPaint_BC.png" id="4_tex"]
+[ext_resource type="Texture2D" path="res://assets/textures/interior/T_SteelPaint_N.png" id="5_tex"]
+[ext_resource type="Texture2D" path="res://assets/textures/interior/T_SteelPaint_ORM.png" id="6_tex"]
+
+[resource]
+resource_name = "MAT_Int_Door_Steel_Damaged"
+shader = ExtResource("1_shader")
+shader_parameter/crack_map = ExtResource("2_tex")
+shader_parameter/crack_scale = 2
+shader_parameter/damage = 0.65
+shader_parameter/floor_height = 3.075
+shader_parameter/grime_map = ExtResource("3_tex")
+shader_parameter/grime_scale = 8
+shader_parameter/grime_strength = 0.15
+shader_parameter/side_albedo = ExtResource("4_tex")
+shader_parameter/side_normal = ExtResource("5_tex")
+shader_parameter/side_orm = ExtResource("6_tex")
+shader_parameter/side_tile = Vector2(1.2, 1.2)
+shader_parameter/side_tint = Color(0.440, 0.520, 0.580, 1)

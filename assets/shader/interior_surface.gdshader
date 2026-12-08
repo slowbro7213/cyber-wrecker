@@ -1,0 +1,168 @@
+// Interior surface shader for code-built box pieces (Building / BuildingCore / StaticGeo).
+//
+// The boxes have no usable UVs, so textures are projected in WORLD space along the
+// face's dominant axis (pieces are axis aligned):
+//   side faces   -> side_* set, u along the wall, v = height (one tile = one floor)
+//   top faces    -> top_* set    (floor finish: slab top = floor of the storey above)
+//   bottom faces -> bottom_* set (ceiling finish: slab bottom = ceiling of this storey)
+// With top_bottom_enabled = false every face uses the side set.
+//
+// Walls: the albedo alpha is a paint mask (1 = painted, may be tinted; 0 = bare material).
+// The wall colour is split at dado_height above each floor (floor_height / floor_offset),
+// with a painted line and an optional baseboard, all measured in world height so they
+// line up across stacked wall pieces.
+//
+// damage (0..1) reveals cracks from crack_map (visible where mask > 1 - damage).
+// grime_map adds low-frequency tone variation at a large world scale to hide tiling.
+//
+// Textures: tools/blender/interior_kit (AGENTS.md section 9). Normal maps are OpenGL
+// style and may be imported as 2-channel (RGTC), so Z is reconstructed.
+shader_type spatial;
+render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
+
+group_uniforms side;
+uniform sampler2D side_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D side_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D side_orm : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform vec2 side_tile = vec2(2.8, 3.075);
+uniform vec4 side_tint : source_color = vec4(1.0);
+
+group_uniforms dado;
+uniform bool dado_enabled = false;
+uniform vec4 dado_tint : source_color = vec4(0.62, 0.64, 0.65, 1.0);
+uniform float dado_height = 1.1;
+uniform vec4 dado_line_color : source_color = vec4(0.3, 0.33, 0.36, 1.0);
+uniform float dado_line_width = 0.035;
+uniform float baseboard_height = 0.0;
+uniform vec4 baseboard_color : source_color = vec4(0.14, 0.13, 0.12, 1.0);
+uniform float floor_height = 3.075;
+uniform float floor_offset = 0.0;
+
+group_uniforms top_bottom;
+uniform bool top_bottom_enabled = false;
+uniform sampler2D top_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D top_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D top_orm : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform vec2 top_tile = vec2(2.4, 2.4);
+uniform vec4 top_tint : source_color = vec4(1.0);
+uniform sampler2D bottom_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D bottom_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D bottom_orm : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform vec2 bottom_tile = vec2(2.4, 2.4);
+uniform vec4 bottom_tint : source_color = vec4(1.0);
+
+group_uniforms wear;
+uniform float normal_strength = 1.0;
+uniform sampler2D grime_map : hint_default_white, filter_linear_mipmap, repeat_enable;
+uniform float grime_scale = 8.0;
+uniform float grime_strength = 0.3;
+uniform sampler2D crack_map : hint_default_black, filter_linear_mipmap, repeat_enable;
+uniform float crack_scale = 2.0;
+uniform float damage : hint_range(0.0, 1.0) = 0.0;
+uniform vec4 crack_color : source_color = vec4(0.10, 0.09, 0.085, 1.0);
+
+varying vec3 v_wpos;
+varying vec3 v_wnrm;
+
+void vertex() {
+	v_wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	v_wnrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+}
+
+vec3 decode_normal(vec3 c) {
+	vec2 xy = (c.rg * 2.0 - 1.0) * normal_strength;
+	return normalize(vec3(xy, sqrt(max(0.0, 1.0 - dot(xy, xy)))));
+}
+
+void fragment() {
+	vec3 n = normalize(v_wnrm);
+	vec3 an = abs(n);
+	// Projection: planar coordinates in meters (u right, v up as seen facing the surface)
+	// and the matching world tangent frame.
+	int kind = 0; // 0 side, 1 top, 2 bottom
+	vec2 p;
+	vec3 t_axis;
+	vec3 b_axis;
+	if (an.y >= an.x && an.y >= an.z) {
+		float s = sign(n.y);
+		p = vec2(v_wpos.x, -v_wpos.z * s);
+		t_axis = vec3(1.0, 0.0, 0.0);
+		b_axis = vec3(0.0, 0.0, -s);
+		kind = s > 0.0 ? 1 : 2;
+	} else if (an.x >= an.z) {
+		float s = sign(n.x);
+		p = vec2(-v_wpos.z * s, v_wpos.y - floor_offset);
+		t_axis = vec3(0.0, 0.0, -s);
+		b_axis = vec3(0.0, 1.0, 0.0);
+	} else {
+		float s = sign(n.z);
+		p = vec2(v_wpos.x * s, v_wpos.y - floor_offset);
+		t_axis = vec3(s, 0.0, 0.0);
+		b_axis = vec3(0.0, 1.0, 0.0);
+	}
+	if (!top_bottom_enabled) {
+		kind = 0;
+	}
+
+	vec4 alb;
+	vec3 nrm_c;
+	vec3 orm;
+	vec4 tint;
+	if (kind == 1) {
+		vec2 uv = vec2(p.x / top_tile.x, -p.y / top_tile.y);
+		alb = texture(top_albedo, uv);
+		nrm_c = texture(top_normal, uv).rgb;
+		orm = texture(top_orm, uv).rgb;
+		tint = top_tint;
+	} else if (kind == 2) {
+		vec2 uv = vec2(p.x / bottom_tile.x, -p.y / bottom_tile.y);
+		alb = texture(bottom_albedo, uv);
+		nrm_c = texture(bottom_normal, uv).rgb;
+		orm = texture(bottom_orm, uv).rgb;
+		tint = bottom_tint;
+	} else {
+		vec2 uv = vec2(p.x / side_tile.x, -p.y / side_tile.y);
+		alb = texture(side_albedo, uv);
+		nrm_c = texture(side_normal, uv).rgb;
+		orm = texture(side_orm, uv).rgb;
+		tint = side_tint;
+	}
+
+	float h = mod(v_wpos.y - floor_offset, floor_height);
+	float is_side = kind == 0 && an.y < 0.5 ? 1.0 : 0.0;
+	if (dado_enabled && is_side > 0.5) {
+		float aa = fwidth(h) * 1.5;
+		float lower = 1.0 - smoothstep(dado_height - aa, dado_height + aa, h);
+		tint = mix(tint, dado_tint, lower);
+		float line = 1.0 - smoothstep(dado_line_width * 0.5 - aa, dado_line_width * 0.5 + aa,
+				abs(h - dado_height));
+		tint = mix(tint, dado_line_color, line);
+	}
+	vec3 col = mix(alb.rgb, alb.rgb * tint.rgb, alb.a);
+	if (baseboard_height > 0.0 && is_side > 0.5) {
+		float bb = 1.0 - step(baseboard_height, h);
+		col = mix(col, baseboard_color.rgb * (0.85 + 0.3 * alb.r), bb);
+		orm.g = mix(orm.g, 0.45, bb);
+	}
+
+	vec2 gp = kind == 0 ? vec2(p.x, v_wpos.y) : v_wpos.xz;
+	float g = texture(grime_map, gp / grime_scale).r;
+	col *= 1.0 + (g - 0.5) * 2.0 * grime_strength;
+
+	if (damage > 0.0) {
+		float c = texture(crack_map, p / crack_scale).r;
+		float vis = smoothstep(1.0 - damage, 1.0 - damage + 0.12, c);
+		col = mix(col * (1.0 - damage * 0.15), crack_color.rgb, vis);
+		orm.r *= 1.0 - vis * 0.6;
+		orm.g = mix(orm.g, 1.0, vis);
+	}
+
+	vec3 tn = decode_normal(nrm_c);
+	vec3 wn = normalize(t_axis * tn.x + b_axis * tn.y + n * tn.z);
+	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
+	ALBEDO = col;
+	AO = orm.r;
+	AO_LIGHT_AFFECT = 0.3;
+	ROUGHNESS = orm.g;
+	METALLIC = orm.b;
+}

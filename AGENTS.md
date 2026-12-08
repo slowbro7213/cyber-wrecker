@@ -84,7 +84,7 @@ scripts/main.gd 하루 사이클 상태 머신 + 씬 조립
 tests/         GUT 테스트 — unit/(순수 로직), integration/(하루 사이클 흐름), hooks/(세이브·설정 경로 격리)
 tools/balance_sim/  밸런스 시뮬레이터 (개발 도구, 게임 빌드에 포함하지 않음) — §8
 tools/blender/ Blender 에셋 빌드 스크립트 (개발 도구) — §9
-assets/        models/(GLB + source/*.blend), textures/, materials/(.tres) — 3D 에셋, Git LFS — §9
+assets/        models/(GLB + source/*.blend), textures/, materials/(.tres), shader/ — 3D 에셋, Git LFS — §9
 ```
 
 데이터 흐름: **입력 → 컨트롤러 → GameState API(상태 변경) → EventBus 시그널 → 월드/UI 반영**
@@ -342,6 +342,11 @@ G="C:/Program Files/Godot/Godot.exe"
 - 에셋은 **다시 만들 수 있는 빌드 스크립트**로 만든다 (`tools/blender/<세트>/build_kit.py`, `blender --background --factory-startup --python ...`). MCP는 열린 장면 조사, 스크린샷 비교, 검증에 쓴다.
   - 결과물(`.glb`, `.png`, `.tres`, `.blend`)을 손으로 고치지 않는다. 스크립트를 고쳐서 다시 빌드한다.
   - Blender에서 손으로 만든 에셋이 생기면, 그 `.blend`가 원본이 되고 같은 폴더 규칙(§9.2)을 따른다.
+- 세트끼리 공유하는 코드는 `tools/blender/common/`에 둔다 (세트 스크립트가 `sys.path`에 추가해서 가져온다):
+  - `texlib.py`: 주기 노이즈·줄눈·노멀 변환·맵 묶기 (numpy, Blender 없이도 돈다)
+  - `bl_image.py`: numpy 배열 → PNG 저장 (`T_<이름>_<종류>.png`, 색공간 지정)
+  - `meshkit.py`: `MeshBuilder`(사각형·상자·원기둥·개구부 있는 판), 월드 크기 기준 UV, 오브젝트 생성
+  - `godot_import.py`: Godot 헤드리스 가져오기 뒤에 돌려서 `.import`를 고친다 (아래 §9.3)
 
 ### 9.2 폴더 / 이름
 | 경로 | 내용 |
@@ -349,7 +354,8 @@ G="C:/Program Files/Godot/Godot.exe"
 | `assets/models/<세트>/<세트>_kit.glb` | 내보낸 메쉬. Godot가 가져온다 |
 | `assets/models/<세트>/source/*.blend` | Blender 원본 + 미리보기 장면. `source/.gdignore`로 Godot 가져오기에서 제외한다 |
 | `assets/textures/<세트>/T_<이름>_{BC,N,ORM}.png` | 이음매 없는 타일 텍스처. BC = sRGB, N = OpenGL 노멀(Godot 기준), ORM = R 차폐 / G 거칠기 / B 금속성 |
-| `assets/materials/<세트>/MAT_*.tres` | Godot 재질. 텍스처가 있으면 `ORMMaterial3D`, 없으면 `StandardMaterial3D` |
+| `assets/materials/<세트>/MAT_*.tres` | Godot 재질. 텍스처가 있으면 `ORMMaterial3D`, 없으면 `StandardMaterial3D`, 월드 투영 표면은 `ShaderMaterial` |
+| `assets/shader/*.gdshader` | 세트가 공유하는 셰이더 (예: `interior_surface.gdshader`) |
 | `tools/blender/<세트>/` | 빌드 스크립트 (개발 도구, 내보내기 대상에서 제외) |
 
 - 이름은 `.claude/skills/references/naming-conventions.md`를 따른다: 메쉬 `SM_`, 재질 `MAT_`, 텍스처 `T_`, Blender 컬렉션 `COL_`, 카메라 `CAM_`, 조명 `LGT_`. 미리보기 전용 오브젝트는 `PRV_`이고 내보내지 않는다.
@@ -358,8 +364,9 @@ G="C:/Program Files/Godot/Godot.exe"
 - 단위는 1 = 1m다. Blender는 Z-up, glTF/Godot는 Y-up이고 내보내기가 변환한다.
 - **게임 격자에 맞춘다**: 모듈 폭 `Balance.WALL_SEG_MAX`(2.8m), 반 모듈 1.4m, 층고 `Balance.FLOOR_HEIGHT`(3.075m). 격자 수치를 바꾸면 `tools/blender/apartment_kit/texgen.py`의 `MODULE_WIDTH`/`FLOOR_HEIGHT`도 바꾸고 키트를 다시 빌드한다. 어긋나면 `tests/unit/test_apartment_kit.gd`가 실패한다.
 - 외관 모듈의 기준점은 바닥 중앙이다. 뒷면(로컬 y = 0)을 구조 외벽 바깥면에 붙이고, 바깥으로 돌출한다 (Blender -Y = Godot +Z). 모서리 모듈은 건물 모서리가 원점이고, 두 외피가 만나는 빈 칸을 채운다.
-- GLB에는 이미지를 넣지 않는다 (`export_image_format="NONE"`). `.glb.import`의 `_subresources` → `materials`가 재질 이름을 `assets/materials/<세트>/*.tres`로 연결한다 (`use_external`). 그래서 모듈끼리 텍스처를 공유하고 메모리가 중복되지 않는다. **새 재질을 추가하면 이 매핑도 추가한다.**
-- 텍스처 `.import`는 3D용으로 직접 지정한다: `compress/mode=2`(VRAM 압축), `mipmaps/generate=true`, 노멀맵은 `compress/normal_map=1`. 헤드리스 가져오기는 3D 사용을 감지하지 못해서 무손실·밉맵 없음으로 들어온다.
+- GLB에는 이미지를 넣지 않는다 (`export_image_format="NONE"`). `.glb.import`의 `_subresources` → `materials`가 재질 이름을 `assets/materials/<세트>/*.tres`로 연결한다 (`use_external`). 그래서 모듈끼리 텍스처를 공유하고 메모리가 중복되지 않는다.
+- 텍스처 `.import`는 3D용으로 지정한다: `compress/mode=2`(VRAM 압축), `mipmaps/generate=true`, 노멀맵은 `compress/normal_map=1`. 헤드리스 가져오기는 3D 사용을 감지하지 못해서 무손실·밉맵 없음으로 들어온다.
+- 위 두 가지는 손으로 고치지 않고 스크립트로 맞춘다. 빌드 → `Godot --headless --path . --import` → `python tools/blender/common/godot_import.py <세트>` → 다시 `--import`. 스크립트는 세트의 모든 `.tres`를 재질 매핑에 넣고 텍스처 플래그를 고치며, 여러 번 돌려도 결과가 같다.
 - 색 변형은 텍스처를 늘리지 않고 재질 틴트(`albedo_color`)로 만든다 (예: `MAT_Panel_Cream/Gray/Brown/DarkBrown`이 `T_PanelSiding` 하나를 공유). 인스턴스마다 색을 바꿀 때는 `set_surface_override_material`을 쓴다.
 - 예산(인디~AA급): 외관 모듈 1개당 1k 삼각형 이하, 타일 텍스처 2048². LOD는 Godot 가져오기의 자동 생성(`meshes/generate_lods`)을 쓴다. 외관 모듈은 장식용이라 충돌체가 없다.
 - 검증 순서:
@@ -388,3 +395,20 @@ G="C:/Program Files/Godot/Godot.exe"
   - 외벽 조각에 모듈을 씌울지, 외피(`_shell`)만 모듈로 바꿀지
   - 평면의 개구부 위치를 창 모듈과 맞출지
   - 조각이 부서질 때 해당 외피 모듈을 같이 지울지
+
+### 9.6 interior 키트 (`tools/blender/interior_kit/`)
+- 참조: 낡은 국내 복도식·계단식 아파트의 공용부와 세대 내부. 위는 흰색·연한 청색, 아래는 회색으로 칠한 2단 벽(징두리 띠 + 걸레받이), 벗겨진 페인트, 텍스(흡음) 천장판, 테라조 계단참, 철문, 노출 배관·전선관, 방범 창살.
+- 조각 표면은 UV가 없는 코드 상자(`Building`, `BuildingCore`)라서 **월드 좌표 투영 셰이더** `assets/shader/interior_surface.gdshader`를 쓴다.
+  - 면 방향(법선의 가장 큰 축)으로 옆면 / 윗면 / 아랫면 텍스처를 고른다. 슬래브 하나가 위층 바닥(윗면)과 이 층 천장(아랫면)을 같이 그린다.
+  - 징두리·걸레받이는 월드 높이(`floor_height` 주기)로 그린다. 그래서 벽 조각을 어떻게 나눠도 띠가 이어진다. 바닥면이 y = 층 × `FLOOR_HEIGHT`라는 전제다 (`floor_offset`으로 조정).
+  - 벽 BC의 알파는 페인트 마스크다. 틴트(`side_tint`, `dado_tint`)는 칠한 부분에만 먹는다. 벗겨진 자리는 바탕(미장면)색이 남는다.
+  - 파손 표시는 `damage`(0~1)다. 균열 마스크(`T_Cracks_Mask`)에서 `1 − damage`보다 큰 곳을 균열로 그린다. `_Damaged` 재질은 `damage = 0.65`이고, `Destructible`의 손상 재질 교체에 그대로 쓸 수 있다. 인스턴스마다 값을 바꾸려면 셰이더 파라미터를 인스턴스 uniform으로 옮긴다.
+  - 큰 얼룩 텍스처(`T_GrimeMacro_Mask`, 8m 주기)를 곱해서 타일 반복을 가린다.
+- 표면 재질(각각 `_Damaged` 변형 있음): `MAT_Int_Wall_{Plaster,PlasterMint,Wallpaper,Concrete}`, `MAT_Int_Slab_{Unit,Corridor}`(세대: 장판 바닥 + 텍스 천장 / 복도: 콘크리트 바닥 + 텍스 천장), `MAT_Int_Floor_Terrazzo`(계단참), `MAT_Int_Door_Steel`
+- 소품 7개 (`interior_props.glb`, 소품 재질은 `StandardMaterial3D`/`ORMMaterial3D`): `SM_Int_Conduit_2p8m`(천장 밑 배관 + 전선관 + 케이블), `SM_Int_PipeRiser`(입상관), `SM_Int_Light_Fluorescent`(형광등, 발광 재질), `SM_Int_MeterBox`, `SM_Int_FireExtinguisher`, `SM_Int_Handrail_2p8m`, `SM_Int_WindowGrille_1p4m`
+- 텍스처 9세트 (`interior_tex.py`): `PlasterPaint`·`Wallpaper`(2.8 × 3.075m, 세로가 바닥 → 천장이라 층고와 맞는다), `CeilingTile`(600mm 판 + T바), `Terrazzo`(1.2m 황동 줄눈), `VinylJangpan`(노란 장판), `ConcreteFloor`, `SteelPaint`(알파 = 페인트, ORM B = 금속성), `Cracks`·`GrimeMacro`(단일 채널 마스크). 벽 텍스처의 층고 기준값은 `interior_tex.py`의 `FLOOR_HEIGHT`/`CEILING_HEIGHT`/`MODULE_WIDTH`이고, 어긋나면 `tests/unit/test_interior_kit.gd`가 실패한다.
+- 다시 빌드: `blender --background --factory-startup --python tools/blender/interior_kit/build_kit.py -- [--preview <png>] [--skip-textures] [--scale <배율>]`, 이어서 §9.3의 가져오기 절차.
+- **게임 연동은 아직 없다.** `Building.MAT_COLORS`(천장/벽/창/문 단색)와 `BuildingCore` 재질을 이 `.tres`로 바꾸는 것은 따로 정한다:
+  - 세대 내부(벽지·장판)와 공용부(2단 페인트·콘크리트)를 어느 조각에 어떤 재질로 줄지 (평면 데이터에 재질 필드를 둘지)
+  - 손상 단계를 지금처럼 재질 교체 2단계로 둘지, `damage`를 HP 비율에 맞춰 연속으로 바꿀지
+  - 소품을 어디에 둘지 (코어 복도·계단실 고정 배치 또는 세대 안 무작위 배치), 파괴 대상인지

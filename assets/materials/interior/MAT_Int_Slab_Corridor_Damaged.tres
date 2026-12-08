@@ -1,0 +1,37 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://assets/shader/interior_surface.gdshader" id="1_shader"]
+[ext_resource type="Texture2D" path="res://assets/textures/interior/T_CeilingTile_BC.png" id="2_tex"]
+[ext_resource type="Texture2D" path="res://assets/textures/interior/T_CeilingTile_N.png" id="3_tex"]
+[ext_resource type="Texture2D" path="res://assets/textures/interior/T_CeilingTile_ORM.png" id="4_tex"]
+[ext_resource type="Texture2D" path="res://assets/textures/interior/T_Cracks_Mask.png" id="5_tex"]
+[ext_resource type="Texture2D" path="res://assets/textures/interior/T_GrimeMacro_Mask.png" id="6_tex"]
+[ext_resource type="Texture2D" path="res://assets/textures/interior/T_ConcreteFloor_BC.png" id="7_tex"]
+[ext_resource type="Texture2D" path="res://assets/textures/interior/T_ConcreteFloor_N.png" id="8_tex"]
+[ext_resource type="Texture2D" path="res://assets/textures/interior/T_ConcreteFloor_ORM.png" id="9_tex"]
+
+[resource]
+resource_name = "MAT_Int_Slab_Corridor_Damaged"
+shader = ExtResource("1_shader")
+shader_parameter/bottom_albedo = ExtResource("2_tex")
+shader_parameter/bottom_normal = ExtResource("3_tex")
+shader_parameter/bottom_orm = ExtResource("4_tex")
+shader_parameter/bottom_tile = Vector2(2.4, 2.4)
+shader_parameter/bottom_tint = Color(1.000, 1.000, 1.000, 1)
+shader_parameter/crack_map = ExtResource("5_tex")
+shader_parameter/crack_scale = 2
+shader_parameter/damage = 0.65
+shader_parameter/floor_height = 3.075
+shader_parameter/grime_map = ExtResource("6_tex")
+shader_parameter/grime_scale = 8
+shader_parameter/side_albedo = ExtResource("7_tex")
+shader_parameter/side_normal = ExtResource("8_tex")
+shader_parameter/side_orm = ExtResource("9_tex")
+shader_parameter/side_tile = Vector2(3, 3)
+shader_parameter/side_tint = Color(1.000, 1.000, 1.000, 1)
+shader_parameter/top_albedo = ExtResource("7_tex")
+shader_parameter/top_bottom_enabled = true
+shader_parameter/top_normal = ExtResource("8_tex")
+shader_parameter/top_orm = ExtResource("9_tex")
+shader_parameter/top_tile = Vector2(3, 3)
+shader_parameter/top_tint = Color(1.000, 1.000, 1.000, 1)
