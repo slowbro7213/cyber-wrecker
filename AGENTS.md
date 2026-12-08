@@ -76,8 +76,8 @@
 ```
 autoload/      EventBus(시그널 허브), GameState(영속 상태·규칙·저장)  ← 로드 순서: EventBus → GameState
 scripts/core/  Balance(수치), StatBlock(스탯 계산), Combat(피해/드랍), Overclock(오버클럭 발동 규칙)  ← 순수 로직, 노드 비의존
-scripts/data/  *DB — 정적 데이터 정의 (무기/스킬/카드/상점/기록물/대사/힌트/엔딩/동 평면 BuildingPlanDB/세대 평면 UnitPlanDB)
-scripts/world/ Building, BuildingCore, Elevator, ClickPanel, StaticGeo, Destructible, Pickup, LoreItem, Fx, AdjutantNpc, Fabricator
+scripts/data/  *DB — 정적 데이터 정의 (무기/스킬/카드/상점/기록물/대사/힌트/엔딩/동 평면 BuildingPlanDB/세대 평면 UnitPlanDB/조각 키트 메쉬 InteriorModelDB)
+scripts/world/ Building, BuildingCore, Elevator, ClickPanel, StaticGeo, Destructible, InteriorDressing, Pickup, LoreItem, Fx, AdjutantNpc, Fabricator
 scripts/player/Player, AttackController, DroneController, OverclockController
 scripts/ui/    Hud, Crosshair, CampMenu, StatusPopup, ItemCard, SkillTreeView, SkillTreeGraph, SkillTooltip, WeaponCraftMenu, DayReportPopup, CardPicker, TextPopup, UiKit
 scripts/main.gd 하루 사이클 상태 머신 + 씬 조립
@@ -404,20 +404,32 @@ G="C:/Program Files/Godot/Godot.exe"
   - 벽 BC의 알파는 페인트 마스크다. 틴트(`side_tint`, `dado_tint`)는 칠한 부분에만 먹는다. 벗겨진 자리는 바탕(미장면)색이 남는다.
   - 파손 표시는 `damage`(0~1)다. 균열 마스크(`T_Cracks_Mask`)에서 `1 − damage`보다 큰 곳을 균열로 그린다. `_Damaged` 재질은 `damage = 0.65`이고, `Destructible`의 손상 재질 교체에 그대로 쓸 수 있다. 인스턴스마다 값을 바꾸려면 셰이더 파라미터를 인스턴스 uniform으로 옮긴다.
   - 큰 얼룩 텍스처(`T_GrimeMacro_Mask`, 8m 주기)를 곱해서 타일 반복을 가린다.
-- 표면 재질(각각 `_Damaged` 변형 있음): `MAT_Int_Wall_{Plaster,PlasterMint,Wallpaper,Concrete}`, `MAT_Int_Slab_{Unit,Corridor}`(세대: 장판 바닥 + 텍스 천장 / 복도: 콘크리트 바닥 + 텍스 천장), `MAT_Int_Floor_Terrazzo`(계단참), `MAT_Int_Door_Steel`
+- 표면 재질(각각 `_Damaged` 변형 있음): `MAT_Int_Wall_{Plaster,PlasterMint,Wallpaper,Concrete}`, `MAT_Int_Slab_{Unit,Corridor}`(세대: 장판 바닥 + 텍스 천장 / 복도: 콘크리트 바닥 + 텍스 천장), `MAT_Int_Floor_Terrazzo`(계단참), `MAT_Int_Door_Steel`, `MAT_Int_Door_Wood`(체리 필름 목문, 알파 = 필름, 벗겨진 곳은 MDF)
 - 골조(내장 철거 후, 또는 마감 없이 시간이 지난 노출 콘크리트) 표면 재질(각각 `_Damaged` 변형 있음):
   - `MAT_Int_Bare_Wall`: 마감을 뜯어낸 벽. 알파 = 남은 석고·퍼티(틴트 대상), 0.47m 간격 스터드 자국(접착제·나사 구멍), 거푸집 줄눈·폼타이, 전선관 홈(모르타르 메움), 누수 줄
   - `MAT_Int_Bare_Concrete`: 노출 콘크리트(기둥·코어 벽·슬래브 단면). 0.6 × 1.2m 거푸집 판, 콘 폼타이 구멍, 기포, 백화·흘러내린 얼룩
   - `MAT_Int_Bare_Slab`: 윗면 = 장판을 걷어낸 모르타르 바닥(빗살 접착제 잔재, 긁힌 자국, 보수 자국, 수축 균열), 아랫면 = 천장재를 걷어낸 슬래브 하부(거푸집 줄눈, 행거 앵커와 녹, 옛 천장틀 자국, 누수 얼룩)
-- 소품 12개 (`interior_props.glb`, 소품 재질은 `StandardMaterial3D`/`ORMMaterial3D`):
+- 소품 28개 (`interior_props.glb`, 약 4.3k 삼각형, 소품 재질은 `StandardMaterial3D`/`ORMMaterial3D`):
   - 공용부: `SM_Int_Conduit_2p8m`(천장 밑 배관 + 전선관 + 케이블), `SM_Int_PipeRiser`(입상관), `SM_Int_Light_Fluorescent`(형광등, 발광 재질), `SM_Int_MeterBox`, `SM_Int_FireExtinguisher`, `SM_Int_Handrail_2p8m`, `SM_Int_WindowGrille_1p4m`
   - 골조 설비: `SM_Int_CableTray_2p8m`(사다리형 트레이 + 케이블), `SM_Int_Sprinkler_2p8m`(적색 배관 + 헤드 2개), `SM_Int_Duct_2p8m`(원형 스파이럴 덕트), `SM_Int_StudTrack`(철거하고 남은 경량 스터드, 바닥 → 천장), `SM_Int_OutletBox`(덮개 없는 콘센트 박스 + 잘린 전선)
+  - 몰딩: `SM_Int_Molding_Crown_2p8m`(천장 코너 오목 몰딩, 원점 = 벽면·천장면 모서리), `SM_Int_Molding_Base_2p8m`(85mm 걸레받이, 원점 = 바닥·벽면)
+  - 문(문짝만, 원점 = 바닥 + 벽 두께 중심면 + 개구부 중앙, 닫힌 상태, 경첩은 −x 쪽): `SM_Int_Door_Bath_1p12m`(욕실, 무늬유리 채광창), `SM_Int_Door_Wood_1p26m`(방문, 2단 판넬), `SM_Int_Door_Fire_1p26m`(방화문, 도어클로저), `SM_Int_Door_Entrance_1p4m`(현관 철문, 보조키·도어스코프·신문 투입구)
+  - 문틀(원점은 문과 같다, 개구부 + 양쪽 문선): `SM_Int_DoorFrame_Wood_{1p12m,1p26m}`, `SM_Int_DoorFrame_Steel_{1p26m,1p4m}`(문턱 포함)
+  - 창(창틀 + 2줄 레일 미서기 창짝 + 유리 + 크레센트 + 실내 쪽 문선 + 석재 창대): 허리창 `SM_Int_Window_{1p4m,1p68m,2p1m,2p52m}`(원점 = 창대 높이 `SILL_HEIGHT`), 전창 `SM_Int_SlidingDoor_{1p68m,2p52m}`(원점 = 바닥, 알루미늄)
+  - 문·창 폭은 문·창 조각 폭(`UnitPlanDB` 개구부 폭 × `PLAN_SCALE`을 `WALL_SEG_MAX` 이하로 나눈 열)이고, 높이는 `DOOR_HEIGHT`/`SILL_HEIGHT`다. 평면 개구부 폭을 바꾸면 `build_kit.py`의 `DOOR_WIDTHS`/`WINDOW_WIDTHS`/`SLIDING_WIDTHS`도 바꾼다 (`test_opening_pieces_have_kit_meshes`가 잡는다). 실내 쪽은 Blender −Y = Godot +Z다.
   - 천장에 다는 소품은 원점이 천장면이고 아래로 늘어진다. 벽 소품은 원점이 벽면 하단 중앙이다.
   - GL Compatibility에는 반사 환경이 없으면 금속성이 높은 재질이 검게 보인다. 소품 금속 재질은 금속성 0.4 안팎으로 둔다.
-- 텍스처 13세트 (`interior_tex.py`): `PlasterPaint`·`Wallpaper`·`BareWall`(2.8 × 3.075m, 세로가 바닥 → 천장이라 층고와 맞는다), `CeilingTile`(600mm 판 + T바), `Terrazzo`(1.2m 황동 줄눈), `VinylJangpan`(노란 장판), `ConcreteFloor`, `SteelPaint`(알파 = 페인트, ORM B = 금속성), `BareSoffit`·`ExposedConcrete`(2.4m, 거푸집 0.6 × 1.2m 판), `BareScreed`(3m), `Cracks`·`GrimeMacro`(단일 채널 마스크). 벽 텍스처의 층고 기준값은 `interior_tex.py`의 `FLOOR_HEIGHT`/`CEILING_HEIGHT`/`MODULE_WIDTH`이고, 어긋나면 `tests/unit/test_interior_kit.gd`가 실패한다.
+  - 문·창·몰딩 재질: `MAT_Int_Wood_Film`·`MAT_Int_Wood_Film_Dark`(문틀·문선·판넬 테), `MAT_Int_Trim_White`, `MAT_Int_Sash_{PVC,Alu}`, `MAT_Int_Door_Steel_{Leaf,Frame}`, `MAT_Int_Door_Fire`, `MAT_Int_Hardware`, `MAT_Int_Rubber`, `MAT_Int_Sill_Stone`, `MAT_Int_Glass_{Clear,Pattern}`
+  - 조각용 유리: `MAT_Int_Window_Glass`(먼지·빗물 자국), `MAT_Int_Window_Glass_Damaged`(충격점 방사 균열). UV 없는 창 조각에 바로 쓰도록 월드 트라이플래너 + 알파 투명이다. `build_kit.py`의 `FLAT` 항목 6번째 `extra`(`transparent`, `triplanar`)가 이 설정을 쓴다.
+- 텍스처 18세트 (`interior_tex.py`): `PlasterPaint`·`Wallpaper`·`BareWall`(2.8 × 3.075m, 세로가 바닥 → 천장이라 층고와 맞는다), `CeilingTile`(600mm 판 + T바), `Terrazzo`(1.2m 황동 줄눈), `VinylJangpan`(노란 장판), `ConcreteFloor`, `SteelPaint`(알파 = 페인트, ORM B = 금속성), `BareSoffit`·`ExposedConcrete`(2.4m, 거푸집 0.6 × 1.2m 판), `BareScreed`(3m), `Cracks`·`GrimeMacro`(단일 채널 마스크), `WoodGrainFilm`(1.2 × 2.4m 체리 필름), `SashFinish`(창틀 오염), `GlassGrime`·`GlassCracked`(1.5m, 알파 = 불투명도), `PatternGlass`(0.6m 무늬유리). 벽 텍스처의 층고 기준값은 `interior_tex.py`의 `FLOOR_HEIGHT`/`CEILING_HEIGHT`/`MODULE_WIDTH`이고, 어긋나면 `tests/unit/test_interior_kit.gd`가 실패한다.
 - 다시 빌드: `blender --background --factory-startup --python tools/blender/interior_kit/build_kit.py -- [--preview <png>] [--skip-textures] [--scale <배율>]`, 이어서 §9.3의 가져오기 절차.
-- **게임 연동은 아직 없다.** `Building.MAT_COLORS`(천장/벽/창/문 단색)와 `BuildingCore` 재질을 이 `.tres`로 바꾸는 것은 따로 정한다:
+- **게임 연동(문·창·천장 몰딩)**: `Building`이 벽 조각을 만들 때 `InteriorDressing.dress_wall_piece`가 키트 메쉬를 조각의 자식으로 붙인다 (사용자 결정: 조각이 파괴되면 메쉬도 같이 지운다, 몰딩은 천장과 벽이 만나는 곳).
+  - 문·창 조각은 상자 대신 메쉬로 그리고(`Destructible.use_model`, 충돌·판정은 상자 그대로), 문틀·몰딩은 `Destructible.add_decor`로 붙인다. 손상 때는 `InteriorModelDB.DAMAGED_SWAPS`대로 표면 재질만 바꾼다.
+  - 메쉬는 조각 하나에 하나라서 **폭이 조각 폭**이다. 3.36m 개구부는 1.68m 조각 2개, 5.04m는 2.52m 2개다. 개구부 폭이나 `WALL_SEG_MAX`를 바꾸면 키트 폭과 `InteriorModelDB.DOORS`를 맞춘다 (`test_opening_pieces_have_kit_meshes`).
+  - 방향: 메쉬 +Z(실내 쪽)를 세대 안으로 돌린다 (`InteriorDressing.room_sides`, 벽 중심선에서 0.3m 떨어진 점이 `BuildingPlanDB.unit_at` 안인지). 몰딩은 맨 윗줄 조각의 실내 쪽 면마다 붙는다.
+- **나머지 연동은 아직 없다.** `Building.MAT_COLORS`(천장/벽 단색)와 `BuildingCore` 재질을 이 `.tres`로 바꾸는 것은 따로 정한다:
   - 세대 내부(벽지·장판)와 공용부(2단 페인트·콘크리트)를 어느 조각에 어떤 재질로 줄지 (평면 데이터에 재질 필드를 둘지)
   - 골조 재질(`MAT_Int_Bare_*`)을 언제 쓸지 (처음부터 내장이 철거된 동으로 볼지, 층·세대마다 섞을지, 천장 조각을 부수면 그 위 슬래브 하부가 골조로 드러나게 할지)
   - 손상 단계를 지금처럼 재질 교체 2단계로 둘지, `damage`를 HP 비율에 맞춰 연속으로 바꿀지
   - 소품을 어디에 둘지 (코어 복도·계단실 고정 배치 또는 세대 안 무작위 배치), 파괴 대상인지
+  - 걸레받이(`SM_Int_Molding_Base_2p8m`)를 붙일지, 코어(`BuildingCore`)의 현관 쪽 문틀·방화문을 쓸지

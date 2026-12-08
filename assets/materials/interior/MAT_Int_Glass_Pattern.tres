@@ -1,0 +1,17 @@
+[gd_resource type="ORMMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/textures/interior/T_PatternGlass_BC.png" id="1_bc"]
+[ext_resource type="Texture2D" path="res://assets/textures/interior/T_PatternGlass_ORM.png" id="2_orm"]
+[ext_resource type="Texture2D" path="res://assets/textures/interior/T_PatternGlass_N.png" id="3_n"]
+
+[resource]
+resource_name = "MAT_Int_Glass_Pattern"
+albedo_color = Color(1.000, 1.000, 1.000, 1)
+albedo_texture = ExtResource("1_bc")
+metallic = 0
+roughness = 1
+orm_texture = ExtResource("2_orm")
+normal_enabled = true
+normal_texture = ExtResource("3_n")
+ao_enabled = true
+transparency = 1

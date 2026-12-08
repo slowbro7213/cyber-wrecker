@@ -117,13 +117,17 @@ SURFACES = {
     "MAT_Int_Bare_Concrete": {**side("ExposedConcrete"), "grime_strength": 0.25},
     "MAT_Int_Bare_Slab": {**side("ExposedConcrete"), "top_bottom_enabled": True, "grime_strength": 0.25,
                           **face("top", "BareScreed"), **face("bottom", "BareSoffit")},
+    # Door pieces (code-built boxes) in wood-grain film; steel doors use MAT_Int_Door_Steel.
+    "MAT_Int_Door_Wood": {**side("WoodGrainFilm"), "grime_strength": 0.2},
 }
 DAMAGEABLE = ["MAT_Int_Wall_Plaster", "MAT_Int_Wall_PlasterMint", "MAT_Int_Wall_Wallpaper",
               "MAT_Int_Wall_Concrete", "MAT_Int_Slab_Unit", "MAT_Int_Slab_Corridor",
               "MAT_Int_Floor_Terrazzo", "MAT_Int_Door_Steel",
-              "MAT_Int_Bare_Wall", "MAT_Int_Bare_Concrete", "MAT_Int_Bare_Slab"]
+              "MAT_Int_Bare_Wall", "MAT_Int_Bare_Concrete", "MAT_Int_Bare_Slab", "MAT_Int_Door_Wood"]
 
-# Props / flat materials: name -> (texture set or None, tint sRGB, roughness, metallic, emission)
+# Props / flat materials: name -> (texture set or None, tint sRGB, roughness, metallic, emission
+# [, extra]). extra: {"transparent": alpha blend from the BC alpha, "triplanar": world-space
+# triplanar UVs at the texture tile (for UV-less code-built pieces)}.
 FLAT = {
     "MAT_Int_Glass_Dirty": (None, (0.30, 0.36, 0.38), 0.3, 0.0, None),
     "MAT_Int_Pipe_Blue": (None, (0.14, 0.32, 0.62), 0.55, 0.0, None),
@@ -138,6 +142,25 @@ FLAT = {
     "MAT_Int_Galvanized": (None, (0.72, 0.73, 0.74), 0.5, 0.35, None),
     "MAT_Int_Cable_Green": (None, (0.16, 0.40, 0.20), 0.5, 0.0, None),
     "MAT_Int_Outlet": (None, (0.86, 0.85, 0.82), 0.4, 0.0, None),
+    # Doors / windows / trim
+    "MAT_Int_Wood_Film": ("WoodGrainFilm", (1.0, 1.0, 1.0), 1.0, 0.0, None),
+    "MAT_Int_Wood_Film_Dark": ("WoodGrainFilm", (0.70, 0.64, 0.60), 1.0, 0.0, None),  # frames, casings, beads
+    "MAT_Int_Trim_White": ("SashFinish", (0.95, 0.94, 0.90), 1.0, 0.0, None),
+    "MAT_Int_Sash_PVC": ("SashFinish", (0.94, 0.93, 0.87), 1.0, 0.0, None),
+    "MAT_Int_Sash_Alu": ("SashFinish", (0.70, 0.72, 0.74), 1.0, 0.4, None),
+    "MAT_Int_Door_Steel_Leaf": ("SteelPaint", (0.44, 0.52, 0.58), 1.0, 1.0, None),
+    "MAT_Int_Door_Steel_Frame": ("SteelPaint", (0.34, 0.40, 0.45), 1.0, 1.0, None),
+    "MAT_Int_Door_Fire": ("SteelPaint", (0.52, 0.60, 0.50), 1.0, 1.0, None),
+    "MAT_Int_Hardware": (None, (0.72, 0.71, 0.68), 0.3, 0.5, None),
+    "MAT_Int_Rubber": (None, (0.05, 0.05, 0.05), 0.8, 0.0, None),
+    "MAT_Int_Sill_Stone": ("Terrazzo", (1.0, 1.0, 1.0), 1.0, 0.0, None),
+    "MAT_Int_Glass_Clear": ("GlassGrime", (1.0, 1.0, 1.0), 1.0, 0.0, None, {"transparent": True}),
+    "MAT_Int_Glass_Pattern": ("PatternGlass", (1.0, 1.0, 1.0), 1.0, 0.0, None, {"transparent": True}),
+    # Window pieces (code-built boxes): world triplanar glass, cracked when damaged
+    "MAT_Int_Window_Glass": ("GlassGrime", (1.0, 1.0, 1.0), 1.0, 0.0, None,
+                             {"transparent": True, "triplanar": True}),
+    "MAT_Int_Window_Glass_Damaged": ("GlassCracked", (1.0, 1.0, 1.0), 1.0, 0.0, None,
+                                     {"transparent": True, "triplanar": True}),
 }
 
 
@@ -173,7 +196,8 @@ def write_shader_material(name: str, params: dict) -> None:
 
 
 def write_flat_material(name: str) -> None:
-    tex, tint, rough, metal, emit = FLAT[name]
+    tex, tint, rough, metal, emit, *rest = FLAT[name]
+    extra = rest[0] if rest else {}
     color = "Color(%.3f, %.3f, %.3f, 1)" % tint
     if tex:
         lines = ['[gd_resource type="ORMMaterial3D" format=3]', ""]
@@ -184,6 +208,12 @@ def write_flat_material(name: str) -> None:
                   'albedo_texture = ExtResource("1_bc")', "metallic = %g" % metal,
                   "roughness = %g" % rough, 'orm_texture = ExtResource("2_orm")',
                   "normal_enabled = true", 'normal_texture = ExtResource("3_n")', "ao_enabled = true"]
+        if extra.get("transparent"):
+            lines.append("transparency = 1")
+        if extra.get("triplanar"):
+            tu, tv = tile(tex)
+            lines += ["uv1_scale = Vector3(%g, %g, %g)" % (1 / tu, 1 / tv, 1 / tu),
+                      "uv1_triplanar = true", "uv1_world_triplanar = true"]
     else:
         lines = ['[gd_resource type="StandardMaterial3D" format=3]', "", "[resource]",
                  'resource_name = "%s"' % name, "albedo_color = " + color,
@@ -207,7 +237,8 @@ def write_godot_materials() -> None:
 
 # ---------------------------------------------------------------- Blender preview materials
 def build_blender_material(name: str) -> bpy.types.Material:
-    tex, tint, rough, metal, emit = FLAT[name]
+    tex, tint, rough, metal, emit, *rest = FLAT[name]
+    extra = rest[0] if rest else {}
     mat = bpy.data.materials.new(name)
     bsdf = mat.node_tree.nodes.get("Principled BSDF")
     lin = tuple(srgb_to_linear(c) for c in tint) + (1.0,)
@@ -228,6 +259,10 @@ def build_blender_material(name: str) -> bpy.types.Material:
         nt.links.new(img.outputs["Color"], mix.inputs[6])
         mix.inputs[7].default_value = lin
         nt.links.new(mix.outputs[2], bsdf.inputs["Base Color"])
+    if extra.get("transparent"):
+        bsdf.inputs["Alpha"].default_value = 0.3
+        if hasattr(mat, "surface_render_method"):
+            mat.surface_render_method = "BLENDED"
     return mat
 
 
@@ -412,6 +447,213 @@ def prop_outlet_box() -> MeshBuilder:
     return mb
 
 
+
+# ---------------------------------------------------------------- props: doors / windows / trim
+# Sizes follow the game's opening pieces (Building.wall_layout): one mesh per piece, so the mesh
+# is removed together with its piece. Piece width = plan width x PLAN_SCALE (1.4), split into
+# columns of at most WALL_SEG_MAX (2.8): a 3.36 m opening is two 1.68 m pieces, 5.04 m is two
+# 2.52 m. DOOR_HEIGHT 2.625, waist windows SILL_HEIGHT 1.125 -> DOOR_HEIGHT. Keep in sync with
+# UnitPlanDB (tests/unit/test_interior_kit.gd checks every opening piece has a mesh):
+DOOR_WIDTHS = {"Bath": 1.12, "Wood": 1.26, "Fire": 1.26, "Entrance": 1.4}   # plan 0.8 / 0.9 / 0.9 / 1.0
+WINDOW_WIDTHS = (1.4, 1.68, 2.1, 2.52)                                        # plan 1.0 .. 1.8 (2.4 = 2 x 1.68)
+SLIDING_WIDTHS = (1.68, 2.52)                                                 # plan 2.4 / 3.6, 2 pieces each
+DH = itex.DOOR_HEIGHT
+WIN_H = itex.DOOR_HEIGHT - itex.SILL_HEIGHT
+HALF_T = itex.WALL_THICKNESS * 0.5
+JAMB = 0.035          # wood door frame member (inside the opening)
+CASING = 0.07         # door casing width on each wall face
+WIN_CASING = 0.06     # window casing width (room side)
+
+
+def wtag(w: float) -> str:
+    return ("%.2f" % w).rstrip("0").rstrip(".").replace(".", "p") + "m"
+
+
+def _lever(mb: MeshBuilder, x: float, z: float, y_face: float, out: float, toward: float) -> None:
+    """Rosette + lever handle on a door face at y_face, sticking out along `out` (+-1)."""
+    m = "MAT_Int_Hardware"
+    mb.cylinder((x, y_face, z), (x, y_face + out * 0.012, z), 0.028, m, 10, (False, True) if out > 0 else (True, False))
+    mb.cylinder((x, y_face + out * 0.012, z), (x, y_face + out * 0.05, z), 0.008, m, 6)
+    mb.cylinder((x, y_face + out * 0.058, z), (x + toward * 0.12, y_face + out * 0.058, z), 0.009, m, 6, (False, True) if toward > 0 else (True, False))
+
+
+def door_frame_wood(w: float) -> MeshBuilder:
+    """Wood-film door lining (jambs + head across the wall depth) and casings on both
+    faces. Origin: floor, opening centre, wall centre plane; the opening is w x DOOR_HEIGHT."""
+    mb = MeshBuilder()
+    m, x0, x1, y = "MAT_Int_Wood_Film_Dark", -w / 2, w / 2, HALF_T + 0.008
+    mb.box(x0, x0 + JAMB, -y, y, 0.0, DH - JAMB, m, ("-z",))
+    mb.box(x1 - JAMB, x1, -y, y, 0.0, DH - JAMB, m, ("-z",))
+    mb.box(x0, x1, -y, y, DH - JAMB, DH, m)
+    for y0, y1 in ((-y - 0.014, -y), (y, y + 0.014)):
+        mb.box(x0 - CASING, x0 + 0.004, y0, y1, 0.0, DH + CASING, m, ("-z",))
+        mb.box(x1 - 0.004, x1 + CASING, y0, y1, 0.0, DH + CASING, m, ("-z",))
+        mb.box(x0 + 0.004, x1 - 0.004, y0, y1, DH - 0.004, DH + CASING, m)
+    return mb
+
+
+def door_frame_steel(w: float, threshold: bool) -> MeshBuilder:
+    """Pressed steel door frame (entrance / fire doors): box-section jambs and head with
+    flanges on both faces, optional stone threshold."""
+    mb = MeshBuilder()
+    m, x0, x1, y, f = "MAT_Int_Door_Steel_Frame", -w / 2, w / 2, HALF_T + 0.01, 0.05
+    mb.box(x0, x0 + f, -y, y, 0.0, DH - f, m, ("-z",))
+    mb.box(x1 - f, x1, -y, y, 0.0, DH - f, m, ("-z",))
+    mb.box(x0, x1, -y, y, DH - f, DH, m)
+    for y0, y1 in ((-y - 0.006, -y), (y, y + 0.006)):
+        mb.box(x0 - 0.03, x0, y0, y1, 0.0, DH + 0.03, m, ("-z",))
+        mb.box(x1, x1 + 0.03, y0, y1, 0.0, DH + 0.03, m, ("-z",))
+        mb.box(x0, x1, y0, y1, DH, DH + 0.03, m)
+    mb.box(x0 + f - 0.012, x0 + f, -0.03, 0.03, 0.0, DH - f, "MAT_Int_Rubber", ("-z",))   # stop gasket
+    if threshold:
+        mb.box(x0 + f, x1 - f, -y, y, 0.0, 0.02, "MAT_Int_Sill_Stone", ("-z",))
+    return mb
+
+
+def _panel_beads(mb: MeshBuilder, xa, xb, za, zb, y_face, out, m, bead=0.025) -> None:
+    """Raised rectangular moulding frame (4 strips) on a door face."""
+    y0, y1 = (y_face, y_face + out * 0.012) if out > 0 else (y_face - 0.012, y_face)
+    mb.box(xa, xb, y0, y1, za, za + bead, m, ("-y",) if out > 0 else ("+y",))
+    mb.box(xa, xb, y0, y1, zb - bead, zb, m, ("-y",) if out > 0 else ("+y",))
+    mb.box(xa, xa + bead, y0, y1, za + bead, zb - bead, m, ("-y", "-z", "+z") if out > 0 else ("+y", "-z", "+z"))
+    mb.box(xb - bead, xb, y0, y1, za + bead, zb - bead, m, ("-y", "-z", "+z") if out > 0 else ("+y", "-z", "+z"))
+
+
+def door_leaf(kind: str, w: float) -> MeshBuilder:
+    """Door leaf closed in its frame. Origin: floor, opening centre, wall centre plane.
+    Bath: wood film with a patterned-glass light; Wood: two raised panels per face;
+    Entrance / Fire: pressed steel with lever, closer (+ peephole, lock box, paper slot)."""
+    mb = MeshBuilder()
+    steel = kind in ("Entrance", "Fire")
+    side_gap = 0.05 if steel else JAMB
+    lw, x0, x1 = w - 2 * side_gap - 0.006, -w / 2 + side_gap + 0.003, w / 2 - side_gap - 0.003
+    top = DH - side_gap - 0.003
+    t = 0.022 if steel else 0.018
+    m = {"Entrance": "MAT_Int_Door_Steel_Leaf", "Fire": "MAT_Int_Door_Fire"}.get(kind, "MAT_Int_Wood_Film")
+    bm = m if steel else "MAT_Int_Wood_Film_Dark"     # bead material
+    zb = 0.012
+    hx = x1 - 0.07                                   # handle line (hinges on the -x side)
+    if kind == "Bath":
+        gx0, gx1, gz0, gz1 = x0 + 0.12, x1 - 0.12, 1.4, top - 0.28
+        mb.box(x0, x1, -t, t, zb, gz0, m)
+        mb.box(x0, x1, -t, t, gz1, top, m)
+        mb.box(x0, gx0, -t, t, gz0, gz1, m, ("-z", "+z"))
+        mb.box(gx1, x1, -t, t, gz0, gz1, m, ("-z", "+z"))
+        mb.box(gx0, gx1, -0.003, 0.003, gz0, gz1, "MAT_Int_Glass_Pattern", ("-x", "+x", "-z", "+z"))
+        for out in (-1.0, 1.0):
+            _panel_beads(mb, gx0 - 0.025, gx1 + 0.025, gz0 - 0.025, gz1 + 0.025, out * t, out, bm)
+            _panel_beads(mb, x0 + 0.12, x1 - 0.12, 0.25, gz0 - 0.15, out * t, out, bm)
+    else:
+        mb.box(x0, x1, -t, t, zb, top, m)
+        for out in (-1.0, 1.0):
+            yf = out * t
+            if steel:
+                for za, zz in ((0.2, 1.0), (1.2, top - 0.2)):
+                    _panel_beads(mb, x0 + 0.1, x1 - 0.1, za, zz, yf, out, m, bead=0.03)
+            else:
+                _panel_beads(mb, x0 + 0.12, x1 - 0.12, 0.2, 0.95, yf, out, bm)
+                _panel_beads(mb, x0 + 0.12, x1 - 0.12, 1.15, top - 0.18, yf, out, bm)
+    for out in (-1.0, 1.0):
+        _lever(mb, hx, 1.05, out * t, out, -1.0)
+    if steel:
+        hm = "MAT_Int_Hardware"
+        # door closer on the room side (-y), near the head, hinge side
+        mb.box(x0 + 0.05, x0 + 0.35, -t - 0.06, -t, top - 0.12, top - 0.04, hm, ("+y",))
+        mb.box(x0 + 0.3, x0 + 0.55, -t - 0.11, -t - 0.09, top - 0.06, top - 0.04, hm)
+    if kind == "Entrance":
+        hm = "MAT_Int_Hardware"
+        mb.box(hx - 0.035, hx + 0.035, -t - 0.025, -t, 1.12, 1.30, hm, ("+y",))          # lock box (room side)
+        mb.cylinder((hx, t, 1.2), (hx, t + 0.008, 1.2), 0.016, hm, 8, (False, True))     # key cylinder
+        mb.cylinder((0.0, -t - 0.01, 1.55), (0.0, t + 0.008, 1.55), 0.011, hm, 8, (True, True))  # peephole
+        mb.box(-0.16, 0.16, t, t + 0.012, 0.82, 0.88, hm, ("-y",))                       # paper slot flap
+    return mb
+
+
+def window(w: float, h: float, panels: int, sill: bool, frame_mat: str) -> MeshBuilder:
+    """Sliding window / balcony door in an opening w x h. Origin: opening bottom centre on the
+    wall centre plane (waist windows: place at SILL_HEIGHT; balcony doors: at the floor).
+    Room side = -Y. Outer frame + `panels` sashes on two tracks with glass, crescent locks,
+    room-side casing and (waist windows) a stone sill board."""
+    mb = MeshBuilder()
+    f, x0, x1 = 0.055, -w / 2, w / 2
+    fy0, fy1 = -0.07, 0.05
+    bot = f if sill else 0.03
+    mb.box(x0, x0 + f, fy0, fy1, 0.0, h, frame_mat)
+    mb.box(x1 - f, x1, fy0, fy1, 0.0, h, frame_mat)
+    mb.box(x0 + f, x1 - f, fy0, fy1, h - f, h, frame_mat, ("-x", "+x"))
+    mb.box(x0 + f, x1 - f, fy0, fy1, 0.0, bot, frame_mat, ("-x", "+x"))
+    inner = w - 2 * f
+    ov, s, d = 0.03, 0.045, 0.034
+    tracks = (-0.034, 0.016)
+    for i in range(panels):
+        xl = x0 + f + i * inner / panels - (ov / 2 if i > 0 else 0.0)
+        xr = x0 + f + (i + 1) * inner / panels + (ov / 2 if i < panels - 1 else 0.0)
+        yc = tracks[i % 2]
+        ya, yb = yc - d / 2, yc + d / 2
+        za, zz = bot, h - f
+        rail = s * 1.3
+        mb.box(xl, xl + s, ya, yb, za, zz, frame_mat)
+        mb.box(xr - s, xr, ya, yb, za, zz, frame_mat)
+        mb.box(xl + s, xr - s, ya, yb, za, za + rail, frame_mat, ("-x", "+x"))
+        mb.box(xl + s, xr - s, ya, yb, zz - s, zz, frame_mat, ("-x", "+x"))
+        mb.box(xl + s, xr - s, yc - 0.003, yc + 0.003, za + rail, zz - s, "MAT_Int_Glass_Clear",
+               ("-x", "+x", "-z", "+z"))
+        if panels > 1 and i % 2 == 0:            # crescent lock on the room-side meeting stile
+            lx = xr - s * 0.5
+            mb.box(lx - 0.012, lx + 0.012, ya - 0.012, ya, za + (zz - za) * 0.5 - 0.04,
+                   za + (zz - za) * 0.5 + 0.04, "MAT_Int_Hardware", ("+y",))
+    cy0, cy1 = -HALF_T - 0.015, -HALF_T
+    zc0 = -0.03 if sill else 0.0
+    mb.box(x0 - WIN_CASING, x0, cy0, cy1, zc0, h + WIN_CASING, "MAT_Int_Trim_White", ("-z", "+y"))
+    mb.box(x1, x1 + WIN_CASING, cy0, cy1, zc0, h + WIN_CASING, "MAT_Int_Trim_White", ("-z", "+y"))
+    mb.box(x0, x1, cy0, cy1, h, h + WIN_CASING, "MAT_Int_Trim_White", ("-x", "+x", "+y"))
+    if sill:
+        mb.box(x0 - WIN_CASING - 0.03, x1 + WIN_CASING + 0.03, -HALF_T - 0.05, fy0, -0.03, 0.0,
+               "MAT_Int_Sill_Stone")
+    return mb
+
+
+def _arc(cy, cz, r, a0, a1, n):
+    return [(cy + r * math.cos(math.radians(a0 + (a1 - a0) * k / n)),
+             cz + r * math.sin(math.radians(a0 + (a1 - a0) * k / n))) for k in range(n + 1)]
+
+
+def molding_crown() -> MeshBuilder:
+    """2.8 m cove crown moulding (wood film). Origin on the wall / ceiling corner line:
+    z = 0 ceiling, y = 0 wall face; hangs down (-Z) and out into the room (-Y)."""
+    mb = MeshBuilder()
+    prof = [(0.0, -0.095), (-0.008, -0.095), (-0.008, -0.085)] + \
+        [(y, z) for y, z in _arc(-0.078, -0.085, 0.07, 0.0, 90.0, 6)] + [(-0.095, -0.012), (-0.095, 0.0)]
+    mb.extrude_x(prof, -1.4, 1.4, "MAT_Int_Wood_Film_Dark", inside=(0.02, 0.02), cap_close=[(0.0, 0.0)])
+    return mb
+
+
+def molding_base() -> MeshBuilder:
+    """2.8 m baseboard (wood film), 85 mm. Origin on the floor at the wall face (y = 0)."""
+    mb = MeshBuilder()
+    prof = [(0.0, 0.085), (-0.006, 0.085), (-0.012, 0.079), (-0.012, 0.012), (-0.014, 0.008), (-0.014, 0.0)]
+    mb.extrude_x(prof, -1.4, 1.4, "MAT_Int_Wood_Film_Dark", inside=(0.02, 0.04), cap_close=[(0.0, 0.0)])
+    return mb
+
+
+def _opening_props() -> dict:
+    out = {"SM_Int_Molding_Crown_2p8m": molding_crown, "SM_Int_Molding_Base_2p8m": molding_base}
+    frames = {}
+    for kind, w in DOOR_WIDTHS.items():
+        out["SM_Int_Door_%s_%s" % (kind, wtag(w))] = (lambda k=kind, ww=w: door_leaf(k, ww))
+        steel = kind in ("Entrance", "Fire")
+        key = "SM_Int_DoorFrame_%s_%s" % ("Steel" if steel else "Wood", wtag(w))
+        frames[key] = (lambda ww=w, e=(kind == "Entrance"): door_frame_steel(ww, e)) if steel \
+            else (lambda ww=w: door_frame_wood(ww))
+    out.update(frames)
+    for w in WINDOW_WIDTHS:
+        out["SM_Int_Window_%s" % wtag(w)] = (lambda ww=w: window(ww, WIN_H, 2, True, "MAT_Int_Sash_PVC"))
+    for w in SLIDING_WIDTHS:
+        out["SM_Int_SlidingDoor_%s" % wtag(w)] = \
+            (lambda ww=w: window(ww, DH, 2, False, "MAT_Int_Sash_Alu"))
+    return out
+
+
 PROPS = {
     "SM_Int_Conduit_2p8m": prop_conduit,
     "SM_Int_PipeRiser": prop_riser,
@@ -425,10 +667,12 @@ PROPS = {
     "SM_Int_Duct_2p8m": prop_duct,
     "SM_Int_StudTrack": prop_stud_track,
     "SM_Int_OutletBox": prop_outlet_box,
+    **_opening_props(),
 }
 
 
 PREVIEW_COLS = 6  # preview shelf layout only
+PREVIEW_STEP = 5.6
 
 
 def build_props() -> dict[str, bpy.types.Object]:
@@ -441,7 +685,7 @@ def build_props() -> dict[str, bpy.types.Object]:
         obj = meshkit.make_object(name, fn(), col, prop_tile)
         hung = any(k in name for k in ("Conduit", "Light", "CableTray", "Sprinkler", "Duct"))
         col_i, row = i % PREVIEW_COLS, i // PREVIEW_COLS
-        obj.location = (col_i * 3.2, 0.0, (2.0 if hung else 0.0) - row * 3.2)
+        obj.location = (col_i * PREVIEW_STEP, 0.0, (2.0 if hung else 0.0) - row * 3.4)
         objs[name] = obj
     return objs
 
@@ -479,9 +723,9 @@ def setup_preview(objs) -> None:
     cam_data.lens = 18
     cam = bpy.data.objects.new("CAM_Preview_Props", cam_data)
     scene.collection.objects.link(cam)
-    span = 3.2 * (min(len(objs), PREVIEW_COLS) - 1)
+    span = PREVIEW_STEP * (min(len(objs), PREVIEW_COLS) - 1)
     rows = (len(objs) + PREVIEW_COLS - 1) // PREVIEW_COLS
-    cam.location = (span / 2, -11.5, 1.2 - (rows - 1) * 1.6)
+    cam.location = (span / 2, -(max(span * 0.55, rows * 3.4) + 3.0), 1.2 - (rows - 1) * 1.7)
     cam.rotation_euler = (math.radians(86), 0, 0)
     scene.camera = cam
     sun = bpy.data.objects.new("LGT_Sun", bpy.data.lights.new("LGT_Sun", "SUN"))

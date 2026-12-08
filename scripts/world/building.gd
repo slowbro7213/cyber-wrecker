@@ -186,14 +186,16 @@ func _build_floor(f: int) -> void:
 		var c := r.get_center()
 		_add_piece(f, "f%d_%s" % [f, piece["key"]], "ceiling", Vector3(c.x, slab_y, c.y),
 			Vector3(r.size.x, Balance.SLAB_THICKNESS, r.size.y))
-	for piece in wall_layout():
-		var along: float = piece["len"]
-		var on_x: bool = piece["on_x"]
-		var h: float = piece["y1"] - piece["y0"]
-		var c: Vector2 = piece["center"]
+	for entry in wall_layout():
+		var along: float = entry["len"]
+		var on_x: bool = entry["on_x"]
+		var h: float = entry["y1"] - entry["y0"]
+		var c: Vector2 = entry["center"]
 		var box := Vector3(along, h, Balance.WALL_THICKNESS) if on_x else Vector3(Balance.WALL_THICKNESS, h, along)
-		_add_piece(f, "f%d_%s" % [f, piece["key"]], piece["mat"],
-			Vector3(c.x, y0 + (piece["y0"] + piece["y1"]) * 0.5, c.y), box)
+		var piece := _add_piece(f, "f%d_%s" % [f, entry["key"]], entry["mat"],
+			Vector3(c.x, y0 + (entry["y0"] + entry["y1"]) * 0.5, c.y), box)
+		if piece != null:
+			InteriorDressing.dress_wall_piece(piece, entry)
 
 
 ## 천장 슬래브 타일 목록 (층과 무관한 평면 정보, 건물 좌표). key = "세대_c_사각형_x_z" (조각 id 접미사).
@@ -217,6 +219,7 @@ static func ceiling_layout() -> Array:
 ## 벽 조각 목록 (층과 무관한 평면 정보, 건물 좌표).
 ## 벽 선분을 [솔리드 구간 | 개구부] 로 자르고, 각 구간을 WALL_SEG_MAX 이하 폭의 열로 나눈 뒤
 ## 열마다 세로 구성(_vertical_profile)으로 조각을 만든다. key = "세대_w_벽_열_행".
+## span = 그 열의 구간 종류("solid" 또는 개구부 type). 문·창 메쉬 선택에 쓴다 (InteriorDressing).
 static func wall_layout() -> Array:
 	var out := []
 	for unit: Dictionary in BuildingPlanDB.UNITS:
@@ -246,7 +249,8 @@ static func _append_unit_walls(out: Array, unit: Dictionary) -> void:
 				for row in profile.size():
 					var part: Array = profile[row]
 					out.append({"key": "%s_w_%d_%d_%d" % [unit["id"], wi, col, row], "unit": unit["id"], "mat": part[0],
-						"y0": part[1], "y1": part[2], "center": center, "len": w, "on_x": on_x})
+						"y0": part[1], "y1": part[2], "center": center, "len": w, "on_x": on_x,
+						"span": span["type"]})
 				col += 1
 
 
@@ -286,10 +290,11 @@ static func _vertical_profile(type: String) -> Array:
 	return rows
 
 
-func _add_piece(f: int, id: String, mat_id: String, pos: Vector3, box_size: Vector3) -> void:
+## 조각을 만든다. 이미 파괴된 조각이면 만들지 않고 null 을 돌려준다.
+func _add_piece(f: int, id: String, mat_id: String, pos: Vector3, box_size: Vector3) -> Destructible:
 	_totals[f] = int(_totals[f]) + 1
 	if f == GameState.current_floor and GameState.destroyed_ids.has(id):
-		return
+		return null
 	var piece := Destructible.new()
 	piece.setup(id, f, mat_id, box_size, _get_mesh(box_size), _get_shape(box_size),
 		_materials[mat_id], _damaged_materials[mat_id], _flash_material, _weak_material, _weak_mesh)
@@ -297,6 +302,7 @@ func _add_piece(f: int, id: String, mat_id: String, pos: Vector3, box_size: Vect
 	add_child(piece)
 	piece.broken.connect(_on_piece_broken)
 	_alive[f].append(piece)
+	return piece
 
 
 func _get_mesh(box_size: Vector3) -> Mesh:

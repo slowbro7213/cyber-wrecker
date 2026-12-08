@@ -1,0 +1,16 @@
+[gd_resource type="ORMMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/textures/interior/T_SteelPaint_BC.png" id="1_bc"]
+[ext_resource type="Texture2D" path="res://assets/textures/interior/T_SteelPaint_ORM.png" id="2_orm"]
+[ext_resource type="Texture2D" path="res://assets/textures/interior/T_SteelPaint_N.png" id="3_n"]
+
+[resource]
+resource_name = "MAT_Int_Door_Fire"
+albedo_color = Color(0.520, 0.600, 0.500, 1)
+albedo_texture = ExtResource("1_bc")
+metallic = 1
+roughness = 1
+orm_texture = ExtResource("2_orm")
+normal_enabled = true
+normal_texture = ExtResource("3_n")
+ao_enabled = true

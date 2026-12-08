@@ -26,6 +26,9 @@ from texlib import (anisotropic_noise, height_to_normal, joint_profile,  # noqa:
 FLOOR_HEIGHT = 3.075
 CEILING_HEIGHT = 2.875
 MODULE_WIDTH = 2.8
+DOOR_HEIGHT = 2.625     # Balance.DOOR_HEIGHT (door / tall window head)
+SILL_HEIGHT = 1.125     # Balance.SILL_HEIGHT (waist window sill)
+WALL_THICKNESS = 0.2    # Balance.WALL_THICKNESS
 
 
 # ---------------------------------------------------------------- shared patterns
@@ -532,6 +535,124 @@ def exposed_concrete(size: int = 2048, seed: int = 361) -> dict:
     return pack_maps(np.clip(rgb, 0, 1), h, 2.0, rough, np.clip(ao, 0.3, 1))
 
 
+# ---------------------------------------------------------------- doors / windows / trim
+def wood_grain_film(size: int = 2048, seed: int = 401) -> dict:
+    """Printed wood-grain PVC film (cherry tone) of old flat doors, frames and mouldings.
+    Tile 1.2 x 2.4 m, grain along v. Alpha = film (0 = peeled, MDF showing)."""
+    u, v = uv_grid(size)
+    warp = periodic_noise(size, seed, 1, 4, 1.4) * 0.9 + periodic_noise(size, seed + 1, 4, 20, 0.8) * 0.05
+    r = (u * 46 + warp) % 1.0
+    late = smoothstep(0.6, 0.85, r) * (1.0 - smoothstep(0.88, 1.0, r))
+    streak = anisotropic_noise(size, seed + 8, 160, 3)
+    pores = anisotropic_noise(size, seed + 2, 300, 8)
+    figure = periodic_noise(size, seed + 3, 2, 10, 1.0)
+    base = np.array([0.50, 0.29, 0.17])
+    rgb = base * (1.0 - late[..., None] * 0.2) * (1.0 + figure[..., None] * 0.04 + streak[..., None] * 0.03)
+    rgb *= 1.0 - np.clip(pores, 0, None)[..., None] * 0.05
+
+    peel = smoothstep(2.85, 2.95, periodic_noise(size, seed + 4, 3, 20, 1.0))
+    scratch = smoothstep(0.88, 1.0, np.abs(anisotropic_noise(size, seed + 5, 4, 500)) / 3.0)
+    grime = smoothstep(0.4, 1.8, periodic_noise(size, seed + 6, 3, 20, 1.0))
+    mdf = np.array([0.62, 0.50, 0.36]) * (1.0 + periodic_noise(size, seed + 7, 100, 400, 0.2)[..., None] * 0.04)
+    rgb = rgb * (1.0 + scratch[..., None] * 0.35) * (1.0 - grime[..., None] * 0.12)
+    rgb = rgb * (1.0 - peel[..., None]) + mdf * peel[..., None]
+    bc = np.concatenate([np.clip(rgb, 0, 1), (1.0 - peel)[..., None]], -1)
+    h = late * 0.02 + pores * 0.01 - peel * 0.15 - scratch * 0.08
+    rough = 0.42 + grime * 0.2 + scratch * 0.2 + peel * 0.45
+    return pack_maps(bc, h, 1.5, rough, 1.0 - peel * 0.2)
+
+
+def sash_finish(size: int = 1024, seed: int = 421) -> dict:
+    """Neutral factory finish for PVC sashes, trim and aluminium (tinted per material):
+    orange peel, yellowing, dirt, scratches and oxidation specks. Tile 1 m."""
+    peel = periodic_noise(size, seed, 150, 500, 0.3)
+    lum = 0.90 + periodic_noise(size, seed + 1, 2, 12, 1.0) * 0.015
+    rgb = lum[..., None] * np.array([1.0, 0.99, 0.96])
+    dirt = smoothstep(0.5, 2.0, periodic_noise(size, seed + 2, 3, 25, 1.0)) * 0.12
+    specks = smoothstep(2.2, 2.5, periodic_noise(size, seed + 3, 60, 250, 0.3))
+    scratch = np.maximum(np.abs(anisotropic_noise(size, seed + 4, 500, 4)), np.abs(anisotropic_noise(size, seed + 5, 4, 500)))
+    scratch = smoothstep(0.88, 1.0, scratch / 3.0)
+    rgb = rgb * (1.0 - dirt[..., None]) + np.array([0.55, 0.50, 0.42]) * dirt[..., None]
+    rgb *= (1.0 - specks[..., None] * 0.3) * (1.0 - scratch[..., None] * 0.12)
+    h = peel * 0.01 - scratch * 0.05 - specks * 0.05
+    rough = 0.38 + dirt * 0.6 + scratch * 0.2 + specks * 0.2
+    return pack_maps(np.clip(rgb, 0, 1), h, 1.0, rough, 1.0 - specks * 0.2)
+
+
+def _glass(size: int, seed: int, tint) -> tuple[np.ndarray, np.ndarray]:
+    """Shared glass grime: returns (rgba, dirt). Alpha = opacity (glass base + dirt)."""
+    film = 0.04 + smoothstep(-0.5, 1.5, periodic_noise(size, seed, 1, 6, 1.2)) * 0.10
+    f = periodic_noise(size, seed + 1, 40, 160, 0.4)
+    spot = smoothstep(2.0, 2.2, f)
+    rim = np.clip(smoothstep(1.85, 2.0, f) - spot, 0, 1)
+    drips = np.clip(anisotropic_noise(size, seed + 2, 120, 3) * 0.5, 0, 1) * \
+        smoothstep(0.2, 1.4, periodic_noise(size, seed + 3, 2, 10, 1.0))
+    specks = smoothstep(2.6, 2.9, periodic_noise(size, seed + 4, 300, 900, 0.0))
+    dirt = np.clip(film + rim * 0.3 + spot * 0.06 + drips * 0.18 + specks * 0.5, 0, 0.9)
+    k = smoothstep(0.0, 0.3, dirt)[..., None]
+    rgb = np.array(tint) * (1.0 - k) + np.array([0.50, 0.47, 0.42]) * k
+    alpha = np.clip(0.10 + dirt * 0.85, 0, 0.95)
+    return np.concatenate([rgb, alpha[..., None]], -1), dirt
+
+
+def glass_grime(size: int = 2048, seed: int = 441) -> dict:
+    """Window glass: dirt film, water spots with rims, drip streaks and specks. Alpha =
+    opacity for an alpha-blended material (clean glass ~0.1). Tile 1.5 m."""
+    bc, dirt = _glass(size, seed, (0.80, 0.88, 0.88))
+    return pack_maps(bc, dirt * 0.05, 1.0, np.clip(0.04 + dirt * 0.9, 0, 1), np.ones_like(dirt))
+
+
+def glass_cracked(size: int = 2048, seed: int = 461) -> dict:
+    """Damaged glass: the grime of glass_grime plus spider-web fractures around three
+    impact points (radial cracks + broken concentric rings, crushed centre). Tile 1.5 m."""
+    bc, dirt = _glass(size, seed - 20, (0.80, 0.88, 0.88))
+    u, v = uv_grid(size)
+    wob = periodic_noise(size, seed, 10, 60, 0.7)
+    gate = periodic_noise(size, seed + 1, 6, 40, 0.8)
+    crack = np.zeros_like(u)
+    for k, (px, py) in enumerate(rng(seed + 2).random((3, 2))):
+        dx = (u - px + 0.5) % 1.0 - 0.5
+        dy = (v - py + 0.5) % 1.0 - 0.5
+        r = np.sqrt(dx * dx + dy * dy)
+        th = np.arctan2(dy, dx)
+        rays = 11 + k * 3
+        a = th * rays / (2 * np.pi) + wob * 0.15 + rng(seed + 3 + k).random()
+        d_ang = np.abs(a - np.round(a)) * (2 * np.pi / rays) * r
+        reach = 0.22 + 0.06 * k
+        ray = (1.0 - smoothstep(0.0006, 0.0014, d_ang)) * (1.0 - smoothstep(reach * 0.7, reach, r))
+        spacing = 0.035 + 0.01 * k
+        rd = np.abs(((r + wob * 0.004) / spacing) % 1.0 - 0.5) * spacing
+        ring = (1.0 - smoothstep(0.0006, 0.0014, np.abs(rd - spacing * 0.5))) * smoothstep(0.2, 0.6, gate) * \
+            (1.0 - smoothstep(reach * 0.5, reach * 0.8, r)) * smoothstep(0.01, 0.02, r)
+        crush = 1.0 - smoothstep(0.006, 0.014, r)
+        crack = np.maximum(crack, np.maximum(np.maximum(ray, ring), crush))
+    col = np.array([0.90, 0.93, 0.93])
+    bc[..., :3] = bc[..., :3] * (1.0 - crack[..., None]) + col * crack[..., None]
+    bc[..., 3] = np.maximum(bc[..., 3], crack * 0.85)
+    h = dirt * 0.05 - crack * 0.4
+    return pack_maps(bc, h, 2.0, np.clip(0.04 + dirt * 0.9 + crack * 0.5, 0, 1), 1.0 - crack * 0.2)
+
+
+def pattern_glass(size: int = 1024, seed: int = 481) -> dict:
+    """Obscure patterned glass of bathroom doors: offset rows of shallow domes with jittered
+    size, translucent (alpha ~0.6). Tile 0.6 m."""
+    u, v = uv_grid(size)
+    cols, rows = 16, 18
+    lv = v * rows
+    j = np.floor(lv)
+    di = (u * cols - 0.5 * (j % 2)) % 1.0 - 0.5
+    dj = lv % 1.0 - 0.5
+    d = np.sqrt(di ** 2 + (dj * cols / rows * 0.6 / 0.6) ** 2)
+    jitter = 0.42 + periodic_noise(size, seed, 8, 40, 0.6) * 0.04
+    dome = np.clip(1.0 - (d / jitter) ** 2, 0, 1)
+    fine = periodic_noise(size, seed + 1, 80, 300, 0.4)
+    bc, dirt = _glass(size, seed + 2, (0.86, 0.89, 0.89))
+    bc[..., :3] = bc[..., :3] * 0.4 + np.array([0.86, 0.89, 0.89]) * 0.6
+    bc[..., 3] = np.clip(0.55 + dome * 0.08 + dirt * 0.15, 0, 0.95)
+    h = dome * 0.5 + fine * 0.03
+    return pack_maps(bc, h, 3.0, np.clip(0.12 + dirt * 0.6, 0, 1), np.ones_like(u))
+
+
 # ---------------------------------------------------------------- shader masks
 def crack_mask(size: int = 2048, seed: int = 251) -> dict:
     """Damage overlay for the interior shader. Single channel: crack strength scaled by a
@@ -569,6 +690,11 @@ TEXTURE_SETS = {
     "BareSoffit": (bare_soffit, (2.4, 2.4), 2048),
     "BareScreed": (bare_screed, (3.0, 3.0), 2048),
     "ExposedConcrete": (exposed_concrete, (2.4, 2.4), 2048),
+    "WoodGrainFilm": (wood_grain_film, (1.2, 2.4), 2048),
+    "SashFinish": (sash_finish, (1.0, 1.0), 1024),
+    "GlassGrime": (glass_grime, (1.5, 1.5), 2048),
+    "GlassCracked": (glass_cracked, (1.5, 1.5), 2048),
+    "PatternGlass": (pattern_glass, (0.6, 0.6), 1024),
     "Cracks": (crack_mask, (2.0, 2.0), 2048),
     "GrimeMacro": (grime_macro, (8.0, 8.0), 1024),
 }

@@ -11,9 +11,11 @@ autoload/
 scripts/
   core/             balance.gd(모든 수치), stat_block.gd(스탯 계산), combat.gd(피해/드랍 계산)
   data/             *_db.gd — 무기, 스킬트리, 영감 카드, 부관 청구 품목, 기록물, 부관 대사, 첫 등장 힌트(hint_db), 엔딩 판정,
-                    동 평면(building_plan_db: 코어 + 세대 배치), 세대 평면(unit_plan_db: 판상형/타워형)
+                    동 평면(building_plan_db: 코어 + 세대 배치), 세대 평면(unit_plan_db: 판상형/타워형),
+                    조각에 입히는 내피 키트 메쉬(interior_model_db)
   world/            building(세대 조각 생성/층 진행), building_core(계단홀·계단·엘리베이터), elevator, click_panel,
-                    static_geo(정적 상자 헬퍼), destructible(조각), pickup(자원), lore_item, fx,
+                    static_geo(정적 상자 헬퍼), destructible(조각), interior_dressing(조각에 문·창·몰딩 메쉬 입히기),
+                    pickup(자원), lore_item, fx,
                     adjutant_npc(AI 부관), fabricator(제조기, 무기 제조)
   player/           player(이동/시점/상호작용), attack_controller(조준 자동공격), drone_controller(자동화), overclock_controller(오버클럭 발동·지속)
   ui/               hud, crosshair, camp_menu, status_popup(상태), item_card(행렬 카드), skill_tree_graph(스킬 노드 그래프), skill_tooltip, weapon_craft_menu(무기 제조), day_report_popup(하루 결과), card_picker, text_popup, ui_kit
@@ -22,7 +24,7 @@ tests/              GUT 테스트 — unit/ 단위, integration/ 하루 사이�
 tools/balance_sim/  밸런스 시뮬레이터 (진행 모델, 플레이어 유형, 목표 점검, 임계치 탐색, 타격 실측) — 사용법은 AGENTS.md §8
 tools/blender/      Blender 에셋 빌드 스크립트 (common: 공용 라이브러리·Godot .import 보정, apartment_kit: 아파트 외관 모듈, interior_kit: 내피 텍스처·표면 재질·소품) — AGENTS.md §9
 assets/             3D 에셋 (Git LFS) — models/<세트>/*.glb + source/*.blend, textures/<세트>/, materials/<세트>/*.tres, shader/(interior_surface: 월드 투영 내피 셰이더)
-                    아직 게임 코드에서 쓰지 않는다 (Building 연동 미정)
+                    게임은 interior 키트의 문·창·천장 몰딩 메쉬만 쓴다 (InteriorDressing). 나머지는 연동 미정
 ```
 
 ## 2. 핵심 원칙
@@ -74,6 +76,10 @@ CAMP(캠프 자유 이동) ─[1층 로비 엘리베이터 앞 진입 = 하루 �
   - 솔리드 벽: 2단. 문: 문(2.1m) + 인방. 허리창: 벽(0.9m) + 창 + 인방. 큰 창(sliding): 창(2.1m) + 인방.
   - 층당 354조각(2세대), HP 10 (문은 5, `Balance.PIECE_HP_BY_MATERIAL`). 벽이 없는 곳(복도 입구, 거실↔주방, 거실↔현관)은 트인 통로다. 조각 id 에 세대 id 가 들어간다(`f{층}_{A|B}_c_..`, `f{층}_{A|B}_w_..`).
 - 재질: ceiling / wall / window(유리) / door(목재). 재질별로 드랍 테이블과 철거량이 다르다.
+- **조각 꾸미기**(`InteriorDressing`, 메쉬 정의는 `InteriorModelDB`): 벽 조각을 만들 때 interior 키트 메쉬를 조각의 자식으로 붙인다. 메쉬는 **조각이 파괴되면 같이 사라진다.** 충돌·조준 판정은 그대로 상자다.
+  - 문·창 조각은 상자 대신 문짝·창 메쉬로 그린다(`Destructible.use_model`). 문틀은 장식으로 붙는다(`add_decor`). 메쉬는 조각 하나에 하나라서 폭이 조각 폭이다 (3.36m 창 = 1.68m 창 2개, 5.04m 미닫이 = 2.52m 2개). 실내 쪽(세대 안, `BuildingPlanDB.unit_at`)을 향하게 돌린다.
+  - 손상(HP 절반 이하) 때는 메쉬 표면 재질만 바꾼다 (목재 → 손상 목문, 유리 → 깨진 유리; `InteriorModelDB.DAMAGED_SWAPS`).
+  - 천장 몰딩: 맨 윗줄 벽 조각의 실내 쪽 면마다(외벽은 한 면, 내벽은 양면) 조각 폭으로 늘여 붙인다.
 - **현재 층의 조각만 공격할 수 있다** (발밑 슬래브 = 아래층 천장은 대상이 아님).
 - 현재 층(2세대 합계)을 `FLOOR_CLEAR_RATIO`(95%)만큼 부수면 남은 조각은 붕괴 처리되고(철거량 50%, 자원 없음) 아래층 계단홀로 텔레포트한다.
 - 저장 데이터: `current_floor` + 현재 층의 `destroyed_ids`. 윗층은 생성하지 않는다.

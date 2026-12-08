@@ -18,6 +18,7 @@ var _flash_material: Material
 var _weak_spot: MeshInstance3D
 var _is_broken := false
 var _kill_drop_bonus: Dictionary = {}
+var _damaged_swaps: Dictionary = {}  # 키트 메쉬 표면 재질 → 손상 재질
 
 
 func setup(id: String, floor_i: int, mat_id: String, box_size: Vector3, mesh: Mesh, shape: Shape3D,
@@ -67,9 +68,27 @@ func take_hit(amount: int, crit: bool, hit_point: Vector3, primary: bool, from_d
 		return
 	_play_hit_feedback()
 	if hp * 2 <= max_hp:
-		_mesh.material_override = _damaged_material
+		_show_damaged()
 	if primary and (_weak_spot.visible or reveal_weak):
 		_relocate_weak_spot(hit_point)
+
+
+## 상자 대신 키트 메쉬로 보이게 한다 (문·창 조각). xform 은 조각 기준 배치.
+## damaged_swaps {Material: Material}: 손상(HP 절반 이하) 때 바꿀 표면 재질. 충돌·판정 상자는 그대로다.
+func use_model(mesh: Mesh, xform: Transform3D, damaged_swaps: Dictionary) -> void:
+	_mesh.mesh = mesh
+	_mesh.transform = xform
+	_mesh.material_override = null
+	_damaged_material = null
+	_damaged_swaps = damaged_swaps
+
+
+## 피격 연출 없이 조각에 붙어 있는 장식 메쉬 (문틀, 몰딩). 조각이 부서지면 같이 사라진다.
+func add_decor(mesh: Mesh, xform: Transform3D) -> void:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.transform = xform
+	add_child(mi)
 
 
 ## 빗맞음. 피해 없음, 약점도 생기거나 옮겨지지 않는다. "빗나감!" 표시용 시그널만 낸다.
@@ -108,6 +127,16 @@ func break_piece(with_drops: bool) -> void:
 
 func is_broken() -> bool:
 	return _is_broken
+
+
+func _show_damaged() -> void:
+	if _damaged_material != null:
+		_mesh.material_override = _damaged_material
+		return
+	for i in _mesh.mesh.get_surface_count():
+		var mat := _mesh.mesh.surface_get_material(i)
+		if _damaged_swaps.has(mat):
+			_mesh.set_surface_override_material(i, _damaged_swaps[mat])
 
 
 func _play_hit_feedback() -> void:

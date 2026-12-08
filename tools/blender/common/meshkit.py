@@ -78,6 +78,27 @@ class MeshBuilder:
             self.quad([(ox0, yf, oz0), (ox1, yf, oz0), (ox1, rt, oz0), (ox0, rt, oz0)], mat)  # +z
             self.quad([(ox0, rt, oz1), (ox1, rt, oz1), (ox1, yf, oz1), (ox0, yf, oz1)], mat)  # -z
 
+    def extrude_x(self, profile, x0: float, x1: float, mat: str, inside=(0.0, 0.0),
+                  cap_close=None) -> None:
+        """Extrude an open (y, z) polyline along x from x0 to x1 (mouldings, trim).
+        Faces are wound away from the `inside` point (e.g. a point in the wall / ceiling).
+        cap_close: extra (y, z) points that close the profile into an end-cap polygon
+        (the corner behind the moulding); None = no end caps."""
+        for (ya, za), (yb, zb) in zip(profile, profile[1:]):
+            pts = [(x0, ya, za), (x1, ya, za), (x1, yb, zb), (x0, yb, zb)]
+            ny, nz = -(zb - za), (yb - ya)                     # normal of the (A, B, C, D) order
+            my, mz = (ya + yb) * 0.5 - inside[0], (za + zb) * 0.5 - inside[1]
+            self.quad(pts if ny * my + nz * mz > 0 else pts[::-1], mat)
+        if cap_close is None:
+            return
+        poly = list(profile) + list(cap_close)
+        area = sum(y0 * z1 - y1 * z0 for (y0, z0), (y1, z1) in zip(poly, poly[1:] + poly[:1]))
+        for x, sign in ((x0, -1.0), (x1, 1.0)):
+            ring = poly if area * sign > 0 else poly[::-1]
+            base = len(self.verts)
+            self.verts.extend((x, y, z) for y, z in ring)
+            self.faces.append((list(range(base, base + len(ring))), mat))
+
     def cylinder(self, p0, p1, radius: float, mat: str, sides: int = 8,
                  caps: tuple = (False, False)) -> None:
         """Prism along an axis-aligned segment p0 -> p1 (x, y or z)."""
