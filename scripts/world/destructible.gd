@@ -85,6 +85,20 @@ func is_exposed_from(viewpoint: Vector3) -> bool:
 	return true
 
 
+## viewpoint 에서 볼 때 이 겹 뒤에 남은 겹들 (가까운 것부터). 관통 피해 대상. 겹이 아닌 조각은 빈 배열.
+func layers_behind(viewpoint: Vector3) -> Array[Destructible]:
+	var out: Array[Destructible] = []
+	var side := signf((viewpoint - global_position).dot(_stack_axis))
+	if _stack.size() <= 1 or side == 0.0:
+		return out
+	for other in _stack:
+		if other != self and _is_alive(other) and (other._stack_index - _stack_index) * side < 0.0:
+			out.append(other)
+	out.sort_custom(func(a: Destructible, b: Destructible) -> bool:
+		return absi(a._stack_index - _stack_index) < absi(b._stack_index - _stack_index))
+	return out
+
+
 ## 피해 적용. primary(조준점으로 직접 때림)일 때 이미 약점이 있으면 hit_point 면으로 옮기고,
 ## 없으면 reveal_weak(확률 판정은 호출부, Combat.roll_weak_spot)일 때만 새로 만든다.
 ## drop_bonus: 이 타격으로 부서지면 드랍 확률에 더할 가산 {res_id: 가산} (예: 커터 드론). kill_drop_bonus 로 읽는다.

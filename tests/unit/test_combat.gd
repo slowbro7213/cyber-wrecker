@@ -256,6 +256,42 @@ func test_shockwave_status_lines() -> void:
 	assert_string_contains(text, "반지름 4.0m")
 
 
+func test_pierce_ratio_and_amount() -> void:
+	var s := _stats_with_damage(20)
+	assert_eq(Combat.pierce_ratio(s, 0), 0.0, "기본은 관통 없음")
+	assert_eq(Combat.pierce_amount(20, Combat.pierce_ratio(s, 0)), 0)
+	s.add_modifiers({"add": {"pierce_ratio": 0.10}})
+	s.recompute()
+	assert_almost_eq(Combat.pierce_ratio(s, 0), 0.10, 0.0001, "바로 뒤 겹 10%")
+	assert_eq(Combat.pierce_ratio(s, 1), 0.0, "pierce_ratio 는 바로 뒤 겹만")
+	s.add_modifiers({"add": {"pierce_deep_ratio": 0.20}})
+	s.recompute()
+	assert_almost_eq(Combat.pierce_ratio(s, 0), 0.30, 0.0001, "바로 뒤 = 10% + 20%")
+	assert_almost_eq(Combat.pierce_ratio(s, 2), 0.20, 0.0001, "그 뒤 겹 = 뒤 모든 겹 비율")
+	assert_eq(Combat.pierce_amount(20, 0.15), 3, "20 × 15% = 3")
+	assert_eq(Combat.pierce_amount(2, 0.10), 1, "최소 1")
+	assert_eq(Combat.pierce_amount(0, 0.5), 0, "앞 겹 피해 0 이면 관통도 0")
+
+
+func test_weapon_pierce_traits() -> void:
+	var drill: Dictionary = WeaponDB.get_weapon("hammer_drill")["mods"]["add"]
+	assert_almost_eq(float(drill["pierce_ratio"]), 0.15, 0.0001, "해머드릴: 바로 뒤 겹 15%")
+	var breaker: Dictionary = WeaponDB.get_weapon("massive_breaker")["mods"]["add"]
+	assert_almost_eq(float(breaker["pierce_deep_ratio"]), 0.20, 0.0001, "매시브 브레이커: 뒤 모든 겹 20%")
+
+
+func test_shockwave_pierce() -> void:
+	var s := _stats_with_damage(100)
+	assert_eq(Combat.shockwave_pierce_damage(s), 0, "스킬 없으면 충격파 관통 없음")
+	s.add_modifiers(SkillTreeDB.get_node_def("piercing_shockwave")["mods"])
+	s.recompute()
+	assert_eq(Combat.shockwave_damage(s), 5, "100 × 5%")
+	assert_eq(Combat.shockwave_pierce_damage(s), 1, "5 × 15% → 최소 1")
+	var text := "
+".join(StatusPopup.shockwave_status_lines(s))
+	assert_string_contains(text, "관통")
+
+
 func _stats_with_damage(amount: int) -> StatBlock:
 	var s := StatBlock.new()
 	s.add_modifiers({"add": {"damage": amount}})

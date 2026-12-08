@@ -2,6 +2,7 @@ class_name AttackController
 extends Node
 ## 조준 자동 공격: 화면 중앙 레이가 사거리 내 '현재 층' 구조물에 닿으면
 ## 공격 속도에 맞춰 자동으로 타격. 타격 지점 반경 내 조각 중 카메라 쪽에서 드러난 겹에 피해.
+## 관통 스탯이 있으면 맞은 겹 뒤 겹에도 피해 (Combat.pierce_ratio).
 
 ## 공격(스윙) 1회를 마침 (빗맞음 포함). 오버클럭 횟수 세기에 쓴다.
 signal attacked
@@ -66,6 +67,7 @@ func _perform_attack() -> void:
 	if not targets.has(primary):
 		targets.append(primary)
 	var any_crit := false
+	var viewpoint := _camera.global_position
 	for t in targets:
 		var is_primary := t == primary
 		var missed := primary_missed if is_primary else Combat.roll_miss(GameState.stats, GameState.rng)
@@ -74,13 +76,16 @@ func _perform_attack() -> void:
 			# 빗나가도 스킬로 얻은 비율만큼 피해 (약점은 생기거나 옮겨지지 않는다)
 			t.take_hit(Combat.miss_damage(GameState.stats), false, point, false)
 			continue
+		var behind := t.layers_behind(viewpoint)   # 맞기 전에 정한다 (앞 겹이 깨져도 같은 대상)
 		if Combat.roll_execute(GameState.stats, GameState.rng):   # 일격: 남은 HP 전부
 			EventBus.execute_triggered.emit(point if is_primary else t.global_position)
 			t.take_hit(t.hp, false, point, is_primary)
+			_pierce(behind, Combat.hit_amount(GameState.stats))   # 일격의 관통은 치명타 아닌 기본 피해 기준
 			continue
 		var hit := Combat.roll_hit(GameState.stats, GameState.rng, is_primary and weak_hit)
 		any_crit = any_crit or hit["crit"]
 		t.take_hit(hit["amount"], hit["crit"], point, is_primary, false, is_primary and reveal_weak)
+		_pierce(behind, hit["amount"])
 	_player.play_swing(any_crit)
 	if any_crit and Combat.roll_shockwave(GameState.stats, GameState.rng):
 		_shockwave(point)
@@ -115,9 +120,26 @@ func weak_chain(primary: Destructible, origin: Vector3) -> void:
 func _shockwave(center: Vector3) -> void:
 	var radius := Combat.shockwave_radius(GameState.stats)
 	var amount := Combat.shockwave_damage(GameState.stats)
+	var pierce := Combat.shockwave_pierce_damage(GameState.stats)
+	var viewpoint := _camera.global_position
 	EventBus.shockwave_triggered.emit(center, radius)
-	for t in query_pieces(_player, center, radius, Balance.SHOCKWAVE_MAX_PIECES, _camera.global_position):
+	for t in query_pieces(_player, center, radius, Balance.SHOCKWAVE_MAX_PIECES, viewpoint):
+		var behind: Array[Destructible] = []
+		if pierce > 0:
+			behind = t.layers_behind(viewpoint)
 		t.take_hit(amount, false, t.global_position, false)
+		if not behind.is_empty():   # 충격파 관통: 바로 뒤 한 겹
+			behind[0].take_hit(pierce, false, behind[0].global_position, false)
+
+
+## 관통: 앞 겹에 준 피해 amount 를 기준으로 뒤 겹들(가까운 것부터)에 Combat.pierce_ratio 만큼 피해.
+## 앞 겹의 남은 피해가 이미 넘어가 깨진 겹은 건너뛴다 (take_hit 가드).
+func _pierce(behind: Array[Destructible], amount: int) -> void:
+	for depth in behind.size():
+		var dmg := Combat.pierce_amount(amount, Combat.pierce_ratio(GameState.stats, depth))
+		if dmg <= 0:
+			return
+		behind[depth].take_hit(dmg, false, behind[depth].global_position, false)
 
 
 ## 지점 반경 내 현재 층의 파괴 가능 조각 목록.

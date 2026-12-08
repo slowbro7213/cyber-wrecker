@@ -16,6 +16,11 @@ const BASE_STATS := {
 	"miss_damage_ratio": 0.0,
 	# 일격: 플레이어 타격이 조각에 맞을 때(빗나감 제외) 이 확률로 피해량과 상관없이 즉시 파괴. 기본 0 (스킬 '특이점 일격' 계열)
 	"execute_chance": 0.0,
+	# 관통: 맞은 겹 바로 뒤 겹(같은 자리 겹 묶음, 보는 쪽 기준)에 이번 타격 피해 × 비율 (최소 1). 빗나간 조각은 관통하지 않는다.
+	# pierce_ratio = 바로 뒤 한 겹만, pierce_deep_ratio = 뒤에 남은 모든 겹 (바로 뒤 겹은 둘을 더한다). 규칙은 Combat.pierce_ratio.
+	# 기본 0 (스킬 '관통 공명 타격', 해머드릴, 매시브 브레이커)
+	"pierce_ratio": 0.0,
+	"pierce_deep_ratio": 0.0,
 	# 약점이 없는 조각을 직접 때렸을 때 약점이 생길 확률 5%. TODO(기획): 스킬트리 등으로 확률을 올리는 노드/카드 추가
 	"weak_spot_chance": 0.05,
 	"attack_speed": 1.2,       # 초당 공격 횟수
@@ -44,6 +49,8 @@ const BASE_STATS := {
 	"shockwave_chance": 0.0,
 	"shockwave_radius_mult": 10.0,
 	"shockwave_damage_ratio": 0.05,
+	# 충격파 관통: 충격파가 맞힌 겹 바로 뒤 한 겹에 충격파 피해 × 비율 (최소 1). 기본 0 (스킬 '역장 관통파')
+	"shockwave_pierce_ratio": 0.0,
 	# 자원별 드랍 확률 가산(%p). 드랍 테이블에 그 자원이 있는 재질에만 적용한다.
 	# 무기가 채취할 수 있는 자원이면 표 확률 + 가산, 채취할 수 없는 자원이면 0 + 가산 (Combat.drop_chance).
 	"drop_chance_rebar": 0.0,
@@ -95,6 +102,8 @@ const STAT_LABELS := {
 	"miss_chance": "빗맞을 확률",
 	"miss_damage_ratio": "빗나감 시 피해 비율",
 	"execute_chance": "일격 확률",
+	"pierce_ratio": "관통 피해 비율(바로 뒤 겹)",
+	"pierce_deep_ratio": "관통 피해 비율(뒤 모든 겹)",
 	"weak_spot_chance": "약점 발생 확률",
 	"attack_speed": "공격 속도",
 	"attack_radius": "공격 반경",
@@ -114,6 +123,7 @@ const STAT_LABELS := {
 	"shockwave_chance": "충격파 발동 확률",
 	"shockwave_radius_mult": "충격파 범위 배율",
 	"shockwave_damage_ratio": "충격파 피해 비율",
+	"shockwave_pierce_ratio": "충격파 관통 피해 비율",
 	"resource_yield": "자원 획득 배율",
 	"drop_chance_rebar": "철근 드랍 확률",
 	"drop_chance_wood": "목재 드랍 확률",
@@ -142,6 +152,8 @@ const STAT_MIN := {
 	"miss_chance": 0.0,
 	"miss_damage_ratio": 0.0,
 	"execute_chance": 0.0,
+	"pierce_ratio": 0.0,
+	"pierce_deep_ratio": 0.0,
 	"drone_miss_chance": 0.0,
 	"drone_damage_ratio": 0.0,
 	"drone_range": 1.0,
@@ -149,6 +161,7 @@ const STAT_MIN := {
 	"shockwave_chance": 0.0,
 	"shockwave_radius_mult": 1.0,
 	"shockwave_damage_ratio": 0.0,
+	"shockwave_pierce_ratio": 0.0,
 	"weak_spot_chance": 0.0,
 	"attack_speed": 0.2,
 	"attack_radius": 0.2,
@@ -179,7 +192,7 @@ const STAT_MIN := {
 }
 
 const PERCENT_STATS := ["crit_chance", "miss_chance", "miss_damage_ratio", "execute_chance", "weak_spot_chance", "drone_miss_chance", "cutter_drone_rebar_bonus",
-	"shockwave_chance", "shockwave_damage_ratio",
+	"shockwave_chance", "shockwave_damage_ratio", "shockwave_pierce_ratio", "pierce_ratio", "pierce_deep_ratio",
 	"drop_chance_rebar", "drop_chance_wood", "drop_chance_copper", "drop_chance_glass", "drop_chance_rubber",
 	"overclock_chance", "overclock_chance_ramp", "overclock_attack_speed", "weak_chain_damage_ratio", "luck_chance"]
 ## 행운 스탯 (행운을 개방하기 전에는 상태 팝업에 보이지 않는다)
@@ -188,7 +201,9 @@ const LUCK_STATS := ["luck_chance", "luck_yield_mult"]
 const DRONE_STATS := ["drone_count", "cutter_drone_count", "cutter_drone_rebar_bonus", "drone_damage_ratio",
 	"drone_range", "drone_miss_chance"]
 ## 충격파 스탯 (상태 팝업에서 따로 묶어 보여 준다)
-const SHOCKWAVE_STATS := ["shockwave_chance", "shockwave_radius_mult", "shockwave_damage_ratio"]
+const SHOCKWAVE_STATS := ["shockwave_chance", "shockwave_radius_mult", "shockwave_damage_ratio", "shockwave_pierce_ratio"]
+## 관통 스탯 (얻었을 때만 상태 팝업에 보인다)
+const PIERCE_STATS := ["pierce_ratio", "pierce_deep_ratio"]
 ## 오버클럭 스탯 (상태 팝업에서 따로 묶어 보여 준다)
 const OVERCLOCK_STATS := ["overclock_chance", "overclock_chance_ramp", "overclock_duration",
 	"overclock_attack_speed", "overclock_attack_radius", "overclock_energy_per_attack"]

@@ -45,6 +45,27 @@ static func miss_damage(stats: StatBlock) -> int:
 	return hit_amount(stats, ratio)
 
 
+## 관통 피해 비율: 맞은 겹 뒤 depth 번째 겹(0 = 바로 뒤)에 주는 비율.
+## 바로 뒤 겹 = pierce_ratio + pierce_deep_ratio, 그 뒤 겹 = pierce_deep_ratio.
+static func pierce_ratio(stats: StatBlock, depth: int) -> float:
+	var r := stats.get_value("pierce_deep_ratio")
+	if depth == 0:
+		r += stats.get_value("pierce_ratio")
+	return maxf(0.0, r)
+
+
+## 관통 피해량 (정수): 앞 겹에 준 피해 × 비율, 최소 1. 피해나 비율이 0 이면 0.
+static func pierce_amount(amount: int, ratio: float) -> int:
+	if amount <= 0 or ratio <= 0.0:
+		return 0
+	return maxi(1, roundi(amount * ratio))
+
+
+## 충격파 관통: 충격파가 맞힌 겹 바로 뒤 한 겹에 주는 피해
+static func shockwave_pierce_damage(stats: StatBlock) -> int:
+	return pierce_amount(shockwave_damage(stats), stats.get_value("shockwave_pierce_ratio"))
+
+
 ## 드론 타격 1회가 빗맞을 확률 (0~1). 플레이어 miss_chance 와 별개 스탯.
 static func drone_miss_chance(stats: StatBlock) -> float:
 	return clampf(stats.get_value("drone_miss_chance"), 0.0, 1.0)

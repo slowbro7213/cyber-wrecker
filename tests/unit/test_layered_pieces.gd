@@ -136,6 +136,16 @@ func test_only_front_layer_is_exposed() -> void:
 	assert_true(s[1].is_exposed_from(left), "앞 겹이 깨지면 다음 겹이 드러난다")
 
 
+func test_layers_behind_nearest_first() -> void:
+	var s := _make_stack()
+	var left := Vector3(-5, 0, 0)
+	assert_eq(s[0].layers_behind(left), [s[1], s[2]] as Array[Destructible], "왼쪽에서 보면 겹 0 뒤 = 1, 2")
+	assert_eq(s[2].layers_behind(Vector3(5, 0, 0)), [s[1], s[0]] as Array[Destructible], "오른쪽에서 = 1, 0")
+	assert_eq(s[2].layers_behind(left), [] as Array[Destructible], "맨 뒤 겹 뒤에는 없다")
+	s[1].break_piece(false)
+	assert_eq(s[0].layers_behind(left), [s[2]] as Array[Destructible], "깨진 겹은 뺀다")
+
+
 func test_overflow_damage_carries_to_next_layer() -> void:
 	var s := _make_stack()
 	assert_eq([s[0].hp, s[1].hp, s[2].hp], [4, 3, 3], "HP 10 → 4/3/3")

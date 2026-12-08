@@ -35,6 +35,8 @@ extends RefCounted
 ##   → 플라스마 충격 외피(L11).
 ## 일격(execute_chance, 피해량 무관 즉시 파괴): 특이점 일격(L8, 선행 역장 축전 코일 + 융합 각부 구동기, 3%)
 ##   → 임계 파단 연산(L9, +2%p) → 구조 소멸 타격(L10, +3%p).
+## 관통(맞은 겹 뒤 겹에 피해, 규칙은 Combat.pierce_ratio): 관통 공명 타격(L7, 선행 출력 증폭 헤드 + 자기 공명 탐지, 바로 뒤 겹 10%)
+##   / 역장 관통파(L9, 선행 특이점 일격, 충격파가 맞힌 겹 바로 뒤 겹에 충격파 피해 15%).
 ## 만물 회수 프로토콜(L12, 선행 과급 보행 프로토콜 + 고분자 회수 촉매, 둘 다 L10): 모든 자원 드랍 확률 +5%p.
 ## 광역 연타 알고리즘(L10, 선행 타격 스케줄러 + 하중 경로 타격): 공격 속도 + 공격 반경.
 ## 수거 신호 증폭기(L3, 선행 수거 센서): 자원 습득 반경 +1.5m.
@@ -185,6 +187,9 @@ const LEVELS := [
 	},
 	{   # Level 7
 		"nodes": [
+			{"id": "resonant_pierce", "name": "관통 공명 타격", "parents": ["amp_head", "rebar_resonance"], "cost": 900,
+				"desc": "증폭 헤드의 남는 출력을 자기 공명 주파수에 맞춰, 타격이 맞은 겹 바로 뒤 겹까지 울리게 한다. 바로 뒤 겹에 타격 피해의 10%가 들어간다.",
+				"mods": {"add": {"pierce_ratio": 0.10}}},
 			{"id": "servo_tuning", "name": "서보 정밀 튜닝", "parents": ["kinetic_buffer"], "cost": 900,
 				"desc": "관절 서보의 헛도는 구간을 깎아 내 타격 한 번에 드는 전력을 줄인다.",
 				"mods": {"mul": {"energy_per_attack": -0.10}}},
@@ -327,6 +332,9 @@ const LEVELS := [
 			{"id": "critical_fracture_calc", "name": "임계 파단 연산", "parents": ["singularity_strike"], "cost": 1600,
 				"desc": "구조물이 단번에 끊어지는 임계 파단점을 타격 순간마다 다시 계산한다. 일격 확률이 2%p 오른다.",
 				"mods": {"add": {"execute_chance": 0.02}}},
+			{"id": "piercing_shockwave", "name": "역장 관통파", "parents": ["singularity_strike"], "cost": 1600,
+				"desc": "특이점에 모은 역장을 충격파에 실어 표면 한 겹 너머까지 밀어 넣는다. 충격파가 맞힌 겹 바로 뒤 겹에도 충격파 피해의 15%가 들어간다.",
+				"mods": {"add": {"shockwave_pierce_ratio": 0.15}}},
 		],
 	},
 	{   # Level 10

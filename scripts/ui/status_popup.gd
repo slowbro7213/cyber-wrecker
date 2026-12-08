@@ -116,6 +116,10 @@ static func shockwave_status_lines(stats: StatBlock) -> PackedStringArray:
 		stats.get_value("shockwave_radius_mult")])
 	lines.append("  피해: %d  (피해량 × %s)" % [Combat.shockwave_damage(stats),
 		UiKit.format_stat("shockwave_damage_ratio", stats.get_value("shockwave_damage_ratio"))])
+	var pierce := stats.get_value("shockwave_pierce_ratio")
+	if pierce > 0.0:
+		lines.append("  관통: 바로 뒤 겹에 %d  (충격파 피해 × %s)" % [Combat.shockwave_pierce_damage(stats),
+			UiKit.format_stat("shockwave_pierce_ratio", pierce)])
 	return lines
 
 
@@ -163,7 +167,7 @@ func _build_status() -> void:
 		# 드랍 확률 가산은 스킬로 얻었을 때만 보인다
 		if Balance.DROP_CHANCE_STATS.values().has(k) and GameState.stat(k) <= 0.0:
 			continue
-		if (k == "miss_damage_ratio" or k == "execute_chance") and GameState.stat(k) <= 0.0:   # 스킬로 얻었을 때만
+		if (k == "miss_damage_ratio" or k == "execute_chance" or Balance.PIERCE_STATS.has(k)) 				and GameState.stat(k) <= 0.0:   # 스킬·장비로 얻었을 때만
 			continue
 		# 행운은 개방(확률 > 0) 후에만 보인다
 		if Balance.LUCK_STATS.has(k) and GameState.stat("luck_chance") <= 0.0:

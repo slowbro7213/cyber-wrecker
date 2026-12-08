@@ -255,6 +255,24 @@ func test_06a2_crit_shockwave_hits_wide_area() -> void:
 	assert_almost_eq(float(params[1]), radius, 0.001, "반지름 = 공격 반경 × 10")
 
 
+func test_06a2b_pierce_damages_layers_behind() -> void:
+	# A호 안방 천장 (3겹). 피해 1, 빗맞음 없음, 바로 뒤·그 뒤 겹 모두 관통 100% → 남은 피해 이월로는 맨 뒤 겹까지 닿지 않는다
+	_main.player.teleport(_main.building.room_point(_top, "A", "master"))
+	_main.player.head.rotation.x = deg_to_rad(85)
+	GameState.stats.add_modifiers({"add": {"damage": 1.0 - GameState.stat("damage"), "miss_chance": -2.0,
+		"pierce_deep_ratio": 1.0}})
+	GameState.stats.recompute()
+	await wait_physics_frames(10)
+	assert_true(_main.player.attack.aim_valid)
+	var primary: Destructible = _main.player.attack.aim_piece
+	var behind := primary.layers_behind(get_viewport().get_camera_3d().global_position)
+	assert_eq(behind.size(), Balance.CEILING_LAYERS - 1, "천장 맨 아래 겹 뒤에 2겹")
+	await wait_for_signal(_main.player.attack.attacked, 2.0)
+	GameState.recalc_stats()
+	for b in behind:
+		assert_lt(b.hp, b.max_hp, "관통으로 뒤 겹 피해")
+
+
 func test_06a3_overclock_triggers_and_shows_text() -> void:
 	# A호 거실 천장은 06a2 충격파로 깨졌을 수 있으므로 B호 거실 천장을 조준
 	_main.player.teleport(_main.building.room_point(_top, "B", "living"))

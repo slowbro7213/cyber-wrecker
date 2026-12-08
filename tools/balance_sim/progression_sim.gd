@@ -18,6 +18,9 @@ extends RefCounted
 ##   피해·에너지 소모를 시간 가중 평균한다.
 ## - 플레이어 타격은 빗맞을 확률(Combat.miss_chance, 약점 아님 기준), 드론은 Combat.drone_miss_chance 만큼 피해가 줄어든다.
 ## - 일격: 맞은 조각 중 execute_chance 비율이 남은 HP 를 한 번에 잃는다. 남은 HP 는 조각 HP × EXECUTE_REMAINING_HP_RATIO 로 근사.
+## - 관통: 맞은 조각(빗맞음 제외)마다 뒤 겹에 Combat.pierce_amount 피해. 뒤 겹 수는 평면의 겹 묶음에서 평균으로 센다
+##   (floor_model 의 pierce_near = 바로 뒤 겹이 있는 비율, pierce_deep = 뒤 겹 수 평균, 겹마다 한 번씩 앞 겹이 된다고 본다).
+##   충격파 관통도 충격파가 맞힌 조각 × pierce_near 만큼. 일격의 관통은 무시한다.
 ## - 행운: 조각당 습득 자원에 평균 배율 Combat.expected_luck_mult 를 곱한다.
 ## - 커터 드론: 피해는 궤도 파쇄 드론과 같고, 부서지는 조각 중 커터 드론 피해 비율만큼 철근 드랍 가산을 받는다고 본다.
 ## 이 모델이 모르는 것: 약점 치명타(실력)와 약점 적중 시 빗맞을 확률 절반·약점 치명타로 터지는 충격파,
@@ -155,6 +158,8 @@ static func floor_model() -> Dictionary:
 		var n := 0
 		var demo := 0.0
 		var hp := 0.0
+		var near := 0.0
+		var deep := 0.0
 		var entries := Building.ceiling_layout()
 		entries.append_array(Building.wall_layout())
 		for p: Dictionary in entries:
@@ -166,8 +171,11 @@ static func floor_model() -> Dictionary:
 			weights[m] = float(weights.get(m, 0.0)) + share
 			demo += float(Balance.DEMOLITION_PER_PIECE.get(m, 1.0)) * share
 			hp += Balance.layer_hp(m, int(p["layer"]), layers)
+			# 겹 L개 묶음에서 앞 겹이 될 때 뒤에 남은 겹 수 = L-1, L-2, …, 0 → 이 겹 몫은 평균 (L-1)/2
+			near += (layers - 1.0) / layers
+			deep += (layers - 1.0) * 0.5
 		_floor_model = {"pieces": n, "demo_per_piece": demo / n, "hp_per_piece": hp / n, "materials": mats,
-			"weights": weights}
+			"weights": weights, "pierce_near": near / n, "pierce_deep": deep / n}
 	return _floor_model
 
 
@@ -217,6 +225,7 @@ func _damage_rate(s: StatBlock) -> float:
 	if execute > 0.0:
 		damage += attacks * per_hit * (1.0 - Combat.miss_chance(s)) * execute \
 			* float(floor_model()["hp_per_piece"]) * EXECUTE_REMAINING_HP_RATIO
+	damage += attacks * per_hit * (1.0 - Combat.miss_chance(s)) * _expected_pierce(s)
 	damage += attacks * _expected_shockwave(s, per_hit)
 	damage += _drone_total(s) * _drone_damage_each(s)
 	return damage
@@ -285,7 +294,23 @@ static func _expected_shockwave(s: StatBlock, pieces_hit: float) -> float:
 		return 0.0
 	var crit_per_piece := clampf(s.get_value("crit_chance"), 0.0, 1.0) * (1.0 - Combat.miss_chance(s))
 	var any_crit := 1.0 - pow(1.0 - crit_per_piece, pieces_hit)
-	return any_crit * chance * shockwave_pieces(Combat.shockwave_radius(s)) * Combat.shockwave_damage(s)
+	var per_piece := Combat.shockwave_damage(s) 		+ float(floor_model()["pierce_near"]) * Combat.shockwave_pierce_damage(s)   # 충격파 관통
+	return any_crit * chance * shockwave_pieces(Combat.shockwave_radius(s)) * per_piece
+
+
+## 맞은 조각 하나당 관통 기대 피해: 바로 뒤 겹(pierce_near 비율) + 그 뒤 겹들(pierce_deep - pierce_near 개)
+static func _expected_pierce(s: StatBlock) -> float:
+	var fm := floor_model()
+	var near := float(fm["pierce_near"])
+	return near * _expected_pierce_hit(s, Combat.pierce_ratio(s, 0)) 		+ (float(fm["pierce_deep"]) - near) * _expected_pierce_hit(s, Combat.pierce_ratio(s, 1))
+
+
+## 앞 겹 1타(치명타 확률 반영)를 기준으로 한 관통 1회 기대 피해 (Combat.pierce_amount 반올림 규칙)
+static func _expected_pierce_hit(s: StatBlock, ratio: float) -> float:
+	if ratio <= 0.0:
+		return 0.0
+	var cc := clampf(s.get_value("crit_chance"), 0.0, 1.0)
+	return Combat.pierce_amount(Combat.hit_amount(s), ratio) * (1.0 - cc) 		+ Combat.pierce_amount(Combat.hit_amount(s, 1.0, true), ratio) * cc
 
 
 ## 1타당 기대 피해 (Combat.roll_hit 와 같은 반올림 규칙)

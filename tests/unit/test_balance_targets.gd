@@ -51,3 +51,16 @@ func test_profiles_are_valid() -> void:
 func test_sim_uses_real_floor_model() -> void:
 	var fm := ProgressionSim.floor_model()
 	assert_eq(fm["pieces"], Building.ceiling_layout().size() + Building.wall_layout().size(), "조각 수 = 실제 평면")
+
+
+func test_sim_models_pierce() -> void:
+	var fm := ProgressionSim.floor_model()
+	assert_between(float(fm["pierce_near"]), 0.1, 1.0, "바로 뒤 겹이 있는 비율")
+	assert_gte(float(fm["pierce_deep"]), float(fm["pierce_near"]), "뒤 겹 수 평균 ≥ 바로 뒤 비율")
+	var s := StatBlock.new()
+	s.add_modifiers({"add": {"damage": 20}})
+	s.recompute()
+	assert_eq(ProgressionSim._expected_pierce(s), 0.0, "관통 없으면 0")
+	s.add_modifiers({"add": {"pierce_ratio": 0.15}})
+	s.recompute()
+	assert_gt(ProgressionSim._expected_pierce(s), 0.0, "관통 피해가 진행 모델에 들어간다")

@@ -274,6 +274,20 @@ func test_execute_chain_level_8_to_10() -> void:
 	assert_almost_eq(prev, 0.08, 0.0001, "3 + 2 + 3 = 8%")
 
 
+func test_pierce_skills() -> void:
+	assert_eq(SkillTreeDB.level_of("resonant_pierce"), 7)
+	assert_eq(SkillTreeDB.parents_of("resonant_pierce"), ["amp_head", "rebar_resonance"] as Array[String],
+		"L7 관통 = 출력 증폭 헤드 + 자기 공명 탐지 선행")
+	assert_eq(SkillTreeDB.level_of("piercing_shockwave"), 9)
+	assert_eq(SkillTreeDB.parents_of("piercing_shockwave"), ["singularity_strike"] as Array[String])
+	var s := StatBlock.new()
+	s.add_modifiers(SkillTreeDB.get_node_def("resonant_pierce")["mods"])
+	s.add_modifiers(SkillTreeDB.get_node_def("piercing_shockwave")["mods"])
+	s.recompute()
+	assert_almost_eq(s.get_value("pierce_ratio"), 0.10, 0.0001, "바로 뒤 겹 +10%")
+	assert_almost_eq(s.get_value("shockwave_pierce_ratio"), 0.15, 0.0001, "충격파 관통 +15%")
+
+
 func test_omni_reclaim_raises_all_drop_chances() -> void:
 	assert_eq(SkillTreeDB.level_of("omni_reclaim"), 12)
 	assert_eq(SkillTreeDB.parents_of("omni_reclaim"), ["stride_overdrive", "polymer_catalyst"] as Array[String])
