@@ -18,6 +18,13 @@ const INDOOR_AMBIENT := 0.12
 const INDOOR_SUN := 2.2
 ## 실내에서 볕이 든 자리를 살짝 번지게 하는 글로우
 const INDOOR_GLOW := 0.5
+## SDFGI: 슬래브·벽(0.2m, 여러 겹)이 얇아서 기본값으로는 지붕 슬래브로 햇빛·하늘빛이 새어 들어
+## 코어 복도 천장과 벽 윗단이 밝아진다. 칸을 잘게(0.05m, 세로 50%) 하고 바이어스를 낮춰 새는 빛을 줄인다.
+## 칸이 작은 만큼 캐스케이드를 늘려 범위를 유지한다 (0.05 × 2^5 = 1.6m 칸까지).
+const SDFGI_MIN_CELL := 0.05
+const SDFGI_CASCADES := 6
+const SDFGI_NORMAL_BIAS := 0.3
+const SDFGI_PROBE_BIAS := 0.5
 
 var environment: Environment
 var sun: DirectionalLight3D
@@ -76,8 +83,11 @@ func _enable_forward_plus_effects() -> void:
 	environment.ssr_max_steps = 96
 	environment.sdfgi_enabled = true
 	environment.sdfgi_use_occlusion = true
-	environment.sdfgi_cascades = 4
-	environment.sdfgi_min_cell_size = 0.1
+	environment.sdfgi_cascades = SDFGI_CASCADES
+	environment.sdfgi_min_cell_size = SDFGI_MIN_CELL
+	environment.sdfgi_y_scale = Environment.SDFGI_Y_SCALE_50_PERCENT
+	environment.sdfgi_normal_bias = SDFGI_NORMAL_BIAS
+	environment.sdfgi_probe_bias = SDFGI_PROBE_BIAS
 
 
 func _apply() -> void:

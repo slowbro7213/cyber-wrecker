@@ -43,3 +43,10 @@ func test_forward_plus_effects_enabled() -> void:
 	assert_true(rig.environment.ssil_enabled)
 	assert_true(rig.environment.ssr_enabled)
 	assert_true(rig.environment.sdfgi_enabled)
+
+
+func test_sdfgi_uses_fine_cells_against_slab_leaks() -> void:
+	# 슬래브·벽(0.2m)보다 칸이 충분히 작아야 지붕으로 빛이 덜 샌다
+	var rig := _make_rig()
+	assert_lte(rig.environment.sdfgi_min_cell_size, Balance.SLAB_THICKNESS / 4.0 + 0.001)
+	assert_eq(rig.environment.sdfgi_y_scale, Environment.SDFGI_Y_SCALE_50_PERCENT)
