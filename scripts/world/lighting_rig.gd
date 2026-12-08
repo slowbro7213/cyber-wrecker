@@ -2,15 +2,15 @@ class_name LightingRig
 extends Node
 ## 하늘·환경광·태양을 갖고, 실외(캠프)와 실내(작업 중) 조명 상태를 바꾼다.
 ##
-## GL Compatibility 에는 GI 가 없어서 환경광이 실내 어디에나 똑같이 든다. 실내에서는 환경광을 낮추고
-## 태양을 세게 해서, 창으로 볕이 드는 곳과 들지 않는 곳의 명암 차를 키운다 (그림자 = 태양만 가림).
-## 주의: Compatibility 에서 하늘 환경광(AMBIENT_SOURCE_SKY)은 하늘을 처음 그릴 때 세기가 굳어서
-## 실행 중에 ambient_light_energy 를 바꿔도 반영되지 않는다. 그래서 실내는 단색 환경광(AMBIENT_SOURCE_COLOR)으로 바꾼다.
+## 렌더러는 Forward+ 다. 구석 그림자(SSAO), 빛 번짐(SSIL), 반사(SSR), 전역 조명(SDFGI)을 항상 켠다.
+## 실내에서는 환경광을 낮추고 태양을 세게 해서, 창으로 볕이 드는 곳과 들지 않는 곳의 명암 차를 키운다.
+## 실내 환경광은 단색(AMBIENT_SOURCE_COLOR)이다 (GL Compatibility 시절에 하늘 환경광 세기가 실행 중에
+## 바뀌지 않아서 정한 방식. Forward+ 에서도 그대로 쓴다).
 ## 전환은 항상 순간이동(로비 → 작업층, 작업층 → 캠프)과 같이 일어나므로 섞지 않고 바로 바꾼다.
 
 const SUN_ROTATION := Vector3(-50, -35, 0)
-## 실외: 하늘 환경광
-const OUTDOOR_AMBIENT := 0.8
+## 실외: 하늘 환경광 (SDFGI 가 간접광을 더하므로 낮게 둔다)
+const OUTDOOR_AMBIENT := 0.5
 const OUTDOOR_SUN := 1.1
 ## 실내: 볕이 들지 않는 곳의 밝기 = 환경광 색 × 세기 (+ 헤드램프)
 const INDOOR_AMBIENT_COLOR := Color(0.6, 0.63, 0.7)
@@ -39,6 +39,7 @@ func _ready() -> void:
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	environment.glow_hdr_threshold = 0.9
 	environment.glow_bloom = 0.05
+	_enable_forward_plus_effects()
 	var we := WorldEnvironment.new()
 	we.environment = environment
 	add_child(we)
@@ -61,6 +62,22 @@ func set_indoor(indoor: bool) -> void:
 
 func is_indoor() -> bool:
 	return _indoor
+
+
+func _enable_forward_plus_effects() -> void:
+	environment.ssao_enabled = true
+	environment.ssao_radius = 0.8
+	environment.ssao_intensity = 1.6
+	environment.ssao_detail = 0.6
+	environment.ssil_enabled = true
+	environment.ssil_radius = 3.0
+	environment.ssil_intensity = 0.8
+	environment.ssr_enabled = true
+	environment.ssr_max_steps = 96
+	environment.sdfgi_enabled = true
+	environment.sdfgi_use_occlusion = true
+	environment.sdfgi_cascades = 4
+	environment.sdfgi_min_cell_size = 0.1
 
 
 func _apply() -> void:

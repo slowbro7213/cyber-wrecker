@@ -10,7 +10,7 @@
 | 항목 | 내용 |
 |---|---|
 | 가제 | CyberWrecker — SF 세계관의 철거용역 |
-| 엔진 | Godot 4.7 (GDScript, GL Compatibility, Jolt Physics) |
+| 엔진 | Godot 4.7 (GDScript, Forward+ 렌더러(D3D12), Jolt Physics) |
 | 장르 | 1인칭 클릭커 / 증분(incremental) |
 | 핵심 재미 | ① 건물을 빠르고 액션감 있게 부수는 스트레스 해소 ② 성장 + 자동화가 결합된 기하급수적 파괴력 |
 | 현재 단계 | 프로토타입 뼈대 (전체 루프 동작, 수치·연출·콘텐츠는 임시) |
@@ -240,7 +240,7 @@ _private 메서드
 | 일시정지 중 UI가 반응하지 않음 | 모달 UI는 `process_mode = PROCESS_MODE_ALWAYS`로 둔다. `main`은 PAUSABLE이어야 에너지가 멈춘다. |
 | 파괴 처리 중 재귀/중복 | `Destructible.break_piece`는 `_is_broken` 가드가 있다. 층 붕괴 중에는 `Building._collapsing` 가드로 재진입을 막는다. |
 | 시그널 콜스택 안에서 씬 전환이나 모달을 열 때 문제 | `call_deferred`로 미룬다 (`_show_ending`, `_try_show_cards`). |
-| 실행 중 `ambient_light_energy`를 바꿔도 밝기가 그대로 | GL Compatibility에서 하늘 환경광(`AMBIENT_SOURCE_SKY`)은 처음 그릴 때 세기가 굳는다. 실행 중에 바꿀 환경광은 단색(`AMBIENT_SOURCE_COLOR`)을 쓴다 (`LightingRig`). |
+| 실행 중 `ambient_light_energy`를 바꿔도 밝기가 그대로 | GL Compatibility 시절에 겪은 문제: 하늘 환경광(`AMBIENT_SOURCE_SKY`)은 처음 그릴 때 세기가 굳었다. 지금 렌더러는 Forward+지만 실행 중에 바꿀 환경광은 계속 단색(`AMBIENT_SOURCE_COLOR`)을 쓴다 (`LightingRig`). |
 | 테스트가 실제 세이브/설정을 덮어씀 | GUT pre-run 훅(`tests/hooks/pre_run.gd`)이 `GameState.save_path`와 `GameSettings.path`를 테스트 경로로 바꾸고, post-run 훅이 지운다. 훅을 거치지 않는 실행 경로를 만들지 않는다. |
 | GUT 테스트가 일시정지 중 멈춤 | GUT의 `wait_seconds()`는 `_physics_process` 기반이라 `get_tree().paused` 동안 진행되지 않는다. 일시정지 구간에서는 `get_tree().create_timer(t).timeout`(process_always)으로 기다린다. `wait_process_frames`/`wait_physics_frames`는 트리 시그널 기반이라 괜찮다. |
 | 통합 테스트 순서 | `tests/integration/test_gameplay_loop.gd`는 main 씬 하나를 공유하는 순서 의존 흐름이다 (GUT는 선언 순서대로 실행). 단계를 추가할 때 번호 순서를 지키고, `after_each`에서 일시정지를 해제한다. |
@@ -376,7 +376,7 @@ G="C:/Program Files/Godot/Godot.exe"
 - 검증 순서:
   1. 빌드 스크립트의 `--preview <png>` 렌더로 참조와 비교한다.
   2. Godot 헤드리스 가져오기를 하고 GUT를 돌린다.
-  3. `--write-movie`로 엔진 화면을 캡처한다 (§7.5). 렌더러가 GL Compatibility라 Blender 렌더와 색·반사가 다르니 엔진 화면으로 최종 판단한다.
+  3. `--write-movie`로 엔진 화면을 캡처한다 (§7.5). 렌더러(Forward+, SSAO·SSIL·SSR·SDFGI)가 Blender 렌더와 색·반사가 다르니 엔진 화면으로 최종 판단한다.
 
 ### 9.4 Git LFS / 버전 관리
 - `.gitattributes` 기준으로 LFS에 들어가는 것:
@@ -422,7 +422,7 @@ G="C:/Program Files/Godot/Godot.exe"
   - 창(창틀 + 2줄 레일 미서기 창짝 + 유리 + 크레센트 + 실내 쪽 문선 + 석재 창대): 허리창 `SM_Int_Window_{1p4m,1p68m,2p1m,2p52m}`(원점 = 창대 높이 `SILL_HEIGHT`), 전창 `SM_Int_SlidingDoor_{1p68m,2p52m}`(원점 = 바닥, 알루미늄)
   - 문·창 폭은 문·창 조각 폭(`UnitPlanDB` 개구부 폭 × `PLAN_SCALE`을 `WALL_SEG_MAX` 이하로 나눈 열)이고, 높이는 `DOOR_HEIGHT`/`SILL_HEIGHT`다. 평면 개구부 폭을 바꾸면 `build_kit.py`의 `DOOR_WIDTHS`/`WINDOW_WIDTHS`/`SLIDING_WIDTHS`도 바꾼다 (`test_opening_pieces_have_kit_meshes`가 잡는다). 실내 쪽은 Blender −Y = Godot +Z다.
   - 천장에 다는 소품은 원점이 천장면이고 아래로 늘어진다. 벽 소품은 원점이 벽면 하단 중앙이다.
-  - GL Compatibility에는 반사 환경이 없으면 금속성이 높은 재질이 검게 보인다. 소품 금속 재질은 금속성 0.4 안팎으로 둔다.
+  - 반사할 환경이 약한 실내(하늘이 가려진 곳)에서는 금속성이 높은 재질이 검게 보인다. 소품 금속 재질은 금속성 0.4 안팎으로 둔다.
   - 문·창·몰딩 재질: `MAT_Int_Wood_Film`·`MAT_Int_Wood_Film_Dark`(문틀·문선·판넬 테), `MAT_Int_Trim_White`, `MAT_Int_Sash_{PVC,Alu}`, `MAT_Int_Door_Steel_{Leaf,Frame}`, `MAT_Int_Door_Fire`, `MAT_Int_Hardware`, `MAT_Int_Rubber`, `MAT_Int_Sill_Stone`, `MAT_Int_Glass_{Clear,Pattern}`
   - 조각용 유리: `MAT_Int_Window_Glass`(먼지·빗물 자국), `MAT_Int_Window_Glass_Damaged`(충격점 방사 균열). UV 없는 창 조각에 바로 쓰도록 월드 트라이플래너 + 알파 투명이다. `build_kit.py`의 `FLAT` 항목 6번째 `extra`(`transparent`, `triplanar`)가 이 설정을 쓴다.
 - 텍스처 18세트 (`interior_tex.py`): `PlasterPaint`·`Wallpaper`·`BareWall`(2.8 × 3.075m, 세로가 바닥 → 천장이라 층고와 맞는다), `CeilingTile`(600mm 판 + T바), `Terrazzo`(1.2m 황동 줄눈), `VinylJangpan`(노란 장판), `ConcreteFloor`, `SteelPaint`(알파 = 페인트, ORM B = 금속성), `BareSoffit`·`ExposedConcrete`(2.4m, 거푸집 0.6 × 1.2m 판), `BareScreed`(3m), `Cracks`·`GrimeMacro`(단일 채널 마스크), `WoodGrainFilm`(1.2 × 2.4m 체리 필름), `SashFinish`(창틀 오염), `GlassGrime`·`GlassCracked`(1.5m, 알파 = 불투명도), `PatternGlass`(0.6m 무늬유리). 벽 텍스처의 층고 기준값은 `interior_tex.py`의 `FLOOR_HEIGHT`/`CEILING_HEIGHT`/`MODULE_WIDTH`이고, 어긋나면 `tests/unit/test_interior_kit.gd`가 실패한다.

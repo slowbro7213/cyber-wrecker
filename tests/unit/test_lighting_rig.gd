@@ -21,7 +21,7 @@ func test_indoor_uses_dim_color_ambient_and_stronger_sun() -> void:
 	var rig := _make_rig()
 	rig.set_indoor(true)
 	assert_true(rig.is_indoor())
-	# Compatibility 에서는 하늘 환경광 세기를 실행 중에 바꿀 수 없어 단색 환경광이어야 한다
+	# 실내는 단색 환경광으로 바꾼다
 	assert_eq(rig.environment.ambient_light_source, Environment.AMBIENT_SOURCE_COLOR)
 	assert_lt(rig.environment.ambient_light_energy, LightingRig.OUTDOOR_AMBIENT)
 	assert_gt(rig.sun.light_energy, LightingRig.OUTDOOR_SUN)
@@ -35,3 +35,11 @@ func test_back_outdoor_restores_sky() -> void:
 	assert_eq(rig.environment.ambient_light_source, Environment.AMBIENT_SOURCE_SKY)
 	assert_almost_eq(rig.sun.light_energy, LightingRig.OUTDOOR_SUN, 0.001)
 	assert_false(rig.environment.glow_enabled)
+
+
+func test_forward_plus_effects_enabled() -> void:
+	var rig := _make_rig()
+	assert_true(rig.environment.ssao_enabled)
+	assert_true(rig.environment.ssil_enabled)
+	assert_true(rig.environment.ssr_enabled)
+	assert_true(rig.environment.sdfgi_enabled)
