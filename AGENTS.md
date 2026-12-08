@@ -83,6 +83,8 @@ scripts/ui/    Hud, Crosshair, CampMenu, StatusPopup, ItemCard, SkillTreeView, S
 scripts/main.gd 하루 사이클 상태 머신 + 씬 조립
 tests/         GUT 테스트 — unit/(순수 로직), integration/(하루 사이클 흐름), hooks/(세이브·설정 경로 격리)
 tools/balance_sim/  밸런스 시뮬레이터 (개발 도구, 게임 빌드에 포함하지 않음) — §8
+tools/blender/ Blender 에셋 빌드 스크립트 (개발 도구) — §9
+assets/        models/(GLB + source/*.blend), textures/, materials/(.tres) — 3D 에셋, Git LFS — §9
 ```
 
 데이터 흐름: **입력 → 컨트롤러 → GameState API(상태 변경) → EventBus 시그널 → 월드/UI 반영**
@@ -212,6 +214,7 @@ _private 메서드
 - 버전 관리 대상:
   - **커밋한다:** `project.godot`, `.tscn`, `.tres`, `.gd`, **`*.uid`**(Godot 4.4+ 리소스 UID), `*.import`
   - **커밋하지 않는다:** `.godot/` 폴더
+  - 3D 모델·텍스처 같은 아트 바이너리는 **Git LFS**로 관리한다 (§9.4).
 - 리소스 파일은 텍스트 포맷(`.tscn`, `.tres`)을 쓴다. 바이너리(`.scn`, `.res`)는 diff가 불가능하므로 쓰지 않는다.
 - 파일 이동이나 이름 변경은 **Godot 에디터의 FileSystem 독에서** 한다. 탐색기에서 옮기면 참조가 깨질 수 있다. 부득이하게 바깥에서 옮겼다면 `.uid` 파일도 함께 옮긴다.
 - `project.godot`은 가능하면 에디터에서 편집한다. 직접 편집할 때는 섹션 형식을 지킨다.
@@ -269,6 +272,7 @@ _private 메서드
 5. 시각적인 변경은 `--write-movie <scratch>/shot.png --fixed-fps 30 --quit-after N`으로 프레임을 캡처해서 확인한다. 임시 스크립트는 작업 후 삭제한다.
 6. 구조가 바뀌면 이 문서와 `docs/DESIGN.md`를 같이 갱신한다.
 7. 커밋과 푸시는 사용자가 요청할 때만 한다.
+8. 3D 모델링 작업(메쉬, 텍스처, 재질, 에셋 내보내기)은 **blender-skills**(`.claude/skills/`)로 검토하고 계획한 뒤 §9를 따른다.
 
 
 ---
@@ -319,3 +323,68 @@ G="C:/Program Files/Godot/Godot.exe"
 - `tools/`는 개발 도구다. 내보내기 프리셋을 만들 때 내보내기 대상에서 제외한다.
 
 조작: WASD 또는 화살표 키, 마우스, Space, 좌클릭(AI 부관, 엘리베이터 버튼 등), E(기록물), Tab(캠프에서 상태 팝업), Esc(일시정지 메뉴: 이어하기 / 설정 / 게임 종료, 열린 메뉴나 설정은 닫기, 일시정지 중 팝업 바깥 좌/우클릭도 이어하기). 디버그 키: F1 자원, F2 철거량, F3 하루 종료.
+
+---
+
+## 9. 3D 에셋 파이프라인 (Blender → Godot)
+
+### 9.1 도구
+- 3D 모델링 작업(메쉬, 텍스처, 재질, 에셋 내보내기)은 **blender-skills**로 검토하고 계획한다.
+  - 출처: https://github.com/arjun988/blender-skills (MIT). 저장소에는 포함하지 않으므로(`.claude/`는 gitignore) 각자 받아서 `.claude/skills/`에 둔다. 공용 참조 문서는 `.claude/skills/references/`에 있어야 skill 안의 `../references/...` 링크가 맞는다.
+  - 진입점은 `blender-director`다. 작업을 분석하고, Production Brief(유형·예산·내보내기·기준점)를 먼저 쓰고, 필요한 전문 skill의 순서를 정한다.
+  - 참조 사진이 있으면 `references/reference-image-match.md` 절차를 따른다 (분석 → 카메라 맞춤 → 실루엣 → 재질 → 조명 → 스크린샷 비교 반복).
+  - 자주 쓰는 skill: 모듈 키트 `environment-artist`, 텍스처 `texture-workflow`·`uv-workflow`, 출고 전 점검 `asset-optimization`·`qa-review`, Godot 납품 `godot-export`.
+- Blender 5.1+(현재 5.2)와 **공식 Blender Lab MCP**를 쓴다.
+  - Blender 쪽: 애드온 `mcp`. 자동 시작이고 `localhost:9876`에서 대기한다.
+  - Claude Code 쪽: 공식 git에서 설치한다. `pip install "git+https://projects.blender.org/lab/blender_mcp.git#subdirectory=mcp"` (전용 venv 권장). **PyPI의 `blender-mcp`는 이름만 같은 서드파티 패키지다.**
+  - 등록은 PC마다 경로가 달라서 각자 한다: `claude mcp add --scope project blender -- <venv>/Scripts/blender-mcp.exe`. 결과 파일 `.mcp.json`은 gitignore 대상이다.
+  - skill 문서에 나오는 도구 이름은 다른 MCP 기준이다. 공식 서버의 대응: `get_viewport_screenshot` → `get_screenshot_of_window_as_image` / `get_screenshot_of_area_as_image`, `get_scene_info` → `get_objects_summary`.
+- 에셋은 **다시 만들 수 있는 빌드 스크립트**로 만든다 (`tools/blender/<세트>/build_kit.py`, `blender --background --factory-startup --python ...`). MCP는 열린 장면 조사, 스크린샷 비교, 검증에 쓴다.
+  - 결과물(`.glb`, `.png`, `.tres`, `.blend`)을 손으로 고치지 않는다. 스크립트를 고쳐서 다시 빌드한다.
+  - Blender에서 손으로 만든 에셋이 생기면, 그 `.blend`가 원본이 되고 같은 폴더 규칙(§9.2)을 따른다.
+
+### 9.2 폴더 / 이름
+| 경로 | 내용 |
+|---|---|
+| `assets/models/<세트>/<세트>_kit.glb` | 내보낸 메쉬. Godot가 가져온다 |
+| `assets/models/<세트>/source/*.blend` | Blender 원본 + 미리보기 장면. `source/.gdignore`로 Godot 가져오기에서 제외한다 |
+| `assets/textures/<세트>/T_<이름>_{BC,N,ORM}.png` | 이음매 없는 타일 텍스처. BC = sRGB, N = OpenGL 노멀(Godot 기준), ORM = R 차폐 / G 거칠기 / B 금속성 |
+| `assets/materials/<세트>/MAT_*.tres` | Godot 재질. 텍스처가 있으면 `ORMMaterial3D`, 없으면 `StandardMaterial3D` |
+| `tools/blender/<세트>/` | 빌드 스크립트 (개발 도구, 내보내기 대상에서 제외) |
+
+- 이름은 `.claude/skills/references/naming-conventions.md`를 따른다: 메쉬 `SM_`, 재질 `MAT_`, 텍스처 `T_`, Blender 컬렉션 `COL_`, 카메라 `CAM_`, 조명 `LGT_`. 미리보기 전용 오브젝트는 `PRV_`이고 내보내지 않는다.
+
+### 9.3 규칙
+- 단위는 1 = 1m다. Blender는 Z-up, glTF/Godot는 Y-up이고 내보내기가 변환한다.
+- **게임 격자에 맞춘다**: 모듈 폭 `Balance.WALL_SEG_MAX`(2.8m), 반 모듈 1.4m, 층고 `Balance.FLOOR_HEIGHT`(3.075m). 격자 수치를 바꾸면 `tools/blender/apartment_kit/texgen.py`의 `MODULE_WIDTH`/`FLOOR_HEIGHT`도 바꾸고 키트를 다시 빌드한다. 어긋나면 `tests/unit/test_apartment_kit.gd`가 실패한다.
+- 외관 모듈의 기준점은 바닥 중앙이다. 뒷면(로컬 y = 0)을 구조 외벽 바깥면에 붙이고, 바깥으로 돌출한다 (Blender -Y = Godot +Z). 모서리 모듈은 건물 모서리가 원점이고, 두 외피가 만나는 빈 칸을 채운다.
+- GLB에는 이미지를 넣지 않는다 (`export_image_format="NONE"`). `.glb.import`의 `_subresources` → `materials`가 재질 이름을 `assets/materials/<세트>/*.tres`로 연결한다 (`use_external`). 그래서 모듈끼리 텍스처를 공유하고 메모리가 중복되지 않는다. **새 재질을 추가하면 이 매핑도 추가한다.**
+- 텍스처 `.import`는 3D용으로 직접 지정한다: `compress/mode=2`(VRAM 압축), `mipmaps/generate=true`, 노멀맵은 `compress/normal_map=1`. 헤드리스 가져오기는 3D 사용을 감지하지 못해서 무손실·밉맵 없음으로 들어온다.
+- 색 변형은 텍스처를 늘리지 않고 재질 틴트(`albedo_color`)로 만든다 (예: `MAT_Panel_Cream/Gray/Brown/DarkBrown`이 `T_PanelSiding` 하나를 공유). 인스턴스마다 색을 바꿀 때는 `set_surface_override_material`을 쓴다.
+- 예산(인디~AA급): 외관 모듈 1개당 1k 삼각형 이하, 타일 텍스처 2048². LOD는 Godot 가져오기의 자동 생성(`meshes/generate_lods`)을 쓴다. 외관 모듈은 장식용이라 충돌체가 없다.
+- 검증 순서:
+  1. 빌드 스크립트의 `--preview <png>` 렌더로 참조와 비교한다.
+  2. Godot 헤드리스 가져오기를 하고 GUT를 돌린다.
+  3. `--write-movie`로 엔진 화면을 캡처한다 (§7.5). 렌더러가 GL Compatibility라 Blender 렌더와 색·반사가 다르니 엔진 화면으로 최종 판단한다.
+
+### 9.4 Git LFS / 버전 관리
+- `.gitattributes` 기준으로 LFS에 들어가는 것:
+  - 프로젝트 어디서든: 3D 포맷(`*.blend`, `*.glb`, `*.fbx`, `*.obj` 등)과 텍스처 작업 원본(`*.psd`, `*.exr`, `*.tga` 등)
+  - `assets/` 아래만: 이미지·glTF 버퍼·오디오. `addons/` 등 기존 파일은 건드리지 않으려고 범위를 한정했다
+- Godot 텍스트 파일(`.import`, `.uid`, `.tres`, `.tscn`)은 일반 커밋한다.
+- 클론한 뒤 `git lfs install`을 한 번 실행한다. Blender 백업(`*.blend1`)은 gitignore 대상이고, 빌드 스크립트는 백업을 만들지 않는다.
+- `.claude/`(blender-skills 포함)와 `.mcp.json`은 커밋하지 않는다. blender-skills는 출처(§9.1)에서 각자 설치한다.
+
+### 9.5 apartment 키트 (`tools/blender/apartment_kit/`)
+- 참조: 2020년대 국내 고층 아파트 외관. 수직 색 띠 패널 + 가로 줄눈, 짙은 알루미늄 창, 저층부 라임스톤 석재와 상가, 옥상 크라운.
+- 모듈 21개 (`apartment_kit.glb`, 합계 약 1.1k 삼각형):
+  - 일반층(2층~) `SM_Apt_Facade_*`: `Wall_2p8m`, `Wall_1p4m`, `WindowLarge`, `WindowDouble`, `WindowSmall`, `WindowSmallVent`, `Vent`, `Corner`, `Pilaster`(색 띠 경계의 수직 리브)
+  - 로비(1층) `SM_Apt_Lobby_*`: `Wall`(석재 + 화강석 걸레받이), `Storefront`(상가 유리 + 간판 띠), `Entrance`(유리문 + 캐노피), `Column`(필로티), `Corner`, `Cornice`·`Cornice_Corner`(로비 위 석재 띠, 2층 바닥에 놓는다)
+  - 옥상 `SM_Apt_Roof_*`: `Parapet`·`Parapet_Corner`, `Crown`·`Crown_Corner`(옥상 크라운 프레임), `MachineRoom`(승강기 기계실)
+- 재질 9종: `MAT_Panel_{Cream,Gray,Brown,DarkBrown}`, `MAT_Stone_{Limestone,Granite}`, `MAT_Concrete_Raw`, `MAT_Metal_Frame`, `MAT_Glass_Window`
+- 텍스처 3세트: `PanelSiding`(2.8 × 3.075m, 줄눈이 모듈 경계·층 경계와 맞는다), `Limestone`(같은 크기, 6단 반장 엇쌓기), `Concrete`(3 × 3m, 거푸집 줄눈과 폼타이 구멍). `texgen.py`가 numpy로 만들며 주기 노이즈라 이음매가 없다.
+- 다시 빌드: `blender --background --factory-startup --python tools/blender/apartment_kit/build_kit.py -- [--preview <png>] [--skip-textures] [--size 2048]`
+- **게임 연동은 아직 없다.** `Building`은 여전히 상자 조각과 외피를 코드로 만든다. 연동하려면 정해야 할 것이 있다:
+  - 외벽 조각에 모듈을 씌울지, 외피(`_shell`)만 모듈로 바꿀지
+  - 평면의 개구부 위치를 창 모듈과 맞출지
+  - 조각이 부서질 때 해당 외피 모듈을 같이 지울지

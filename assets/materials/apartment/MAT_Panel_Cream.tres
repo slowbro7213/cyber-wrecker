@@ -1,0 +1,15 @@
+[gd_resource type="ORMMaterial3D" format=3]
+
+[ext_resource type="Texture2D" path="res://assets/textures/apartment/T_PanelSiding_BC.png" id="1_bc"]
+[ext_resource type="Texture2D" path="res://assets/textures/apartment/T_PanelSiding_ORM.png" id="2_orm"]
+[ext_resource type="Texture2D" path="res://assets/textures/apartment/T_PanelSiding_N.png" id="3_n"]
+
+[resource]
+resource_name = "MAT_Panel_Cream"
+albedo_color = Color(0.890, 0.870, 0.820, 1)
+albedo_texture = ExtResource("1_bc")
+roughness = 1.00
+orm_texture = ExtResource("2_orm")
+normal_enabled = true
+normal_texture = ExtResource("3_n")
+ao_enabled = true

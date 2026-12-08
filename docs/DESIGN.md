@@ -20,6 +20,9 @@ scripts/
   main.gd           하루 사이클 상태 머신 + 씬 조립
 tests/              GUT 테스트 — unit/ 단위, integration/ 하루 사이클 흐름, hooks/ 세이브·설정 경로 격리 (.gutconfig.json)
 tools/balance_sim/  밸런스 시뮬레이터 (진행 모델, 플레이어 유형, 목표 점검, 임계치 탐색, 타격 실측) — 사용법은 AGENTS.md §8
+tools/blender/      Blender 에셋 빌드 스크립트 (apartment_kit: 아파트 외관 모듈·타일 텍스처·재질) — AGENTS.md §9
+assets/             3D 에셋 (Git LFS) — models/<세트>/*.glb + source/*.blend, textures/<세트>/, materials/<세트>/*.tres
+                    아직 게임 코드에서 쓰지 않는다 (Building 연동 미정)
 ```
 
 ## 2. 핵심 원칙
