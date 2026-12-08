@@ -84,7 +84,7 @@ func test_damage_swaps_glass_to_cracked() -> void:
 func test_crown_molding_on_room_faces_of_top_row() -> void:
 	# 겹 구조: 실내면마다 내장 마감 겹 하나에만 붙는다 → 같은 자리(stack)의 겹을 모두 합쳐 센다
 	var crown := InteriorDressing.mesh(InteriorModelDB.CROWN_MOLDING)
-	var top := func(e: Dictionary) -> bool: return is_equal_approx(float(e["y1"]), Balance.CEILING_HEIGHT)
+	var top := func(e: Dictionary) -> bool: return bool(e["top_row"])
 	var outer := _find(func(e: Dictionary) -> bool: return top.call(e) and e["kind"] == "exterior")
 	var inner := _find(func(e: Dictionary) -> bool: return top.call(e) and e["kind"] == "interior")
 	assert_eq(_stack_count(outer["stack"], crown), 1, "외벽은 실내 쪽 한 면만")

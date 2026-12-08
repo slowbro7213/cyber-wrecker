@@ -7,7 +7,6 @@ extends Node3D
 ## - 계단은 반 층마다 꺾이는 2단 경사로(충돌) + 계단 모양(시각, MultiMesh). CharacterBody3D 는 단차를 못 오르기 때문이다.
 ## 평면 데이터는 BuildingPlanDB (배율이 적용된 함수만 쓴다). 노드 원점 = 건물 로컬 원점.
 
-const STEP_COLOR := Color(0.6, 0.6, 0.58)
 ## 작업층 외곽 보이지 않는 벽 높이 (바닥 아래 0.5m 부터)
 const BOUNDARY_HEIGHT := 6.0
 
@@ -17,13 +16,12 @@ var _top := -1
 var _floors := {}          # 층 -> StaticBody3D (그 층의 슬래브·벽·계단)
 var _steps: MultiMeshInstance3D
 var _boundary: StaticBody3D
-var _mat_wall: StandardMaterial3D
-var _mat_floor: StandardMaterial3D
+var _surfaces := SurfaceMaterials.new()   # 홀 벽·슬래브·계단 표면 (core_* skin)
+var _mat_floor: Material
 
 
 func build(top_floor: int) -> void:
-	_mat_wall = StaticGeo.material(Color(0.66, 0.66, 0.63))
-	_mat_floor = StaticGeo.material(Color(0.5, 0.5, 0.48))
+	_mat_floor = _surfaces.get_material("core_slab", Vector3.ZERO, false)
 	_steps = MultiMeshInstance3D.new()
 	_steps.name = "StairSteps"
 	add_child(_steps)
@@ -131,6 +129,7 @@ func _slab(body: StaticBody3D, r: Rect2, y_bottom: float) -> void:
 
 
 ## 코어 벽: 층 높이 전체. 개구부는 when 조건에 맞는 층에서만 뚫리고 위는 인방 벽.
+## 홀 쪽은 도장(core_wall), 건물 바깥에 닿는 면은 외벽 마감(core_facade).
 func _wall(body: StaticBody3D, w: Dictionary, f: int) -> void:
 	var a: Vector2 = w["a"]
 	var b: Vector2 = w["b"]
@@ -149,7 +148,20 @@ func _wall(body: StaticBody3D, w: Dictionary, f: int) -> void:
 		var mid := (s0 + s1) * 0.5
 		var c := Vector2(mid, a.y) if on_x else Vector2(a.x, mid)
 		var size := Vector3(s1 - s0, y + fh - y0, th) if on_x else Vector3(th, y + fh - y0, s1 - s0)
-		StaticGeo.add_box(body, Transform3D(Basis.IDENTITY, Vector3(c.x, (y0 + y + fh) * 0.5, c.y)), size, _mat_wall)
+		StaticGeo.add_box(body, Transform3D(Basis.IDENTITY, Vector3(c.x, (y0 + y + fh) * 0.5, c.y)), size,
+			_wall_material(c, on_x))
+
+
+## 벽 양옆 중 건물 밖인 쪽이 있으면 그쪽 면만 외벽 마감
+func _wall_material(c: Vector2, on_x: bool) -> Material:
+	var normal := Vector2(0, 1) if on_x else Vector2(1, 0)
+	var probe := Balance.WALL_THICKNESS * 1.25
+	var out_pos := not BuildingPlanDB.is_inside_building(c + normal * probe)
+	var out_neg := not BuildingPlanDB.is_inside_building(c - normal * probe)
+	if out_pos == out_neg:
+		return _surfaces.get_material("core_wall", Vector3.ZERO, false)
+	var outward := normal if out_pos else -normal
+	return _surfaces.get_material("core_facade", Vector3(outward.x, 0.0, outward.y), false)
 
 
 func _opening_active(when: String, f: int) -> bool:
@@ -186,7 +198,7 @@ func _rebuild_steps() -> void:
 	var rise := Balance.FLOOR_HEIGHT * 0.5 / n
 	var mesh := BoxMesh.new()
 	mesh.size = Vector3(width, rise, run)
-	mesh.material = StaticGeo.material(STEP_COLOR)
+	mesh.material = _mat_floor
 	mm.mesh = mesh
 	mm.instance_count = maxi(0, _top) * fls.size() * n
 	var i := 0

@@ -26,7 +26,7 @@ static func dress_wall_piece(piece: Destructible, entry: Dictionary) -> void:
 			piece.use_model(mesh(names[0]), xf, damaged_swaps())
 			for i in range(1, names.size()):
 				piece.add_decor(mesh(names[i]), xf)
-	if is_equal_approx(float(entry["y1"]), Balance.CEILING_HEIGHT):
+	if bool(entry.get("top_row", is_equal_approx(float(entry["y1"]), Balance.CEILING_HEIGHT))):
 		var stretch := Basis.from_scale(Vector3(along / InteriorModelDB.MOLDING_LENGTH, 1.0, 1.0))
 		var normal := Vector3(0.0, 0.0, 1.0) if on_x else Vector3(1.0, 0.0, 0.0)
 		var molding_sides := sides
@@ -34,7 +34,9 @@ static func dress_wall_piece(piece: Destructible, entry: Dictionary) -> void:
 			molding_sides = finish_sides(entry)
 		var half: float = float(entry.get("thick", Balance.WALL_THICKNESS)) * 0.5
 		for side: float in molding_sides:
-			var pos := Vector3(0.0, h * 0.5, 0.0) + normal * side * half
+			# 몰딩은 천장면(천장고)에 붙는다. 외벽 윗줄은 슬래브 두께만큼 더 올라가 있으므로 조각 꼭대기가 아니다.
+			var ceiling_local := Balance.CEILING_HEIGHT - (float(entry["y0"]) + float(entry["y1"])) * 0.5
+			var pos := Vector3(0.0, ceiling_local, 0.0) + normal * side * half
 			piece.add_decor(mesh(InteriorModelDB.CROWN_MOLDING),
 				Transform3D(_basis(on_x, side) * stretch, pos))
 

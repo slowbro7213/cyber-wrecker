@@ -61,6 +61,9 @@ uniform sampler2D face_normal : hint_normal, filter_linear_mipmap_anisotropic, r
 uniform sampler2D face_orm : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec2 face_tile = vec2(2.8, 3.075);
 uniform vec4 face_tint : source_color = vec4(1.0);
+// Dado / baseboard go on the face set (true, e.g. a finished room side) or stay on the side set
+// (false, e.g. a painted wall whose other side is the facade).
+uniform bool trim_on_face = true;
 
 group_uniforms wear;
 uniform float normal_strength = 1.0;
@@ -150,7 +153,7 @@ void fragment() {
 
 	float h = mod(v_wpos.y - floor_offset, floor_height);
 	// Dado / baseboard belong to the finish: the face set when it is enabled, else the side set.
-	int finish_kind = face_enabled ? 3 : 0;
+	int finish_kind = (face_enabled && trim_on_face) ? 3 : 0;
 	float is_side = kind == finish_kind && an.y < 0.5 ? 1.0 : 0.0;
 	if (dado_enabled && is_side > 0.5) {
 		float aa = fwidth(h) * 1.5;

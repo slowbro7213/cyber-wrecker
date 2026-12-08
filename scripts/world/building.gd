@@ -45,7 +45,7 @@ var _weak_material: StandardMaterial3D
 var _weak_mesh: SphereMesh
 var _collapsing := false
 var _shell: StaticBody3D
-var _shell_material: StandardMaterial3D
+var _shell_material: Material
 ## 계단홀·계단·엘리베이터 (build 에서 생성)
 var core: BuildingCore
 ## 파편/자원 등 일회성 노드를 붙일 부모. 조립하는 쪽(main)에서 주입. 미지정 시 자기 자신.
@@ -129,9 +129,7 @@ func _init_shared_resources() -> void:
 		d.albedo_color = (MAT_COLORS[mat_id] as Color).darkened(0.35)
 		d.roughness = 1.0
 		_damaged_materials[mat_id] = d
-	_shell_material = StandardMaterial3D.new()
-	_shell_material.albedo_color = (MAT_COLORS["wall"] as Color).darkened(0.1)
-	_shell_material.roughness = 1.0
+	_shell_material = _surfaces.get_material("facade_all", Vector3.ZERO, false)
 	_flash_material = StandardMaterial3D.new()
 	_flash_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_flash_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -244,6 +242,7 @@ static func ceiling_layout() -> Array:
 ## 열마다 세로 구성(_vertical_profile)으로 조각을 만든다. 벽 재질 조각은 두께 방향으로 겹을 나눈다
 ## (벽 종류 _classify_wall, 겹 0 = 바깥쪽). key = "세대_w_벽_열_행_겹", stack = 겹 번호를 뺀 key.
 ## axis: 겹 0 → 마지막 겹 방향 (건물 xz), thick: 겹 두께, center: 겹 중심.
+## top_row: 천장에 닿는 맨 윗줄. 외벽·코어쪽 벽의 맨 윗줄은 y1 = 천장고 + 슬래브 두께 (위층 바닥까지).
 ## span = 그 열의 구간 종류("solid" 또는 개구부 type). 문·창 메쉬 선택에 쓴다 (InteriorDressing).
 static func wall_layout() -> Array:
 	var out := []
@@ -278,8 +277,14 @@ static func _append_unit_walls(out: Array, unit: Dictionary) -> void:
 				for row in profile.size():
 					var part: Array = profile[row]
 					var stack := "%s_w_%d_%d_%d" % [unit["id"], wi, col, row]
-					var base := {"stack": stack, "unit": unit["id"], "mat": part[0], "y0": part[1], "y1": part[2],
-						"len": w, "on_x": on_x, "axis": axis, "kind": kind, "span": span["type"]}
+					var top_row := is_equal_approx(float(part[2]), Balance.CEILING_HEIGHT)
+					var y1: float = part[2]
+					# 외벽·코어쪽 벽의 맨 윗줄은 슬래브 두께만큼 올려 위층 바닥까지 닿게 한다.
+					# (슬래브는 벽 중심선까지만 덮으므로, 안 그러면 벽 바깥쪽 절반 위가 비어 하늘이 비친다)
+					if top_row and kind != "interior" and part[0] == "wall":
+						y1 += Balance.SLAB_THICKNESS
+					var base := {"stack": stack, "unit": unit["id"], "mat": part[0], "y0": part[1], "y1": y1,
+						"len": w, "on_x": on_x, "axis": axis, "kind": kind, "span": span["type"], "top_row": top_row}
 					var nl := skins.size() if Balance.LAYERED_MATERIALS.has(part[0]) else 1
 					var lt := Balance.WALL_THICKNESS / nl
 					for layer in nl:
@@ -392,7 +397,8 @@ func _add_piece(f: int, entry: Dictionary, pos: Vector3, box_size: Vector3, axis
 func _get_mesh(box_size: Vector3) -> Mesh:
 	if not _meshes.has(box_size):
 		var m := BoxMesh.new()
-		m.size = box_size - Vector3(0.02, 0.02, 0.02) # 미세한 틈으로 조각 경계 표현
+		# 틈 없이 충돌 상자와 같은 크기. 표면 텍스처가 월드 투영이라 이웃 조각과 이어져 보인다.
+		m.size = box_size
 		_meshes[box_size] = m
 	return _meshes[box_size]
 

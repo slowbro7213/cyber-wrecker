@@ -253,6 +253,7 @@ _private 메서드
 - **건물 밖으로 나가는 것은 원천 차단한다.** 작업층 외곽선(`BuildingPlanDB.outline()`, 세대+코어 직사각형 합집합의 경계) 바로 바깥에 보이지 않는 벽(`BuildingCore._boundary`, WORLD)을 둔다. 외벽 조각보다 바깥이라 조준 레이는 조각에 먼저 닿는다. 평면을 바꾸면 외곽선도 자동으로 따라간다.
 - 조각 HP는 재질별이다(`Balance.piece_hp`, 문 5 / 나머지 10).
 - **벽·천장은 겹 구조다.** 천장·외벽(건물 바깥 또는 계단홀에 닿는 벽) 3겹, 세대 안 칸막이벽 2겹, 문·창은 1겹이고 전체 두께는 그대로다. 겹은 같은 자리의 묶음(`stack`)을 공유한다. 겹 HP는 `Balance.layer_hp`(10 → 4/3/3, 5/5)이고, 철거량·자원은 `Destructible.share`(1/겹 수)를 곱해 한 자리의 총량이 1겹일 때와 같다. 범위 질의(`query_pieces`의 `viewpoint`)는 보는 쪽에서 드러난 겹만 돌려주고(`Destructible.is_exposed_from`), 겹을 깨고 남은 피해는 바로 뒤 겹으로 넘어간다(`Destructible._apply_damage`, 피해 숫자는 처음 맞은 조각에서 한 번만). 공격·드론·충격파·약점 연쇄는 모두 viewpoint를 넘긴다. 겹 표면은 `Building.WALL_SKINS`/`CEILING_SKINS` → `SurfaceMaterials`(interior_surface 셰이더의 face 세트: 한 방향 면만 마감).
+- 외벽·코어에 닿는 벽의 맨 윗줄 조각은 위층 바닥(`FLOOR_HEIGHT`)까지 올라간다 (슬래브가 벽 중심선까지만 덮어서, 천장 겹을 깨면 외벽 위로 하늘이 보이던 틈을 막는다). 칸막이벽은 `CEILING_HEIGHT`까지다. 맨 윗줄 판정은 높이가 아니라 레이아웃의 `top_row`로 하고, 몰딩은 항상 `CEILING_HEIGHT`에 붙는다.
 - 피해량은 정수다 (`Combat.roll_hit`). 기본 피해가 0보다 크면 최소 1이다.
 - 충돌 레이어(`Layers`): 1 = `WORLD`, 2 = `DESTRUCTIBLE`, 3(값 4) = `PLAYER`, 4(값 8) = `CLICKABLE`. 좌클릭 대상의 규약은 `CLICKABLE` 레이어 + `click()` + `click_prompt()`이다 (예: `AdjutantNpc`, `Fabricator`).
 - 좌클릭 입력은 `Player.try_click()`에서 처리한다. 헤드리스 환경에서는 마우스를 캡처할 수 없으므로, 테스트에서는 `try_click()`을 직접 호출한다.

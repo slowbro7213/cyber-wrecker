@@ -56,7 +56,12 @@ func test_world_plan_is_exaggerated() -> void:
 func test_ceiling_height() -> void:
 	assert_almost_eq(Balance.FLOOR_HEIGHT - Balance.SLAB_THICKNESS, Balance.CEILING_HEIGHT, 0.0001, "바닥~천장 = 천장고")
 	for piece in Building.wall_layout():
-		assert_true(piece["y1"] <= Balance.CEILING_HEIGHT + 0.0001, "벽이 천장 위로 나가지 않음")
+		var capped: bool = piece["top_row"] and piece["kind"] != "interior" and piece["mat"] == "wall"
+		if capped:
+			# 외벽·코어쪽 벽 맨 윗줄은 슬래브 두께까지 올라가 위층 바닥에 닿는다 (슬래브 옆 틈 막기)
+			assert_almost_eq(float(piece["y1"]), Balance.FLOOR_HEIGHT, 0.0001, "%s 위층 바닥까지" % piece["key"])
+		else:
+			assert_true(piece["y1"] <= Balance.CEILING_HEIGHT + 0.0001, "%s 벽이 천장 위로 나가지 않음" % piece["key"])
 
 
 func test_rooms_spawn_and_lore_inside_footprint() -> void:

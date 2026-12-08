@@ -84,7 +84,8 @@ func test_facade_faces_outside_and_finish_faces_unit() -> void:
 
 func test_surface_materials_build_all_skins() -> void:
 	var sm := SurfaceMaterials.new()
-	for skin in ["bare_wall", "facade", "finish", "slab_bare", "slab_floor", "slab_ceiling"]:
+	for skin in ["bare_wall", "facade", "finish", "slab_bare", "slab_floor", "slab_ceiling",
+			"facade_all", "core_wall", "core_facade", "core_slab"]:
 		for damaged in [false, true]:
 			var m := sm.get_material(skin, Vector3.RIGHT, damaged) as ShaderMaterial
 			assert_not_null(m, skin)
@@ -92,6 +93,11 @@ func test_surface_materials_build_all_skins() -> void:
 	assert_true(facade.get_shader_parameter("face_enabled"))
 	assert_eq(facade.get_shader_parameter("face_dir"), Vector3.BACK)
 	assert_not_null(facade.get_shader_parameter("face_albedo"), "외벽 텍스처")
+	var core := sm.get_material("core_facade", Vector3.BACK, false) as ShaderMaterial
+	assert_false(core.get_shader_parameter("trim_on_face"), "코어 외벽: 징두리는 홀 쪽 도장에")
+	assert_not_null(core.get_shader_parameter("face_albedo"), "코어 외벽: 바깥면 외벽 마감")
+	var shell := sm.get_material("facade_all", Vector3.ZERO, false) as ShaderMaterial
+	assert_eq(shell.get_shader_parameter("side_albedo"), facade.get_shader_parameter("face_albedo"), "외피 옆면 = 외벽 마감")
 	assert_same(sm.get_material("finish", Vector3.LEFT, true), sm.get_material("finish", Vector3.LEFT, true), "캐시 공유")
 	var floor_mat := sm.get_material("slab_floor", Vector3.ZERO, false) as ShaderMaterial
 	var unit_slab := load(SurfaceMaterials.UNIT_SLAB) as ShaderMaterial

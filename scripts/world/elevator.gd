@@ -9,6 +9,9 @@ signal arrived(floor_index: int)
 
 const CAR_SIZE := Vector3(2.0, 0.1, 2.0)
 const GATE_THICKNESS := 0.08
+## 승강장 문(정지) / 카 바닥판(움직임: UV 기반 재질이라 텍스처가 같이 움직인다)
+const GATE_MATERIAL := "res://assets/materials/interior/MAT_Int_Door_Steel.tres"
+const CAR_MATERIAL := "res://assets/materials/interior/MAT_Int_Metal_Painted.tres"
 
 ## 이동 속도 (m/s). 테스트에서 높여 쓸 수 있다.
 var speed: float = Balance.ELEVATOR_SPEED
@@ -25,7 +28,7 @@ var _shaft := Rect2()
 var _door_center := Vector2.ZERO
 var _door_width := 1.0
 var _panel_pos := Vector2.ZERO
-var _gate_mat: StandardMaterial3D
+var _gate_mat: Material
 var _stop_root: Node3D        # 승강장 게이트/버튼을 붙일 노드 (카와 같은 좌표계)
 
 
@@ -43,12 +46,11 @@ func setup(shaft: Rect2, door_center: Vector2, door_width: float, panel_pos: Vec
 	_door_center = door_center
 	_door_width = door_width
 	_panel_pos = panel_pos
-	_gate_mat = StaticGeo.material(Color(0.3, 0.32, 0.35), 0.5)
-	_gate_mat.metallic = 0.6
+	_gate_mat = load(GATE_MATERIAL) as Material
 	var c := shaft.get_center()
 	position = Vector3(c.x, 0.0, c.y)
 	StaticGeo.add_box(self, Transform3D(Basis.IDENTITY, Vector3(0, -CAR_SIZE.y * 0.5, 0)), CAR_SIZE,
-		StaticGeo.material(Color(0.45, 0.47, 0.5), 0.6))
+		load(CAR_MATERIAL) as Material)
 	_car_panel = ClickPanel.new()
 	add_child(_car_panel)
 	# 문 반대쪽(북쪽) 벽 앞
