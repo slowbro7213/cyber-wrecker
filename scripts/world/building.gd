@@ -8,11 +8,16 @@ extends Node3D
 ## - 조각(Destructible)으로 만드는 층은 현재 층과 바로 아래층(발밑 슬래브)뿐이다 (LIVE_FLOORS).
 ##   그 아래는 외피 덩어리(_shell, 충돌 있는 외벽 상자) 하나로 대신하고, 한 층 내려갈 때마다 다음 층을 조각으로 바꾼다.
 ##   35층 × 2세대 조각을 한꺼번에 만들지 않기 위한 처리다. 코어는 외피와 별개로 1층부터 작업층까지 있다.
+## - 처음(build)에는 두 층을 바로 만든다. 층을 철거해 내려가면 플레이어가 서는 층은 이미 조각으로 있고,
+##   새로 필요한 그 아래층은 여러 프레임에 나눠 만든다 (STREAM_BUDGET_MSEC, 한 프레임에 몰아 만들면 약 55ms 멈칫한다).
+##   외피는 그 층이 다 만들어진 뒤에 한 층 낮춘다 (밖에서 볼 때 빈틈이 없게). 철거한 층은 외벽도 남지 않는다.
 
 signal floor_cleared(floor_index: int)
 
 ## 조각으로 생성해 두는 층 수 (현재 층 + 아래층)
 const LIVE_FLOORS := 2
+## 층을 나눠 만들 때 한 프레임에 쓰는 시간(ms)
+const STREAM_BUDGET_MSEC := 3.0
 
 ## 벽 종류별 겹 표면 (바깥 겹 → 안쪽 겹). [skin, 마감 면 방향] — 방향 -1 = 바깥쪽, +1 = 안쪽, 0 = 없음.
 ## 겹 수는 Balance.EXTERIOR_WALL_LAYERS / INTERIOR_WALL_LAYERS 와 같아야 한다 (test_layered_pieces 검증).
@@ -46,6 +51,12 @@ var _weak_mesh: SphereMesh
 var _collapsing := false
 var _shell: StaticBody3D
 var _shell_material: Material
+var _shell_floor := -1          # 외피가 덮는 꼭대기 = 이 층 바닥면 (다 만들어진 가장 낮은 조각 층)
+var _ceiling_layout: Array = []
+var _wall_layout: Array = []
+var _stream_queue: Array[int] = []   # 나눠 만들 층 (앞에서부터)
+var _stream_index := -1              # 만들고 있는 층의 다음 항목 (-1 = 시작 전)
+var _stream_stacks := {}             # 만들고 있는 층의 겹 묶음
 ## 계단홀·계단·엘리베이터 (build 에서 생성)
 var core: BuildingCore
 ## 파편/자원 등 일회성 노드를 붙일 부모. 조립하는 쪽(main)에서 주입. 미지정 시 자기 자신.
@@ -54,6 +65,9 @@ var fx_root: Node
 
 func build() -> void:
 	_init_shared_resources()
+	_ceiling_layout = ceiling_layout()
+	_wall_layout = wall_layout()
+	set_process(false)
 	_shell = StaticBody3D.new()
 	_shell.name = "Shell"
 	_shell.collision_layer = Layers.WORLD
@@ -62,7 +76,11 @@ func build() -> void:
 	core.name = "Core"
 	add_child(core)
 	core.build(GameState.current_floor)
-	_stream_floors()
+	_stream_floors(true)
+
+
+func _process(_delta: float) -> void:
+	_stream_step(STREAM_BUDGET_MSEC)
 
 
 ## 조각으로 생성된 층 목록 (오름차순)
@@ -72,9 +90,14 @@ func built_floors() -> Array:
 	return out
 
 
-## 외피가 덮는 높이 (0 이면 외피 없음)
+## 외피가 덮는 높이 (0 이면 외피 없음). 아래층을 나눠 만드는 동안에는 한 층 위에 머문다
 func shell_height() -> float:
-	return floor_surface_y(_lowest_live_floor())
+	return floor_surface_y(maxi(0, _shell_floor))
+
+
+## 아래층을 나눠 만드는 중인가
+func is_streaming() -> bool:
+	return not _stream_queue.is_empty()
 
 
 # ---------------------------------------------------------------- 좌표 헬퍼
@@ -152,14 +175,57 @@ func _init_shared_resources() -> void:
 	_weak_mesh.rings = 6
 
 
-## 현재 층 기준으로 필요한 층을 조각으로 만들고, 그 아래를 외피로 갱신
-func _stream_floors() -> void:
-	for f in range(_lowest_live_floor(), GameState.current_floor + 1):
-		if not _alive.has(f):
+## 현재 층 기준으로 필요한 층을 조각으로 만들고, 그 아래를 외피로 갱신.
+## immediate 면 모두 바로 만든다 (처음 생성). 아니면 현재 층은 바로(나눠 만들던 중이면 마저) 만들고, 아래층은 나눠 만든다.
+func _stream_floors(immediate := false) -> void:
+	if immediate or _stream_queue.has(GameState.current_floor):
+		_stream_step(INF)
+	for f in range(GameState.current_floor, _lowest_live_floor() - 1, -1):
+		if _alive.has(f) or _stream_queue.has(f):
+			continue
+		if immediate or f == GameState.current_floor:
 			_build_floor(f)
-	_rebuild_shell()
+		else:
+			_stream_queue.append(f)
+	if _stream_queue.is_empty():
+		_on_floors_ready()
+	else:
+		set_process(true)
 	if core.top_floor() != GameState.current_floor:
 		core.set_top_floor(GameState.current_floor)
+
+
+## 나눠 만들기: 큐 앞 층의 조각을 budget_msec 동안 만든다 (INF = 큐를 모두 끝낸다)
+func _stream_step(budget_msec: float) -> void:
+	var start := Time.get_ticks_usec()
+	while not _stream_queue.is_empty():
+		var f := _stream_queue[0]
+		if _stream_index < 0:
+			_begin_floor(f)
+			_stream_stacks = {}
+			_stream_index = 0
+		var total := _ceiling_layout.size() + _wall_layout.size()
+		while _stream_index < total:
+			_add_layout_piece(f, _stream_index, _stream_stacks)
+			_stream_index += 1
+			if (Time.get_ticks_usec() - start) / 1000.0 >= budget_msec:
+				return
+		_stream_queue.pop_front()
+		_stream_index = -1
+		_stream_stacks = {}
+		if _stream_queue.is_empty():
+			_on_floors_ready()
+		if (Time.get_ticks_usec() - start) / 1000.0 >= budget_msec:
+			return
+	set_process(false)
+
+
+## 필요한 층이 모두 만들어짐 → 외피를 가장 낮은 조각 층 바닥까지 맞춘다
+func _on_floors_ready() -> void:
+	var lowest := _lowest_live_floor()
+	if _shell_floor != lowest:
+		_shell_floor = lowest
+		_rebuild_shell()
 
 
 func _lowest_live_floor() -> int:
@@ -192,30 +258,43 @@ func _rebuild_shell() -> void:
 		_shell.add_child(mi)
 
 
+## 층 하나를 한 번에 만든다
 func _build_floor(f: int) -> void:
+	_begin_floor(f)
+	var stacks := {}   # 겹 묶음 key -> Array[Destructible] (같은 자리의 겹끼리 공유)
+	for i in _ceiling_layout.size() + _wall_layout.size():
+		_add_layout_piece(f, i, stacks)
+
+
+func _begin_floor(f: int) -> void:
 	_alive[f] = []
 	_totals[f] = 0
 	_spawn_lore(f)
+
+
+## 레이아웃 항목 i (천장 → 벽 순서) 의 조각 하나
+func _add_layout_piece(f: int, i: int, stacks: Dictionary) -> void:
 	var y0 := floor_surface_y(f)
-	var stacks := {}   # 겹 묶음 key -> Array[Destructible] (같은 자리의 겹끼리 공유)
-	for piece in ceiling_layout():
+	if i < _ceiling_layout.size():
+		var piece: Dictionary = _ceiling_layout[i]
 		var r: Rect2 = piece["rect"]
 		var c := r.get_center()
 		var y := y0 + Balance.CEILING_HEIGHT + (float(piece["y0"]) + float(piece["y1"])) * 0.5
 		_add_piece(f, piece, Vector3(c.x, y, c.y),
 			Vector3(r.size.x, float(piece["y1"]) - float(piece["y0"]), r.size.y), Vector3.DOWN, stacks)
-	for entry in wall_layout():
-		var along: float = entry["len"]
-		var thick: float = entry["thick"]
-		var on_x: bool = entry["on_x"]
-		var h: float = entry["y1"] - entry["y0"]
-		var c: Vector2 = entry["center"]
-		var axis: Vector2 = entry["axis"]
-		var box := Vector3(along, h, thick) if on_x else Vector3(thick, h, along)
-		var piece := _add_piece(f, entry, Vector3(c.x, y0 + (entry["y0"] + entry["y1"]) * 0.5, c.y), box,
-			Vector3(axis.x, 0.0, axis.y), stacks)
-		if piece != null:
-			InteriorDressing.dress_wall_piece(piece, entry)
+		return
+	var entry: Dictionary = _wall_layout[i - _ceiling_layout.size()]
+	var along: float = entry["len"]
+	var thick: float = entry["thick"]
+	var on_x: bool = entry["on_x"]
+	var h: float = entry["y1"] - entry["y0"]
+	var c2: Vector2 = entry["center"]
+	var axis: Vector2 = entry["axis"]
+	var box := Vector3(along, h, thick) if on_x else Vector3(thick, h, along)
+	var wall := _add_piece(f, entry, Vector3(c2.x, y0 + (entry["y0"] + entry["y1"]) * 0.5, c2.y), box,
+		Vector3(axis.x, 0.0, axis.y), stacks)
+	if wall != null:
+		InteriorDressing.dress_wall_piece(wall, entry)
 
 
 ## 천장 슬래브 조각 목록 (층과 무관한 평면 정보, 건물 좌표). key = "세대_c_사각형_x_z_겹" (조각 id 접미사).
@@ -435,7 +514,7 @@ func _spawn_lore(f: int) -> void:
 # ---------------------------------------------------------------- 파괴 처리
 func _on_piece_broken(piece: Destructible, with_drops: bool) -> void:
 	var f := piece.floor_index
-	_alive[f].erase(piece)
+	(_alive.get(f, []) as Array).erase(piece)
 	if f == GameState.current_floor:
 		GameState.mark_destroyed(piece.piece_id, piece.material_id)
 	var demo: float = Balance.DEMOLITION_PER_PIECE.get(piece.material_id, 1.0) * piece.share
@@ -477,6 +556,9 @@ func _check_floor_clear(f: int) -> void:
 		Fx.debris(_fx_parent(), piece.global_position, MAT_COLORS[piece.material_id], 6)
 		piece.break_piece(false)
 	_collapsing = false
+	# 철거한 층은 조각 목록에서도 지운다 (built_floors 에 남지 않게)
+	_alive.erase(f)
+	_totals.erase(f)
 	for item in _lore.get(f, []):
 		item.queue_free()
 	_lore.erase(f)

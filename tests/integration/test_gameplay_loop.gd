@@ -509,8 +509,22 @@ func test_10_clearing_floor_descends() -> void:
 	assert_eq(_main.building.alive_count(_top), 0, "잔여 조각 붕괴")
 	assert_gt(GameState.demolition_total, 0.0, "철거량 누적")
 	assert_true(GameState.destroyed_ids.is_empty(), "새 층 파괴 기록 초기화")
-	assert_has(_main.building.built_floors(), _top - 2, "한 층 내려가면 다음 아래층을 조각으로 생성")
-	assert_almost_eq(_main.building.shell_height(), Building.floor_surface_y(_top - 2), 0.001, "외피가 한 층 낮아짐")
+	var b: Building = _main.building
+	assert_has(b.built_floors(), _top - 1, "내려선 층은 이미 조각으로 있음")
+	assert_true(b.alive_count(_top - 1) > 0)
+	assert_does_not_have(b.built_floors(), _top, "철거한 층은 목록에서도 빠짐")
+	# 그 아래층은 여러 프레임에 나눠 만든다. 다 만들기 전에는 외피를 낮추지 않는다 (밖에서 빈틈이 보이지 않게)
+	assert_true(b.is_streaming(), "다음 아래층을 나눠 만드는 중")
+	assert_almost_eq(b.shell_height(), Building.floor_surface_y(_top - 1), 0.001, "만드는 동안 외피는 그대로")
+	var frames := 0
+	while b.is_streaming() and frames < 600:
+		await wait_process_frames(1)
+		frames += 1
+	assert_false(b.is_streaming(), "나눠 만들기 완료 (%d프레임)" % frames)
+	assert_gt(frames, 1, "한 프레임에 몰아 만들지 않음")
+	assert_eq(b.built_floors(), [_top - 2, _top - 1], "조각은 현재 층 + 아래층만")
+	assert_eq(b.alive_count(_top - 2), Building.ceiling_layout().size() + Building.wall_layout().size(), "아래층 조각을 모두 만듦")
+	assert_almost_eq(b.shell_height(), Building.floor_surface_y(_top - 2), 0.001, "완성 후 외피가 한 층 낮아짐")
 	assert_almost_eq(_main.player.global_position.y, Building.floor_surface_y(_top - 1), 0.5, "새 작업층 계단홀로 이동")
 	assert_eq(_main.building.core.top_floor(), _top - 1, "코어도 한 층 낮아짐")
 	assert_eq(_main.building.core.elevator.stops(), [0, _top - 1] as Array[int], "엘리베이터 정지층 갱신")
