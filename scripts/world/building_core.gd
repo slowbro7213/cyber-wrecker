@@ -5,10 +5,22 @@ extends Node3D
 ## - 작업층에는 지붕(임시 덮개)을 씌운다. 하루 시작 시 플레이어는 작업층 엘리베이터 앞(hall_spawn())으로 바로 온다.
 ## - 작업층 외곽선을 따라 보이지 않는 벽(Boundary)을 둔다: 벽·창이 뚫려도 건물 밖으로 나가거나 떨어질 수 없다.
 ## - 계단은 반 층마다 꺾이는 2단 경사로(충돌) + 계단 모양(시각, MultiMesh). CharacterBody3D 는 단차를 못 오르기 때문이다.
+## - 계단은 막아 둔다 (사용자 결정: 층 이동은 엘리베이터로만). 층마다 층 참을 뺀 계단 구간 전체(stair_block_volume)를
+##   보이지 않는 상자로 채워, 층 참 쪽이든 주변 벽을 부순 틈이든 계단 안으로 들어가지 못하게 한다.
+##   상자 둘레 구역(stair_block_zone)에 플레이어가 들어오고 나가면
+##   EventBus.stair_block_changed 를 낸다 (HUD 가 로비/작업층 문구를 띄운다).
 ## 평면 데이터는 BuildingPlanDB (배율이 적용된 함수만 쓴다). 노드 원점 = 건물 로컬 원점.
 
 ## 작업층 외곽 보이지 않는 벽 높이 (바닥 아래 0.5m 부터)
 const BOUNDARY_HEIGHT := 6.0
+## 계단 막이 상자 높이 (층 바닥부터, 작업층 임시 지붕보다 높다)
+const STAIR_BLOCK_HEIGHT := 3.0
+## 계단 막이 상자를 둘레 벽 중심선에서 들이는 거리 (벽 두께 절반 + 여유). 계단실 쪽 벽 겹을 조준할 수 있게 벽과 겹치지 않는다
+const STAIR_BLOCK_INSET := Balance.WALL_THICKNESS * 0.5 + 0.05
+## 안내 구역: 층 참 쪽으로 STAIR_BLOCK_ZONE_DEPTH, 나머지 둘레로 STAIR_BLOCK_ZONE_MARGIN 만큼 상자보다 넓다.
+## 둘레 여유는 STAIR_BLOCK_INSET 보다 작게 두어, 벽이 멀쩡하면 옆 세대·홀에서는 구역에 닿지 않는다
+const STAIR_BLOCK_ZONE_DEPTH := 0.8
+const STAIR_BLOCK_ZONE_MARGIN := 0.2
 
 var elevator: Elevator
 
@@ -72,6 +84,25 @@ static func floor_y(f: int) -> float:
 	return f * Balance.FLOOR_HEIGHT
 
 
+## 계단 막이 벽이 서는 z (층 참 북쪽 끝 = 오르는 계단·내려가는 계단이 시작하는 곳, 건물 로컬)
+static func stair_block_z() -> float:
+	return BuildingPlanDB.stair().end.y - BuildingPlanDB.stair_landing_depth()
+
+
+## 계단 막이 상자 (xz 평면, 건물 로컬): 층 참을 뺀 계단 구간(경사로 + 중간 참), 둘레 벽에서 STAIR_BLOCK_INSET 만큼 안쪽
+static func stair_block_volume() -> Rect2:
+	var s := BuildingPlanDB.stair()
+	var i := STAIR_BLOCK_INSET
+	return Rect2(s.position.x + i, s.position.y + i, s.size.x - i * 2.0, stair_block_z() - s.position.y - i)
+
+
+## 계단 막이 안내 구역 (xz 평면, 건물 로컬): 상자 + 둘레 여유 + 층 참 쪽 STAIR_BLOCK_ZONE_DEPTH
+static func stair_block_zone() -> Rect2:
+	var v := stair_block_volume().grow(STAIR_BLOCK_ZONE_MARGIN)
+	v.size.y = stair_block_z() + STAIR_BLOCK_ZONE_DEPTH - v.position.y
+	return v
+
+
 ## 계단 경사로 [칸 x0, x1, 시작 z, 끝 z, 시작 높이(층 기준), 끝 높이] — 층 f 에서 f+1 로
 static func flights() -> Array:
 	var s := BuildingPlanDB.stair()
@@ -112,6 +143,7 @@ func _build_floor(f: int) -> void:
 		_slab(body, Rect2(stair.position.x, stair.position.y, stair.size.x, d), y + Balance.FLOOR_HEIGHT * 0.5 - t)
 		for fl: Array in flights():
 			_ramp(body, fl, y)
+	_stair_block(body, f)
 	if f == _top:
 		# 작업층 지붕 (위층이 철거된 자리의 임시 덮개)
 		var roof_y := y + Balance.CEILING_HEIGHT
@@ -171,6 +203,30 @@ func _opening_active(when: String, f: int) -> bool:
 		"stops":
 			return f == 0 or f == _top
 	return true
+
+
+## 계단 막이: 계단 구간을 채우는 보이지 않는 상자(이 층 몸체, WORLD) + 둘레 안내 구역(Area3D, 플레이어 감지)
+func _stair_block(body: StaticBody3D, f: int) -> void:
+	var v := stair_block_volume()
+	var y := floor_y(f)
+	var h := STAIR_BLOCK_HEIGHT
+	StaticGeo.add_box(body, Transform3D(Basis.IDENTITY, Vector3(v.get_center().x, y + h * 0.5, v.get_center().y)),
+		Vector3(v.size.x, h, v.size.y), null)
+	var zone := Area3D.new()
+	zone.name = "StairBlockZone"
+	zone.collision_layer = 0
+	zone.collision_mask = Layers.PLAYER
+	zone.monitorable = false
+	var r := stair_block_zone()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(r.size.x, 2.0, r.size.y)
+	var col := CollisionShape3D.new()
+	col.shape = shape
+	zone.add_child(col)
+	body.add_child(zone)
+	zone.position = Vector3(r.get_center().x, y + 1.0, r.get_center().y)
+	zone.body_entered.connect(func(_b: Node3D) -> void: EventBus.stair_block_changed.emit(f, true))
+	zone.body_exited.connect(func(_b: Node3D) -> void: EventBus.stair_block_changed.emit(f, false))
 
 
 ## 경사로: 윗면이 (z0, y0) → (z1, y1) 을 지나는 판 (계단 밑판). 단 모양은 _rebuild_steps 가 위에 얹는다.

@@ -15,6 +15,7 @@ signal piece_destroyed(piece: Node, with_drops: bool)
 signal floor_cleared(floor_index: int)
 signal weak_spot_revealed(piece: Node)  # 조각에 약점이 처음 나타남 (이동은 해당 없음)
 signal building_demolished
+signal stair_block_changed(floor_index: int, inside: bool)   # 플레이어가 계단 막이 앞 구역에 들어옴/나감
 signal leftover_reveal_changed(active: bool)   # 남은 잔해 안내(하이라이트 + 문구)가 켜짐/꺼짐
 
 # 흐름/UI

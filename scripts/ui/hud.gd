@@ -1,7 +1,7 @@
 class_name Hud
 extends CanvasLayer
 ## 인게임 HUD: 에너지, 자원, 층/철거 진행, 영감 카드 진행, 부관 로그, 상호작용 프롬프트,
-## 처음 한 번만 뜨는 힌트(HintDB), 오버클럭 발동 문구, 남은 잔해 안내 문구, 좌상단 [상태] 버튼(캠프에서만 보임, 누르면 status_requested).
+## 처음 한 번만 뜨는 힌트(HintDB), 오버클럭 발동 문구, 남은 잔해 안내 문구, 계단 막이 문구, 좌상단 [상태] 버튼(캠프에서만 보임, 누르면 status_requested).
 
 signal status_requested
 
@@ -11,6 +11,8 @@ const LOG_WIDTH := 340.0  # 하단 중앙 에너지 바(420px)와 겹치지 않�
 const OVERCLOCK_TEXT := "오버클럭 발동!!"
 const OVERCLOCK_TEXT_SECONDS := 1.5  # 문구 유지 시간 (이후 0.5초 동안 사라짐)
 const LEFTOVER_TEXT := "남은 잔해까지 마무리하세요!"
+const STAIR_LOBBY_TEXT := "엘리베이터로 이동하세요"     # 로비(1층) 계단 앞
+const STAIR_WORK_TEXT := "현재 층에서 작업하세요"       # 그 밖의 층 계단 앞
 
 var player: Player
 var building: Building
@@ -30,6 +32,7 @@ var _first_hint_tween: Tween
 var _overclock_label: Label
 var _overclock_tween: Tween
 var _leftover_label: Label
+var _stair_label: Label
 var _log_box: VBoxContainer
 
 
@@ -123,6 +126,15 @@ func _ready() -> void:
 
 	EventBus.weak_spot_revealed.connect(_on_weak_spot_revealed)
 	EventBus.leftover_reveal_changed.connect(_on_leftover_reveal_changed)
+
+	# 계단 막이 안내 (BuildingCore): 화면 중상단, 계단 앞 구역에 있는 동안
+	_stair_label = UiKit.label("", 28, Color(1, 0.75, 0.2))
+	_stair_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_stair_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_stair_label.visible = false
+	_root.add_child(_stair_label)
+	_stair_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 265)
+	EventBus.stair_block_changed.connect(_on_stair_block_changed)
 	EventBus.overclock_started.connect(_on_overclock_started)
 
 
@@ -190,6 +202,11 @@ func is_leftover_text_visible() -> bool:
 	return _leftover_label.visible
 
 
+## 계단 막이 안내 문구 (보이지 않으면 "")
+func stair_text() -> String:
+	return _stair_label.text if _stair_label.visible else ""
+
+
 func _process(_delta: float) -> void:
 	if not visible:
 		return
@@ -221,6 +238,11 @@ func _process(_delta: float) -> void:
 		prompt = player.nearby_interactable.prompt_text()
 	_prompt_label.text = prompt
 	_hint_label.text = hint_text
+
+
+func _on_stair_block_changed(floor_index: int, inside: bool) -> void:
+	_stair_label.text = STAIR_LOBBY_TEXT if floor_index == 0 else STAIR_WORK_TEXT
+	_stair_label.visible = inside
 
 
 func _on_leftover_reveal_changed(active: bool) -> void:

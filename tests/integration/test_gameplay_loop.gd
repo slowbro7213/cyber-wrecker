@@ -129,19 +129,24 @@ func test_04c_status_popup_from_hud_button_in_camp() -> void:
 	assert_false(_main.status_popup.is_open(), "Esc → 닫힘")
 
 
-func test_05a_stairs_climb() -> void:
-	# 계단실 1층 참에서 북쪽(첫 계단)으로 걸어 올라간다 (경사로 충돌 + 실제 이동 입력)
+func test_05a_stairs_blocked_in_lobby() -> void:
+	# 계단실 1층 참에서 북쪽(첫 계단)으로 걸어가도 계단 앞 보이지 않는 벽에 막힌다 + 로비 문구
 	var s := BuildingPlanDB.stair()
-	var start := Vector3((BuildingPlanDB.stair_split_x() + s.end.x) * 0.5, 0.2, s.end.y - 0.6)
+	var start := Vector3((BuildingPlanDB.stair_split_x() + s.end.x) * 0.5, 0.2, s.end.y - 0.3)
 	_main.player.teleport(start)
 	_main.player.rotation = Vector3.ZERO
 	await wait_physics_frames(3)
 	Input.action_press("move_forward")
-	await wait_seconds(0.6)
+	await wait_seconds(0.8)
 	Input.action_release("move_forward")
 	await wait_physics_frames(3)
-	assert_gt(_main.player.global_position.y, 0.6, "계단을 올라감 (y=%.2f)" % _main.player.global_position.y)
-	assert_eq(_main.state, _main.State.CAMP, "계단 이동은 작업 시작 아님")
+	assert_lt(_main.player.global_position.y, 0.3, "계단을 오르지 못함 (y=%.2f)" % _main.player.global_position.y)
+	assert_gt(_main.player.global_position.z, BuildingCore.stair_block_z(), "계단 앞에서 멈춤")
+	assert_eq(_main.hud.stair_text(), Hud.STAIR_LOBBY_TEXT, "로비: \"엘리베이터로 이동하세요\"")
+	assert_eq(_main.state, _main.State.CAMP, "계단 쪽 이동은 작업 시작 아님")
+	_main.player.teleport(start + Vector3(0, 0, 2.0))   # 구역 밖
+	await wait_physics_frames(5)
+	assert_eq(_main.hud.stair_text(), "", "구역을 벗어나면 문구가 사라짐")
 
 
 func test_05b_elevator_carries_player() -> void:
@@ -191,6 +196,56 @@ func test_05c_lobby_elevator_starts_day_at_top_floor_elevator() -> void:
 	assert_false(_main.hud.is_status_button_visible(), "아파트 안(작업 중)에서는 [상태] 버튼 숨김")
 	_main.open_status_popup()
 	assert_false(_main.status_popup.is_open(), "작업 중에는 상태 팝업이 열리지 않음")
+
+
+func test_05d_stairs_blocked_on_work_floor() -> void:
+	# 작업층 층 참에서 계단 쪽(내려가는 계단)으로 가도 막힌다 + 작업층 문구
+	var s := BuildingPlanDB.stair()
+	var y := Building.floor_surface_y(_top)
+	var start := Vector3((s.position.x + BuildingPlanDB.stair_split_x()) * 0.5, y + 0.2, s.end.y - 0.3)
+	_main.player.teleport(start)
+	_main.player.rotation = Vector3.ZERO
+	await wait_physics_frames(3)
+	Input.action_press("move_forward")
+	await wait_seconds(0.8)
+	Input.action_release("move_forward")
+	await wait_physics_frames(3)
+	assert_gt(_main.player.global_position.y, y - 0.3, "계단으로 내려가지 못함")
+	assert_gt(_main.player.global_position.z, BuildingCore.stair_block_z(), "계단 앞에서 멈춤")
+	assert_eq(_main.hud.stair_text(), Hud.STAIR_WORK_TEXT, "작업층: \"현재 층에서 작업하세요\"")
+	_main.player.teleport(_main.building.floor_spawn(_top))
+	await wait_physics_frames(5)
+	assert_eq(_main.hud.stair_text(), "")
+
+
+func test_05e_stairs_blocked_through_broken_side_wall() -> void:
+	# 작업층에서 계단실을 감싸는 세대 벽(동쪽)을 부숴도 그 틈으로 계단에 들어가지 못한다
+	var s := BuildingPlanDB.stair()
+	var v := BuildingCore.stair_block_volume()
+	var y := Building.floor_surface_y(_top)
+	var broke := 0
+	for p: Destructible in _main.building.alive_pieces(_top):
+		var pos := p.global_position
+		if absf(pos.x - s.end.x) < 0.3 and pos.z > s.position.y and pos.z < BuildingCore.stair_block_z() \
+				and pos.y < y + Balance.CEILING_HEIGHT:
+			p.break_piece(false)
+			broke += 1
+	assert_gt(broke, 0, "계단실 동쪽 벽 조각을 부숨")
+	var start := Vector3(s.end.x + 0.8, y + 0.2, v.get_center().y)
+	_main.player.teleport(start)
+	_main.player.rotation = Vector3(0, PI * 0.5, 0)   # 서쪽(계단 쪽)을 본다
+	await wait_physics_frames(3)
+	Input.action_press("move_forward")
+	await wait_seconds(0.8)
+	Input.action_release("move_forward")
+	await wait_physics_frames(3)
+	assert_gt(_main.player.global_position.x, v.end.x, "부서진 벽 틈으로도 계단에 못 들어감 (x=%.2f)" % _main.player.global_position.x)
+	assert_gt(_main.player.global_position.y, y - 0.3, "계단으로 떨어지지 않음")
+	assert_eq(_main.hud.stair_text(), Hud.STAIR_WORK_TEXT, "옆으로 다가가도 작업층 문구")
+	_main.player.teleport(_main.building.floor_spawn(_top))
+	_main.player.rotation = Vector3(0, PI, 0)
+	await wait_physics_frames(5)
+	assert_eq(_main.hud.stair_text(), "")
 
 
 func test_06_aiming_ceiling_auto_attacks() -> void:
