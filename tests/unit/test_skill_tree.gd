@@ -288,6 +288,27 @@ func test_pierce_skills() -> void:
 	assert_almost_eq(s.get_value("shockwave_pierce_ratio"), 0.15, 0.0001, "충격파 관통 +15%")
 
 
+func test_pierce_upper_chains() -> void:
+	var chains := [
+		["pierce_ratio", 7, ["resonant_pierce", "harmonic_pierce", "deep_resonance_drive"], 0.25],
+		["shockwave_pierce_ratio", 9, ["piercing_shockwave", "focused_pierce_wave", "singularity_pierce_wave"], 0.40],
+	]
+	for c: Array in chains:
+		var stat: String = c[0]
+		var ids: Array = c[2]
+		var s := StatBlock.new()
+		var prev := 0.0
+		for i in ids.size():
+			assert_eq(SkillTreeDB.level_of(ids[i]), int(c[1]) + i, "%s 레벨" % ids[i])
+			if i > 0:
+				assert_eq(SkillTreeDB.parents_of(ids[i]), [ids[i - 1]] as Array[String], "%s 선행" % ids[i])
+			s.add_modifiers(SkillTreeDB.get_node_def(ids[i])["mods"])
+			s.recompute()
+			assert_gt(s.get_value(stat), prev, "레벨이 오를수록 %s 증가" % stat)
+			prev = s.get_value(stat)
+		assert_almost_eq(prev, float(c[3]), 0.0001, "%s 합계" % stat)
+
+
 func test_omni_reclaim_raises_all_drop_chances() -> void:
 	assert_eq(SkillTreeDB.level_of("omni_reclaim"), 12)
 	assert_eq(SkillTreeDB.parents_of("omni_reclaim"), ["stride_overdrive", "polymer_catalyst"] as Array[String])

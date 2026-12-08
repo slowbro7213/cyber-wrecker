@@ -7,7 +7,7 @@ extends RefCounted
 ## - 각 노드는 1회 습득, 비용은 철거 경험치(demolition_xp). 효과(mods)는 노드마다 독립이다 (부모 효과를 물려받지 않음).
 ## - desc 는 툴팁에 보이는 짧은 설명, 상세 능력치는 mods 에서 만든다.
 ## - unlocks(선택): 습득하면 열리는 기능 id (FEATURE_*). 표시 문구는 FEATURE_LABELS.
-## TODO(기획): Level 11~12 는 약점·행운 계열과 일부 공격/이동 속도 노드만 있다. 다른 계열의 Level 11~12 는 미정 (UI 에는 잠긴 빈 칸으로 표시).
+## TODO(기획): Level 11~12 는 약점·행운 계열, 충격파 관통(L11), 일부 공격/이동 속도 노드만 있다. 다른 계열의 Level 11~12 는 미정 (UI 에는 잠긴 빈 칸으로 표시).
 ## 에너지 계열(최대 에너지): 보조 배터리 셀(L2) → 고밀도 셀 팩(L3) → 전고체 전지(L4) → 슈퍼커패시터 뱅크(L5) → 마이크로 융합 셀(L6).
 ## 절전 계열(초당 에너지 소모 감소): 보조 배터리 셀(L2) → 저전력 회로(L3) → 폐열 회수 회로(L4) → 적응형 전력 관리(L5).
 ## 타격 절전 계열(공격당 에너지 감소): 반동 회수(L5, 선행 폐열 회수 회로 + 충격파 확산) → L6 → L7 → L8.
@@ -36,7 +36,8 @@ extends RefCounted
 ## 일격(execute_chance, 피해량 무관 즉시 파괴): 특이점 일격(L8, 선행 역장 축전 코일 + 융합 각부 구동기, 3%)
 ##   → 임계 파단 연산(L9, +2%p) → 구조 소멸 타격(L10, +3%p).
 ## 관통(맞은 겹 뒤 겹에 피해, 규칙은 Combat.pierce_ratio): 관통 공명 타격(L7, 선행 출력 증폭 헤드 + 자기 공명 탐지, 바로 뒤 겹 10%)
-##   / 역장 관통파(L9, 선행 특이점 일격, 충격파가 맞힌 겹 바로 뒤 겹에 충격파 피해 15%).
+##   → 고조파 관통(L8, +5%p) → 심층 공명 구동(L9, +10%p).
+##   역장 관통파(L9, 선행 특이점 일격, 충격파가 맞힌 겹 바로 뒤 겹에 충격파 피해 15%) → 집속 관통파(L10, +10%p) → 특이점 관통파(L11, +15%p).
 ## 만물 회수 프로토콜(L12, 선행 과급 보행 프로토콜 + 고분자 회수 촉매, 둘 다 L10): 모든 자원 드랍 확률 +5%p.
 ## 광역 연타 알고리즘(L10, 선행 타격 스케줄러 + 하중 경로 타격): 공격 속도 + 공격 반경.
 ## 수거 신호 증폭기(L3, 선행 수거 센서): 자원 습득 반경 +1.5m.
@@ -284,6 +285,9 @@ const LEVELS := [
 				"cost": 1200,
 				"desc": "축전 코일에 모은 역장과 융합 구동기의 출력을 한 점에 몰아 넣는다. 피해량과 상관없이 3% 확률로 조각을 일격에 부순다.",
 				"mods": {"add": {"execute_chance": 0.03}}},
+			{"id": "harmonic_pierce", "name": "고조파 관통", "parents": ["resonant_pierce"], "cost": 1200,
+				"desc": "공명 주파수에 고조파를 겹쳐 뒤 겹까지 전해지는 진동을 키운다. 바로 뒤 겹에 들어가는 관통 피해가 타격 피해의 5%만큼 늘어난다.",
+				"mods": {"add": {"pierce_ratio": 0.05}}},
 		],
 	},
 	{   # Level 9
@@ -335,6 +339,9 @@ const LEVELS := [
 			{"id": "piercing_shockwave", "name": "역장 관통파", "parents": ["singularity_strike"], "cost": 1600,
 				"desc": "특이점에 모은 역장을 충격파에 실어 표면 한 겹 너머까지 밀어 넣는다. 충격파가 맞힌 겹 바로 뒤 겹에도 충격파 피해의 15%가 들어간다.",
 				"mods": {"add": {"shockwave_pierce_ratio": 0.15}}},
+			{"id": "deep_resonance_drive", "name": "심층 공명 구동", "parents": ["harmonic_pierce"], "cost": 1600,
+				"desc": "겹 사이 공극을 공명 공동으로 써서 타격 에너지를 뒤 겹으로 몰아 보낸다. 바로 뒤 겹에 들어가는 관통 피해가 타격 피해의 10%만큼 늘어난다.",
+				"mods": {"add": {"pierce_ratio": 0.10}}},
 		],
 	},
 	{   # Level 10
@@ -381,6 +388,9 @@ const LEVELS := [
 			{"id": "lunge_predictor", "name": "도약 타격 예측", "parents": ["quantum_timing", "fusion_leg_drive"], "cost": 2200,
 				"desc": "양자 타이밍 코어로 다음 타격 순간을 읽고, 융합 구동기로 그 순간에 맞춰 몸을 내민다. 공격 사거리가 늘어난다.",
 				"mods": {"add": {"attack_range": 1.0}}},
+			{"id": "focused_pierce_wave", "name": "집속 관통파", "parents": ["piercing_shockwave"], "cost": 2200,
+				"desc": "관통파의 위상을 한 점으로 모아 표면 겹 너머로 더 깊이 박아 넣는다. 충격파 관통 피해가 충격파 피해의 10%만큼 늘어난다.",
+				"mods": {"add": {"shockwave_pierce_ratio": 0.10}}},
 		],
 	},
 	{   # Level 11
@@ -417,6 +427,9 @@ const LEVELS := [
 			{"id": "field_extended_head", "name": "역장 연장 해머", "parents": ["sweep_barrage"], "cost": 3000,
 				"desc": "해머 머리 앞에 역장 날을 길게 세운다. 손이 닿지 않는 곳까지 해머가 닿는다. 공격 사거리가 늘어난다.",
 				"mods": {"add": {"attack_range": 1.0}}},
+			{"id": "singularity_pierce_wave", "name": "특이점 관통파", "parents": ["focused_pierce_wave"], "cost": 3000,
+				"desc": "충격파 안에 작은 특이점을 실어 보내, 표면 겹이 버티는 동안에도 뒤 겹을 먼저 무너뜨린다. 충격파 관통 피해가 충격파 피해의 15%만큼 늘어난다.",
+				"mods": {"add": {"shockwave_pierce_ratio": 0.15}}},
 		],
 	},
 	{   # Level 12
