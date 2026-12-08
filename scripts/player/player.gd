@@ -49,9 +49,9 @@ func _ready() -> void:
 	head.add_child(camera)
 	# 로봇 헤드램프 (건물 내부 조명)
 	headlamp = SpotLight3D.new()
-	headlamp.spot_range = 14.0
+	headlamp.spot_range = 10.0
 	headlamp.spot_angle = 50.0
-	headlamp.light_energy = 2.0
+	headlamp.light_energy = 0.6
 	headlamp.light_color = Color(1.0, 0.95, 0.85)
 	headlamp.visible = false
 	camera.add_child(headlamp)

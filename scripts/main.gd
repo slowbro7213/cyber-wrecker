@@ -33,6 +33,7 @@ var card_picker: CardPicker
 var popup: TextPopup
 var day_report: DayReportPopup
 var pause_menu: PauseMenu
+var lighting: LightingRig
 
 var _low_energy_warned := false
 var _day_end_line := ""   # 하루 종료 부관 한마디 (결과 팝업·캠프 결산에 같이 씀)
@@ -151,6 +152,7 @@ func _enter_camp(summary: String) -> void:
 	player.rotation = Vector3.ZERO
 	player.head.rotation = Vector3.ZERO
 	player.set_active(true, false)
+	lighting.set_indoor(false)
 	hud.visible = true
 	hud.set_status_button_visible(true)
 	hud.hint_text = "좌클릭: AI 부관 · 제조기   ·   Tab: 상태   ·   로비 엘리베이터 앞(노란 표시): 작업 개시"
@@ -212,6 +214,7 @@ func _start_work() -> void:
 	hud.set_status_button_visible(false)
 	_arrive_at_work_floor()
 	player.set_active(true, true)
+	lighting.set_indoor(true)
 	_say("day_start")
 	_say("enter_building")
 
@@ -401,27 +404,8 @@ func _setup_input() -> void:
 
 # ================================================================ 월드 조립
 func _build_environment() -> void:
-	var env := Environment.new()
-	env.background_mode = Environment.BG_SKY
-	var sky := Sky.new()
-	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.35, 0.45, 0.6)
-	sky_mat.sky_horizon_color = Color(0.75, 0.7, 0.62)
-	sky_mat.ground_horizon_color = Color(0.5, 0.48, 0.45)
-	sky.sky_material = sky_mat
-	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.8
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	var we := WorldEnvironment.new()
-	we.environment = env
-	add_child(we)
-
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-50, -35, 0)
-	sun.light_energy = 1.1
-	sun.shadow_enabled = true
-	add_child(sun)
+	lighting = LightingRig.new()
+	add_child(lighting)
 
 
 func _build_site() -> void:

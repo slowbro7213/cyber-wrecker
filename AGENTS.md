@@ -77,7 +77,7 @@
 autoload/      EventBus(시그널 허브), GameState(영속 상태·규칙·저장)  ← 로드 순서: EventBus → GameState
 scripts/core/  Balance(수치), StatBlock(스탯 계산), Combat(피해/드랍), Overclock(오버클럭 발동 규칙)  ← 순수 로직, 노드 비의존
 scripts/data/  *DB — 정적 데이터 정의 (무기/스킬/카드/상점/기록물/대사/힌트/엔딩/동 평면 BuildingPlanDB/세대 평면 UnitPlanDB/조각 키트 메쉬 InteriorModelDB)
-scripts/world/ Building, BuildingCore, Elevator, ClickPanel, StaticGeo, Destructible, SurfaceMaterials, InteriorDressing, Pickup, LoreItem, Fx, AdjutantNpc, Fabricator
+scripts/world/ Building, BuildingCore, Elevator, LightingRig, ClickPanel, StaticGeo, Destructible, SurfaceMaterials, InteriorDressing, Pickup, LoreItem, Fx, AdjutantNpc, Fabricator
 scripts/player/Player, AttackController, DroneController, OverclockController
 scripts/ui/    Hud, Crosshair, CampMenu, StatusPopup, ItemCard, SkillTreeView, SkillTreeGraph, SkillTooltip, WeaponCraftMenu, DayReportPopup, CardPicker, TextPopup, UiKit
 scripts/main.gd 하루 사이클 상태 머신 + 씬 조립
@@ -239,6 +239,7 @@ _private 메서드
 | 일시정지 중 UI가 반응하지 않음 | 모달 UI는 `process_mode = PROCESS_MODE_ALWAYS`로 둔다. `main`은 PAUSABLE이어야 에너지가 멈춘다. |
 | 파괴 처리 중 재귀/중복 | `Destructible.break_piece`는 `_is_broken` 가드가 있다. 층 붕괴 중에는 `Building._collapsing` 가드로 재진입을 막는다. |
 | 시그널 콜스택 안에서 씬 전환이나 모달을 열 때 문제 | `call_deferred`로 미룬다 (`_show_ending`, `_try_show_cards`). |
+| 실행 중 `ambient_light_energy`를 바꿔도 밝기가 그대로 | GL Compatibility에서 하늘 환경광(`AMBIENT_SOURCE_SKY`)은 처음 그릴 때 세기가 굳는다. 실행 중에 바꿀 환경광은 단색(`AMBIENT_SOURCE_COLOR`)을 쓴다 (`LightingRig`). |
 | 테스트가 실제 세이브/설정을 덮어씀 | GUT pre-run 훅(`tests/hooks/pre_run.gd`)이 `GameState.save_path`와 `GameSettings.path`를 테스트 경로로 바꾸고, post-run 훅이 지운다. 훅을 거치지 않는 실행 경로를 만들지 않는다. |
 | GUT 테스트가 일시정지 중 멈춤 | GUT의 `wait_seconds()`는 `_physics_process` 기반이라 `get_tree().paused` 동안 진행되지 않는다. 일시정지 구간에서는 `get_tree().create_timer(t).timeout`(process_always)으로 기다린다. `wait_process_frames`/`wait_physics_frames`는 트리 시그널 기반이라 괜찮다. |
 | 통합 테스트 순서 | `tests/integration/test_gameplay_loop.gd`는 main 씬 하나를 공유하는 순서 의존 흐름이다 (GUT는 선언 순서대로 실행). 단계를 추가할 때 번호 순서를 지키고, `after_each`에서 일시정지를 해제한다. |
