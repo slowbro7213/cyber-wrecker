@@ -104,6 +104,41 @@ func test_shop_items_belong_to_sub_tabs() -> void:
 	assert_eq(total, ShopDB.ORDER.size(), "모든 청구 항목이 서브탭 하나에 속함")
 	for id: String in ShopDB.ORDER:
 		assert_true(ShopDB.TABS.has(ShopDB.get_item(id)["tab"]), "%s 의 tab 이 TABS 에 있음" % id)
-	assert_eq(ShopDB.items_in_tab("equipment"), ["auto_collector", "demolition_drone", "cutter_drone"] as Array[String])
+	assert_eq(ShopDB.items_in_tab("equipment"), ["auto_collector", "demolition_drone", "cutter_drone", "radar_drone",
+		"robot_dog", "robot_dog_damage", "robot_dog_speed", "robot_dog_range"] as Array[String])
 	assert_eq(ShopDB.items_in_tab("module"), ["battery_pack", "weapon_reinforce", "magnet_module"] as Array[String])
 	assert_true(ShopDB.items_in_tab("device").is_empty(), "장치 탭은 아직 비어 있음")
+
+
+func test_robot_dog_upgrades_require_robot_dog() -> void:
+	GameState.add_resource(Res.AGGREGATE, 100000)
+	for id: String in ["robot_dog_damage", "robot_dog_speed", "robot_dog_range"]:
+		assert_eq(ShopDB.required_item(id), "robot_dog", "%s 선행 = 로봇개" % id)
+		assert_false(GameState.is_item_unlocked(id), "로봇개 없으면 잠김")
+		assert_false(GameState.buy_item(id), "로봇개 없이 강화 청구 불가")
+	assert_true(GameState.is_item_unlocked("robot_dog"), "선행이 없으면 열려 있음")
+	assert_true(GameState.buy_item("robot_dog"))
+	assert_eq(GameState.stat("robot_dog_count"), 1.0)
+	var dmg := GameState.stat("robot_dog_damage_ratio")
+	var speed := GameState.stat("robot_dog_speed")
+	var reach := GameState.stat("robot_dog_range")
+	assert_true(GameState.buy_item("robot_dog_damage"), "로봇개 청구 후 강화 가능")
+	assert_true(GameState.buy_item("robot_dog_speed"))
+	assert_true(GameState.buy_item("robot_dog_range"))
+	assert_gt(GameState.stat("robot_dog_damage_ratio"), dmg, "피해 강화")
+	assert_gt(GameState.stat("robot_dog_speed"), speed, "이동 속도 강화")
+	assert_gt(GameState.stat("robot_dog_range"), reach, "사거리 강화")
+
+
+func test_shop_requires_points_to_real_items() -> void:
+	for id: String in ShopDB.ORDER:
+		var req := ShopDB.required_item(id)
+		if not req.is_empty():
+			assert_true(ShopDB.ITEMS.has(req), "%s.requires = %s 유효" % [id, req])
+			assert_ne(req, id, "자기 자신을 요구하지 않음")
+
+
+func test_robot_dog_base_range_reaches_ceiling() -> void:
+	# 바닥에 선 로봇개 머리에서 천장 아랫면까지 닿아야 천장도 때린다
+	var ceiling_bottom := Balance.CEILING_HEIGHT - Balance.SLAB_THICKNESS * 0.5
+	assert_gte(Balance.BASE_STATS["robot_dog_range"] + RobotDog.EYE_HEIGHT, ceiling_bottom, "기본 사거리로 천장에 닿음")

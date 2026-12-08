@@ -62,6 +62,8 @@
   - 골재·철근(일반): 아이템, 에너지 충전/확장, 무기 강화
   - 유리·목재·구리·고무(특수): 아이템, 무기 특수 강화, 무기 특수 조합
 - 자동화 드론: 궤도 파쇄 드론(로봇 주위를 돌며 작업 반경 안 조각 자동 타격) + 커터 드론(같이 배치, 커터가 부순 조각은 철근 드랍 확률 가산). 둘 다 청구 탭 자동화 아이템이고 `DroneController` 하나가 돌린다.
+- 층 철거: 현재 층 조각을 **100% 모두** 부숴야 아래층으로 내려간다 (붕괴 없음, `FLOOR_CLEAR_RATIO` 1.0). 90%를 부순 뒤 5초가 지나면 남은 조각을 하이라이트하고(벽 너머로도 보임) 화면 중상단에 "남은 잔해까지 마무리하세요!"를 띄운다 (`LeftoverReveal` 규칙, `LeftoverGuide` 표시). 레이더 드론(장비 청구)이 있으면 5초를 기다리지 않는다.
+- 로봇개(장비 청구, 자동화): 플레이어 주위를 돌지 않고 작업층을 혼자 돌아다니며 사거리 안의 아무 조각이나 때린다 (`RobotDog`). 피해·이동 속도·사거리는 장비 청구의 강화 항목(`requires: robot_dog`)으로 올린다.
 - 관통: 맞은 겹 뒤 겹(같은 자리 겹 묶음)에 그 타격 피해 × 비율 (`Combat.pierce_ratio`). 스킬 '관통 공명 타격'(L7, 바로 뒤 +10%), 해머드릴(바로 뒤 15%), 매시브 브레이커(바로 뒤 20%, 뒤 모든 겹에 한 겹마다 × `pierce_falloff` 0.5, 스킬 관통 비율도 같이 적용). 스킬 '역장 관통파'(L9)는 충격파가 맞힌 겹 바로 뒤 겹에 충격파 피해 15%.
 - 무기: 오함마(기본, 피해 +1) → 모닝스타(+4) → 워해머(+8) → 해머드릴(+20, 철근 채취, 관통). 곁가지: 매시브 브레이커(티어 3, +12, 에너지 많이·공속 느림 대신 철근 드랍·자원 획득 증가, 뒤 모든 겹 관통, 멀수록 약함). 상세 수치는 `scripts/data/weapon_db.gd`
 
@@ -76,10 +78,10 @@
 
 ```
 autoload/      EventBus(시그널 허브), GameState(영속 상태·규칙·저장)  ← 로드 순서: EventBus → GameState
-scripts/core/  Balance(수치), StatBlock(스탯 계산), Combat(피해/드랍), Overclock(오버클럭 발동 규칙)  ← 순수 로직, 노드 비의존
+scripts/core/  Balance(수치), StatBlock(스탯 계산), Combat(피해/드랍), Overclock(오버클럭 발동 규칙), LeftoverReveal(남은 잔해 안내 규칙)  ← 순수 로직, 노드 비의존
 scripts/data/  *DB — 정적 데이터 정의 (무기/스킬/카드/상점/기록물/대사/힌트/엔딩/동 평면 BuildingPlanDB/세대 평면 UnitPlanDB/조각 키트 메쉬 InteriorModelDB)
-scripts/world/ Building, BuildingCore, Elevator, LightingRig, ClickPanel, StaticGeo, Destructible, SurfaceMaterials, InteriorDressing, Pickup, LoreItem, Fx, AdjutantNpc, Fabricator
-scripts/player/Player, AttackController, DroneController, OverclockController
+scripts/world/ Building, BuildingCore, Elevator, LightingRig, ClickPanel, StaticGeo, Destructible, SurfaceMaterials, InteriorDressing, Pickup, LoreItem, Fx, AdjutantNpc, Fabricator, LeftoverGuide
+scripts/player/Player, AttackController, DroneController, OverclockController, RobotDog
 scripts/ui/    Hud, Crosshair, CampMenu, StatusPopup, ItemCard, SkillTreeView, SkillTreeGraph, SkillTooltip, WeaponCraftMenu, DayReportPopup, CardPicker, TextPopup, UiKit
 scripts/main.gd 하루 사이클 상태 머신 + 씬 조립
 tests/         GUT 테스트 — unit/(순수 로직), integration/(하루 사이클 흐름), hooks/(세이브·설정 경로 격리)
@@ -246,7 +248,7 @@ _private 메서드
 | 통합 테스트 순서 | `tests/integration/test_gameplay_loop.gd`는 main 씬 하나를 공유하는 순서 의존 흐름이다 (GUT는 선언 순서대로 실행). 단계를 추가할 때 번호 순서를 지키고, `after_each`에서 일시정지를 해제한다. |
 
 게임 규칙 관련 불변식:
-- 공격과 드론은 **`GameState.current_floor`에 속한 조각만** 대상으로 한다. 발밑 슬래브는 아래층 천장이다.
+- 공격·드론·로봇개는 **`GameState.current_floor`에 속한 조각만** 대상으로 한다. 발밑 슬래브는 아래층 천장이다.
 - `destroyed_ids`에는 현재 층 것만 저장한다. 철거가 끝난 윗층은 아예 생성하지 않는다.
 - 35층 전체를 조각으로 만들지 않는다. 조각은 현재 층과 아래층만 만들고(`Building.LIVE_FLOORS`), 그 아래는 외피(`_shell`)다. 층을 내려갈 때 `_stream_floors()`가 다음 층을 만든다. 모든 층의 조각이 있다고 가정하는 코드(`_alive[f]` 직접 접근 등)를 쓰지 않는다. `built_floors()`로 확인한다.
 - 조각 id(`f{층}_{세대}_c_{사각형}_{x}_{z}_{겹}`, `f{층}_{세대}_w_{벽}_{열}_{행}_{겹}`)는 평면이 결정론적이라는 전제로 저장된다. **`BuildingPlanDB.UNITS`(순서·offset·mirror), `UnitPlanDB` 각 유형의 footprint/walls 순서나 개구부, `Building`의 분할 규칙(`CEILING_TILE_MAX`, `WALL_SEG_MAX`, 세로 구성, 겹 수 `CEILING_LAYERS`/`EXTERIOR_WALL_LAYERS`/`INTERIOR_WALL_LAYERS`)을 바꾸면 기존 세이브와 호환되지 않으므로** `SAVE_VERSION`을 올리고 `GameState.from_dict`에 마이그레이션을 넣는다 (v1→v2: 파괴 기록만 버리고 층 진행은 유지, v2→v3: 6층 → 35층으로 철거한 층 수를 유지한 채 층 번호와 조각 id를 옮김, v3→v4: 1세대 → 2세대, 파괴 기록만 버림, v4→v5: 겹 구조, 부서진 조각 id 마다 겹 번호 `_0`~`_2` 를 붙여 모든 겹을 부서진 것으로 옮김).

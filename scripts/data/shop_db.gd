@@ -5,10 +5,13 @@ extends RefCounted
 ##   "weapon"     → 무기 강화(엔딩 판정의 '무기강화' 축)
 ##   "automation" → 자동화(엔딩 판정의 '자동화' 축)
 ##   "utility"    → 그 외
-## tab: 청구 탭의 서브탭 (TABS 의 키). 장비 = 로봇 밖에서 따로 움직이는 드론, 모듈 = 로봇에 다는 부품.
+## tab: 청구 탭의 서브탭 (TABS 의 키). 장비 = 로봇 밖에서 따로 움직이는 드론·로봇개, 모듈 = 로봇에 다는 부품.
+## requires: (선택) 먼저 청구해야 하는 아이템 id. 그 아이템이 Lv.1 이상이어야 청구할 수 있다 (예: 로봇개 강화).
 ## TODO(기획): 장비/모듈 분류는 임시안. 장치(캠프 옆 부지에 세우는 설비) 탭은 아직 항목이 없다.
+## TODO(기획): 레이더 드론·로봇개·로봇개 강화의 비용, 강화 폭, 최대 레벨, 분류(레이더 = utility, 로봇개 계열 = automation)는 임시값.
 
-const ORDER := ["battery_pack", "weapon_reinforce", "magnet_module", "auto_collector", "demolition_drone", "cutter_drone"]
+const ORDER := ["battery_pack", "weapon_reinforce", "magnet_module", "auto_collector", "demolition_drone", "cutter_drone",
+	"radar_drone", "robot_dog", "robot_dog_damage", "robot_dog_speed", "robot_dog_range"]
 
 ## 청구 서브탭 (표시 순서). 값 = 탭 이름
 const TABS := {"equipment": "장비 청구", "module": "모듈 청구", "device": "장치 청구"}
@@ -74,11 +77,75 @@ const ITEMS := {
 		"growth": 2.2,
 		"mods": {"add": {"cutter_drone_count": 1}},
 	},
+	"radar_drone": {
+		"name": "레이더 드론",
+		"desc": "층의 구조물을 90% 이상 철거하면 기다리지 않고 바로 남은 잔해의 위치를 표시한다.",
+		"tab": "equipment",
+		"category": "utility",
+		"max_level": 1,
+		"base_cost": {"aggregate": 150},
+		"growth": 1.0,
+		"mods": {"add": {"radar_drone": 1}},
+	},
+	"robot_dog": {
+		"name": "로봇개",
+		"desc": "로봇 곁을 맴돌지 않고 작업층을 혼자 돌아다니며 닿는 구조물을 아무거나 물어뜯는다.",
+		"tab": "equipment",
+		"category": "automation",
+		"max_level": 1,
+		"base_cost": {"aggregate": 250},
+		"growth": 1.0,
+		"mods": {"add": {"robot_dog_count": 1}},
+	},
+	"robot_dog_damage": {
+		"name": "로봇개 턱 강화",
+		"desc": "로봇개 피해 비율 증가",
+		"tab": "equipment",
+		"category": "automation",
+		"requires": "robot_dog",
+		"max_level": 3,
+		"base_cost": {"aggregate": 120},
+		"growth": 1.8,
+		"mods": {"add": {"robot_dog_damage_ratio": 0.2}},
+	},
+	"robot_dog_speed": {
+		"name": "로봇개 구동부 강화",
+		"desc": "로봇개 이동 속도 증가",
+		"tab": "equipment",
+		"category": "automation",
+		"requires": "robot_dog",
+		"max_level": 3,
+		"base_cost": {"aggregate": 80},
+		"growth": 1.6,
+		"mods": {"add": {"robot_dog_speed": 1.0}},
+	},
+	"robot_dog_range": {
+		"name": "로봇개 목 연장",
+		"desc": "로봇개 사거리 증가",
+		"tab": "equipment",
+		"category": "automation",
+		"requires": "robot_dog",
+		"max_level": 3,
+		"base_cost": {"aggregate": 80},
+		"growth": 1.6,
+		"mods": {"add": {"robot_dog_range": 0.5}},
+	},
 }
 
 
 static func get_item(id: String) -> Dictionary:
 	return ITEMS.get(id, {})
+
+
+## 먼저 청구해야 하는 아이템 id (없으면 "")
+static func required_item(id: String) -> String:
+	return str(get_item(id).get("requires", ""))
+
+
+## item_levels(아이템 id → 레벨)로 볼 때 선행 아이템을 갖췄는가
+static func is_unlocked(id: String, item_levels: Dictionary) -> bool:
+	var req := required_item(id)
+	return req.is_empty() or int(item_levels.get(req, 0)) > 0
 
 
 ## 현재 레벨에서 다음 레벨로 올리는 비용

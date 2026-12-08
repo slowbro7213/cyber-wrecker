@@ -1,7 +1,7 @@
 class_name Hud
 extends CanvasLayer
 ## 인게임 HUD: 에너지, 자원, 층/철거 진행, 영감 카드 진행, 부관 로그, 상호작용 프롬프트,
-## 처음 한 번만 뜨는 힌트(HintDB), 오버클럭 발동 문구, 좌상단 [상태] 버튼(캠프에서만 보임, 누르면 status_requested).
+## 처음 한 번만 뜨는 힌트(HintDB), 오버클럭 발동 문구, 남은 잔해 안내 문구, 좌상단 [상태] 버튼(캠프에서만 보임, 누르면 status_requested).
 
 signal status_requested
 
@@ -10,6 +10,7 @@ const LOG_LIFETIME := 6.0
 const LOG_WIDTH := 340.0  # 하단 중앙 에너지 바(420px)와 겹치지 않는 폭
 const OVERCLOCK_TEXT := "오버클럭 발동!!"
 const OVERCLOCK_TEXT_SECONDS := 1.5  # 문구 유지 시간 (이후 0.5초 동안 사라짐)
+const LEFTOVER_TEXT := "남은 잔해까지 마무리하세요!"
 
 var player: Player
 var building: Building
@@ -28,6 +29,7 @@ var _first_hint_label: Label
 var _first_hint_tween: Tween
 var _overclock_label: Label
 var _overclock_tween: Tween
+var _leftover_label: Label
 var _log_box: VBoxContainer
 
 
@@ -111,7 +113,16 @@ func _ready() -> void:
 	_root.add_child(_overclock_label)
 	_overclock_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 170)
 
+	# 남은 잔해 안내 (LeftoverGuide): 화면 중상단, 안내가 켜져 있는 동안 계속
+	_leftover_label = UiKit.label(LEFTOVER_TEXT, 28, Color(1, 0.75, 0.2))
+	_leftover_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_leftover_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_leftover_label.visible = false
+	_root.add_child(_leftover_label)
+	_leftover_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 220)
+
 	EventBus.weak_spot_revealed.connect(_on_weak_spot_revealed)
+	EventBus.leftover_reveal_changed.connect(_on_leftover_reveal_changed)
 	EventBus.overclock_started.connect(_on_overclock_started)
 
 
@@ -175,6 +186,10 @@ func is_overclock_text_visible() -> bool:
 	return _overclock_label.visible
 
 
+func is_leftover_text_visible() -> bool:
+	return _leftover_label.visible
+
+
 func _process(_delta: float) -> void:
 	if not visible:
 		return
@@ -206,6 +221,10 @@ func _process(_delta: float) -> void:
 		prompt = player.nearby_interactable.prompt_text()
 	_prompt_label.text = prompt
 	_hint_label.text = hint_text
+
+
+func _on_leftover_reveal_changed(active: bool) -> void:
+	_leftover_label.visible = active
 
 
 func _on_overclock_started(_duration: float) -> void:

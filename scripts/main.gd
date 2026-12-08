@@ -34,6 +34,8 @@ var popup: TextPopup
 var day_report: DayReportPopup
 var pause_menu: PauseMenu
 var lighting: LightingRig
+var leftover_guide: LeftoverGuide
+var robot_dog: RobotDog
 
 var _low_energy_warned := false
 var _day_end_line := ""   # 하루 종료 부관 한마디 (결과 팝업·캠프 결산에 같이 씀)
@@ -66,6 +68,14 @@ func _ready() -> void:
 
 	player = Player.new()
 	add_child(player)
+
+	leftover_guide = LeftoverGuide.new()
+	add_child(leftover_guide)
+	leftover_guide.setup(building)
+	robot_dog = RobotDog.new()
+	robot_dog.fx_root = self
+	add_child(robot_dog)
+	robot_dog.bind(building)
 
 	hud = Hud.new()
 	add_child(hud)
@@ -214,6 +224,7 @@ func _start_work() -> void:
 	hud.set_status_button_visible(false)
 	_arrive_at_work_floor()
 	player.set_active(true, true)
+	leftover_guide.set_enabled(true)
 	lighting.set_indoor(true)
 	_say("day_start")
 	_say("enter_building")
@@ -226,6 +237,7 @@ func _end_day() -> void:
 		return
 	state = State.REPORT
 	player.set_active(false, false)
+	_stop_work_helpers()
 	_announced_offers = 0
 	_day_end_line = AdjutantLines.pick("day_end", GameState.rng)
 	EventBus.adjutant_message.emit(_day_end_line)
@@ -265,12 +277,20 @@ func _arrive_at_work_floor() -> void:
 	player.teleport(building.floor_spawn(GameState.current_floor))
 	player.rotation = Vector3(0, PI, 0)
 	player.head.rotation = Vector3.ZERO
+	robot_dog.deploy(building.floor_spawn(GameState.current_floor))
+
+
+## 작업이 끝날 때: 남은 잔해 안내를 끄고 로봇개를 거둔다
+func _stop_work_helpers() -> void:
+	leftover_guide.set_enabled(false)
+	robot_dog.recall()
 
 
 func _on_building_demolished() -> void:
 	_say("building_done")
 	state = State.ENDING
 	player.set_active(false, false)
+	_stop_work_helpers()
 	# 마지막 파괴 처리 콜스택이 끝난 뒤 표시
 	_show_ending.call_deferred()
 
@@ -278,6 +298,7 @@ func _on_building_demolished() -> void:
 func _show_ending() -> void:
 	state = State.ENDING
 	player.set_active(false, false)
+	_stop_work_helpers()
 	hud.visible = false
 	camp_menu.close()
 	craft_menu.close()

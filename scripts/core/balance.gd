@@ -42,7 +42,15 @@ const BASE_STATS := {
 	# 철근 드랍 확률에 cutter_drone_rebar_bonus 를 더한다 (철근을 못 캐는 무기여도 가산만큼 드랍).
 	"cutter_drone_count": 0.0,
 	"cutter_drone_rebar_bonus": 0.3,
-	"drone_miss_chance": 0.15, # 드론 타격이 빗맞을 확률 15% (플레이어 miss_chance 와 별개)
+	"drone_miss_chance": 0.15, # 드론 타격이 빗맞을 확률 15% (플레이어 miss_chance 와 별개, 로봇개도 같이 쓴다)
+	# 레이더 드론: > 0 이면 층의 LEFTOVER_REVEAL_RATIO 이상을 부순 즉시(지연 없이) 남은 조각 위치를 표시한다
+	"radar_drone": 0.0,
+	# 로봇개: 작업층을 혼자 돌아다니며 사거리 안의 아무 조각이나 ROBOT_DOG_INTERVAL 마다 때린다 (플레이어 주위를 돌지 않음).
+	# 1타 피해 = 로봇 피해량 × robot_dog_damage_ratio. 빗맞을 확률은 drone_miss_chance. 장비 청구에서 강화한다.
+	"robot_dog_count": 0.0,
+	"robot_dog_damage_ratio": 0.6,
+	"robot_dog_speed": 3.0,    # 이동 속도(m/s)
+	"robot_dog_range": 2.5,    # 사거리(m, 로봇개 머리 기준). 기본값이 천장 아랫면에 닿는 길이
 	"resource_yield": 1.0,     # 자원 획득 배율
 	# 충격파: 플레이어 타격이 치명타일 때 shockwave_chance 확률로 발동. 기본 0 (스킬 '역장 충격파'로 개방).
 	# 범위(반지름) = 공격 반경 × shockwave_radius_mult, 피해 = 기본 피해량 × shockwave_damage_ratio (최소 1).
@@ -120,6 +128,11 @@ const STAT_LABELS := {
 	"cutter_drone_count": "커터 드론",
 	"cutter_drone_rebar_bonus": "커터 드론 철근 드랍 가산",
 	"drone_miss_chance": "드론 빗맞을 확률",
+	"radar_drone": "레이더 드론",
+	"robot_dog_count": "로봇개",
+	"robot_dog_damage_ratio": "로봇개 피해 비율",
+	"robot_dog_speed": "로봇개 이동 속도",
+	"robot_dog_range": "로봇개 사거리",
 	"shockwave_chance": "충격파 발동 확률",
 	"shockwave_radius_mult": "충격파 범위 배율",
 	"shockwave_damage_ratio": "충격파 피해 비율",
@@ -156,6 +169,9 @@ const STAT_MIN := {
 	"pierce_falloff": 0.0,
 	"drone_miss_chance": 0.0,
 	"drone_damage_ratio": 0.0,
+	"robot_dog_damage_ratio": 0.0,
+	"robot_dog_speed": 0.5,
+	"robot_dog_range": 0.5,
 	"drone_range": 1.0,
 	"cutter_drone_rebar_bonus": 0.0,
 	"shockwave_chance": 0.0,
@@ -199,7 +215,9 @@ const PERCENT_STATS := ["crit_chance", "miss_chance", "miss_damage_ratio", "exec
 const LUCK_STATS := ["luck_chance", "luck_yield_mult"]
 ## 드론 스탯 (상태 팝업에서 로봇 스탯과 따로 묶어 보여 준다)
 const DRONE_STATS := ["drone_count", "cutter_drone_count", "cutter_drone_rebar_bonus", "drone_damage_ratio",
-	"drone_range", "drone_miss_chance"]
+	"drone_range", "drone_miss_chance", "radar_drone"]
+## 로봇개 스탯 (상태 팝업에서 따로 묶어 보여 준다)
+const ROBOT_DOG_STATS := ["robot_dog_count", "robot_dog_damage_ratio", "robot_dog_speed", "robot_dog_range"]
 ## 충격파 스탯 (상태 팝업에서 따로 묶어 보여 준다)
 const SHOCKWAVE_STATS := ["shockwave_chance", "shockwave_radius_mult", "shockwave_damage_ratio", "shockwave_pierce_ratio"]
 ## 관통 스탯 (얻었을 때만 상태 팝업에 보인다)
@@ -245,8 +263,13 @@ const ELEVATOR_SPEED := 10.0       # 엘리베이터 속도 (m/s). 1층 → 35�
 const PIECE_HP := 10
 ## 재질별 조각 HP (없으면 PIECE_HP). 문은 쉽게 깨지게
 const PIECE_HP_BY_MATERIAL := {"door": 5}
-## 현재 층의 이 비율 이상을 부수면 나머지는 붕괴 처리되고 아래층으로 이동
-const FLOOR_CLEAR_RATIO := 0.95
+## 현재 층의 이 비율 이상을 부수면 나머지는 붕괴 처리되고 아래층으로 이동.
+## 1.0 = 조각을 모두 부숴야 내려간다 (사용자 결정, 붕괴 없음). 이전 값 0.95
+const FLOOR_CLEAR_RATIO := 1.0
+## 남은 잔해 안내: 층의 이 비율 이상을 부수고 LEFTOVER_REVEAL_DELAY 초가 지나면 남은 조각 위치를 표시하고
+## 화면 중상단에 문구를 띄운다. 레이더 드론(radar_drone)이 있으면 지연 없이 바로. 규칙은 LeftoverReveal
+const LEFTOVER_REVEAL_RATIO := 0.9
+const LEFTOVER_REVEAL_DELAY := 5.0
 
 ## 재질별 철거량(= 스킬 경험치 획득량)
 const DEMOLITION_PER_PIECE := {
@@ -290,6 +313,8 @@ const WEAK_SPOT_MISS_MULT := 0.5
 # ---------------------------------------------------------------- 자동화
 const DRONE_INTERVAL := 1.5       # 드론 1기당 타격 주기(초)
 const DRONE_ENERGY_PER_HIT := 0.5    # 드론 타격 1회당 에너지 (빗맞아도 소모)
+const ROBOT_DOG_INTERVAL := 1.0      # 로봇개 타격 주기(초)
+const ROBOT_DOG_ENERGY_PER_HIT := 0.5  # 로봇개 타격 1회당 에너지 (빗맞아도 소모)
 
 # ---------------------------------------------------------------- 기타
 const TABLET_POWER_COST := 15.0   # 아이패드 열람 시 에너지 공급량
@@ -298,14 +323,15 @@ const LOW_ENERGY_RATIO := 0.25
 # ---------------------------------------------------------------- 영감 카드
 ## 목표: 약 3일마다 1장. 하루 철거량은 초반엔 하루 약 1.7배씩, 성장이 포화되는 후반엔 약 1.2배씩 늘어난다.
 ## 그래서 카드 간 필요 철거량의 배율을 GROWTH 에서 시작해 장마다 GROWTH_DECAY 씩 줄인다 (하한 GROWTH_MIN).
-## 카드 간 필요량 = 25, 100, 300, 600, 900, 1350 … → 누적 임계치 25, 125, 425, 1025, 1925, 3275 …
+## 카드 간 필요량 = BASE, BASE × GROWTH, … (장마다 배율이 GROWTH_DECAY 씩 줄고 GROWTH_MIN 에서 멈춘다)
 ## 빗맞을 확률(기본 10%) 도입으로 진행이 느려져 GROWTH 4.5 → 3.5 로 재조정 (간격 3~5일 → 2~4일).
 ## 에너지 계열 스킬(Level 3~6 최대 에너지) 추가로 진행이 빨라져 GROWTH 3.5 → 4.0 (간격 1~4일 → 2~4일).
 ## 타격 절전·충격파 계열(Level 5~10) 추가로 다시 빨라져 GROWTH_MIN 1.7 → 1.9 (간격 1~4일 → 2~4일).
 ## 청구 상한 하향(드론 각 1기, 배터리 팩·무기 강화 Lv.3)으로 느려져 BASE 30 → 25, GROWTH_MIN 1.9 → 1.5 (간격 2~6일 → 2~4일).
+## 층 철거 100%(붕괴 없음)와 장비 청구 항목(레이더 드론·로봇개·강화) 추가로 느려져 BASE 25 → 22, GROWTH 4.0 → 3.6 (간격 2~5일 → 2~4일).
 ## ProgressionSim(35층, 시드 12개) 기준 약 3일 간격, 모든 간격 2~4일 (tests/unit/test_card_pacing.gd 가 검증).
-const CARD_THRESHOLD_BASE := 25.0
-const CARD_THRESHOLD_GROWTH := 4.0
+const CARD_THRESHOLD_BASE := 22.0
+const CARD_THRESHOLD_GROWTH := 3.6
 const CARD_THRESHOLD_GROWTH_DECAY := 1.0
 const CARD_THRESHOLD_GROWTH_MIN := 1.5
 

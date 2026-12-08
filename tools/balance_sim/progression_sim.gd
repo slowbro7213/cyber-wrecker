@@ -5,10 +5,10 @@ extends RefCounted
 ## "플레이"만 평균값 모델로 근사한다. 여러 시드/플레이어 유형 비교는 SimSuite, 실행은 run_sim.gd.
 ##
 ## 하루 모델 (WORKING):
-## - 에너지를 다 쓸 때까지 작업. 작업 시간 T = 에너지 / (상시 소모 + 공격 속도 × 공격당 소모 + 드론 소모).
+## - 에너지를 다 쓸 때까지 작업. 작업 시간 T = 에너지 / (상시 소모 + 공격 속도 × 공격당 소모 + 드론·로봇개 소모).
 ## - 그중 profile.work_efficiency 비율만 실제 타격 (이동, 조준, 층 이동 손실).
 ## - 1타당 함께 맞는 조각 수 = PIECES_PER_HIT (반경별 실측 표, HitCalibrator 로 재측정).
-## - 조각 파괴 수 = 총 기대 피해 / 조각 HP. 층의 FLOOR_CLEAR_RATIO 를 넘으면 나머지는 붕괴.
+## - 조각 파괴 수 = 총 기대 피해 / 조각 HP. 층의 FLOOR_CLEAR_RATIO 를 넘으면 나머지는 붕괴 (1.0 이면 붕괴 없이 모두 부숴야 한다).
 ## - 조각 = 겹 하나. 겹 HP·철거량·자원은 겹 수로 나뉘고, 남은 피해는 뒤 겹으로 넘어가므로 피해를 고르게 나누는 근사가 그대로 맞다.
 ## - 조각 수, 재질 구성비, 기대 드랍, 조각당 철거량은 실제 평면(Building 레이아웃)과 Balance 에서 계산한다.
 ## 캠프 모델: profile 의 스킬/구매/카드 선택 정책 (SimProfiles 참고).
@@ -23,8 +23,10 @@ extends RefCounted
 ##   충격파 관통도 충격파가 맞힌 조각 × pierce_behind[0] 만큼. 일격의 관통은 무시한다.
 ## - 행운: 조각당 습득 자원에 평균 배율 Combat.expected_luck_mult 를 곱한다.
 ## - 커터 드론: 피해는 궤도 파쇄 드론과 같고, 부서지는 조각 중 커터 드론 피해 비율만큼 철근 드랍 가산을 받는다고 본다.
+## - 로봇개: 드론처럼 늘 표적이 있다고 보고 ROBOT_DOG_INTERVAL 마다 피해량 × robot_dog_damage_ratio (드론 빗맞음 반영).
 ## 이 모델이 모르는 것: 약점 치명타(실력)와 약점 적중 시 빗맞을 확률 절반·약점 치명타로 터지는 충격파,
-## 약점 계열 스킬(발생 확률, 적중 시 반경, 약점 연쇄), 드론 작업 반경(drone_range, 드론은 늘 표적이 있다고 본다), 이동 속도(move_speed)·공격 사거리(attack_range) (이동·조준 손실은 work_efficiency 고정), 기록물 아이패드 에너지, 카드 리롤, 자원 줍기 실패.
+## 약점 계열 스킬(발생 확률, 적중 시 반경, 약점 연쇄), 드론 작업 반경(drone_range, 드론은 늘 표적이 있다고 본다),
+## 로봇개 이동 속도·사거리(robot_dog_speed/range, 표적까지 걷는 시간), 층 마지막 잔해를 찾아다니는 시간(남은 잔해 안내·레이더 드론), 이동 속도(move_speed)·공격 사거리(attack_range) (이동·조준 손실은 work_efficiency 고정), 기록물 아이패드 에너지, 카드 리롤, 자원 줍기 실패.
 ## 출근(로비 → 계단/엘리베이터 → 작업층)은 에너지를 쓰지 않으므로 모델에 없다. 두 세대 사이 이동 손실은 work_efficiency 에 포함된다.
 ## 무기는 WeaponDB.upgrade_path 순서로만 만든다. 곁가지 무기(side, 예: 매시브 브레이커)는 고르지 않는다.
 ## 새 시스템이 진행 속도에 영향을 주면 이 모델에 반영해야 시뮬레이션 결과를 믿을 수 있다.
@@ -209,7 +211,8 @@ func _work_seconds() -> float:
 ## 작업 1초당 에너지 소모
 static func _drain(s: StatBlock) -> float:
 	return s.get_value("energy_drain") + s.get_value("attack_speed") * s.get_value("energy_per_attack") \
-		+ _drone_total(s) * Balance.DRONE_ENERGY_PER_HIT / Balance.DRONE_INTERVAL
+		+ _drone_total(s) * Balance.DRONE_ENERGY_PER_HIT / Balance.DRONE_INTERVAL \
+		+ s.get_value("robot_dog_count") * Balance.ROBOT_DOG_ENERGY_PER_HIT / Balance.ROBOT_DOG_INTERVAL
 
 
 ## 작업 시간 중 오버클럭이 켜져 있는 비율
@@ -219,7 +222,7 @@ func _overclock_uptime() -> float:
 	return Overclock.uptime(stats, stats.get_value("attack_speed") * float(profile["work_efficiency"]))
 
 
-## 작업 1초당 기대 피해 (플레이어 + 충격파 + 드론)
+## 작업 1초당 기대 피해 (플레이어 + 충격파 + 드론 + 로봇개)
 func _damage_rate(s: StatBlock) -> float:
 	var attacks := float(profile["work_efficiency"]) * s.get_value("attack_speed")
 	var per_hit := pieces_per_hit(s.get_value("attack_radius"))
@@ -233,7 +236,14 @@ func _damage_rate(s: StatBlock) -> float:
 	damage += attacks * per_hit * (1.0 - Combat.miss_chance(s)) * _expected_pierce(s)
 	damage += attacks * _expected_shockwave(s, per_hit)
 	damage += _drone_total(s) * _drone_damage_each(s)
+	damage += s.get_value("robot_dog_count") * _robot_dog_damage_each(s)
 	return damage
+
+
+## 로봇개 1마리의 작업 1초당 기대 피해
+static func _robot_dog_damage_each(s: StatBlock) -> float:
+	return _expected_hit(s, s.get_value("robot_dog_damage_ratio")) * (1.0 - Combat.drone_miss_chance(s)) \
+		/ Balance.ROBOT_DOG_INTERVAL
 
 
 ## 배치된 드론 수 (궤도 파쇄 + 커터)
@@ -420,7 +430,7 @@ func _all_targets() -> Array:
 func _target_available(target: String) -> bool:
 	if target == "weapon":   # 무기 제조는 제조술(무기 제조 해금) 습득 후
 		return not _next_weapon().is_empty() and SkillTreeDB.has_feature(skills, SkillTreeDB.FEATURE_WEAPON_CRAFTING)
-	return int(items.get(target, 0)) < int(ShopDB.get_item(target)["max_level"])
+	return int(items.get(target, 0)) < int(ShopDB.get_item(target)["max_level"]) and ShopDB.is_unlocked(target, items)
 
 
 func _target_cost(target: String) -> Dictionary:

@@ -411,14 +411,45 @@ func test_09_lower_floor_not_targetable() -> void:
 	assert_false(_main.player.attack.aim_valid, "아래층 조각은 조준 불가")
 
 
-func test_10_clearing_floor_descends() -> void:
-	_main.building.core.elevator.snap_to(_top)   # 카가 철거될 층에 서 있는 경우
-	var alive: Array = _main.building._alive[_top].duplicate()
-	var need := int(ceil(alive.size() * Balance.FLOOR_CLEAR_RATIO)) + 2
-	for i in mini(need, alive.size()):
+func test_09b_leftover_reveal_after_90_percent() -> void:
+	GameState.refill_energy()
+	var b: Building = _main.building
+	var alive := b.alive_pieces(_top)
+	var i := 0
+	while b.floor_progress(_top) < Balance.LEFTOVER_REVEAL_RATIO and i < alive.size():
 		if is_instance_valid(alive[i]) and not alive[i].is_broken():
 			alive[i].break_piece(true)
+		i += 1
+	await wait_process_frames(3)
+	assert_eq(GameState.current_floor, _top, "90% 로는 내려가지 않음 (100% 필요)")
+	assert_false(_main.leftover_guide.is_revealed(), "레이더 드론 없으면 바로 표시하지 않음")
+	assert_gt(_main.leftover_guide.waited_seconds(), 0.0, "90% 이후 대기 시간을 센다")
+	assert_false(_main.hud.is_leftover_text_visible())
+	# 레이더 드론 → 기다리지 않고 바로 표시
+	GameState.item_levels["radar_drone"] = 1
+	GameState.recalc_stats()
 	await wait_process_frames(2)
+	assert_true(_main.leftover_guide.is_revealed(), "레이더 드론: 즉시 남은 잔해 표시")
+	assert_true(_main.hud.is_leftover_text_visible(), "\"남은 잔해까지 마무리하세요!\" 표시")
+	for p in b.alive_pieces(_top):
+		assert_true(p.is_highlighted(), "남은 조각 하이라이트")
+	GameState.item_levels.erase("radar_drone")
+	GameState.recalc_stats()
+
+
+func test_10_clearing_floor_descends() -> void:
+	_main.building.core.elevator.snap_to(_top)   # 카가 철거될 층에 서 있는 경우
+	var alive: Array[Destructible] = _main.building.alive_pieces(_top)
+	var last: Destructible = alive.pop_back()
+	for p in alive:
+		if is_instance_valid(p) and not p.is_broken():
+			p.break_piece(true)
+	await wait_process_frames(2)
+	assert_eq(GameState.current_floor, _top, "조각이 하나라도 남으면 내려가지 않음")
+	last.break_piece(true)
+	await wait_process_frames(2)
+	assert_false(_main.leftover_guide.is_revealed(), "층이 바뀌면 안내를 끈다")
+	assert_false(_main.hud.is_leftover_text_visible())
 	assert_eq(GameState.current_floor, _top - 1, "층 철거 → current_floor 감소")
 	assert_eq(_main.building.alive_count(_top), 0, "잔여 조각 붕괴")
 	assert_gt(GameState.demolition_total, 0.0, "철거량 누적")
@@ -429,6 +460,34 @@ func test_10_clearing_floor_descends() -> void:
 	assert_eq(_main.building.core.top_floor(), _top - 1, "코어도 한 층 낮아짐")
 	assert_eq(_main.building.core.elevator.stops(), [0, _top - 1] as Array[int], "엘리베이터 정지층 갱신")
 	assert_eq(_main.building.core.elevator.stop_floor, _top - 1, "사라진 층에 있던 카는 새 작업층으로")
+
+
+func test_10b_robot_dog_roams_and_attacks() -> void:
+	var f := GameState.current_floor
+	assert_false(_main.robot_dog.is_active(), "청구 전에는 배치되지 않음")
+	GameState.item_levels["robot_dog"] = 1
+	GameState.recalc_stats()
+	GameState.stats.add_modifiers({"add": {"drone_miss_chance": -2.0}})
+	GameState.stats.recompute()
+	GameState.refill_energy()
+	_main.player.attack.enabled = false   # 플레이어 타격과 섞이지 않게
+	_main.robot_dog.deploy(_main.building.floor_spawn(f))
+	assert_true(_main.robot_dog.is_active(), "청구하면 작업층에 배치")
+	var before: int = _hp_sum(f)
+	await wait_seconds(2.5)
+	assert_lt(_hp_sum(f), before, "로봇개가 혼자 조각을 때린다")
+	GameState.item_levels.erase("robot_dog")
+	GameState.recalc_stats()
+	_main.robot_dog.recall()
+	assert_false(_main.robot_dog.is_active())
+	_main.player.attack.enabled = true
+
+
+func _hp_sum(f: int) -> int:
+	var total := 0
+	for p in _main.building.alive_pieces(f):
+		total += p.hp
+	return total
 
 
 func test_11_inspiration_card_waits_until_day_end() -> void:

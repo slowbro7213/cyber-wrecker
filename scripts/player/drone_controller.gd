@@ -3,6 +3,7 @@ extends Node3D
 ## 자동화: 궤도 파쇄 드론 + 커터 드론. drone_count + cutter_drone_count 기가 한 궤도에 섞여 로봇 주위를 돌며,
 ## 주기적으로 작업 반경(drone_range) 안의 현재 층 조각을 자동 타격한다.
 ## 두 드론은 피해·반경·빗맞음·주기·에너지가 같고, 커터 드론의 타격으로 부서진 조각만 철근 드랍 가산을 받는다.
+## 레이더 드론(radar_drone)은 때리지 않고 로봇 어깨 위에 떠 있는 표시용이다 (효과는 LeftoverReveal).
 
 var enabled := false
 
@@ -13,6 +14,7 @@ var _timers: Array[float] = []
 var _angle := 0.0
 var _orbital_mesh: SphereMesh
 var _cutter_mesh: PrismMesh
+var _radar: MeshInstance3D
 
 
 func setup(player: Player) -> void:
@@ -24,6 +26,15 @@ func setup(player: Player) -> void:
 	_cutter_mesh = PrismMesh.new()   # 날 모양 삼각기둥
 	_cutter_mesh.size = Vector3(0.28, 0.2, 0.08)
 	_cutter_mesh.material = _glow_material(Color(1.0, 0.45, 0.15), Color(1.0, 0.35, 0.05))
+	_radar = MeshInstance3D.new()
+	var dish := CylinderMesh.new()   # 납작한 접시 모양
+	dish.top_radius = 0.16
+	dish.bottom_radius = 0.06
+	dish.height = 0.06
+	dish.material = _glow_material(Color(0.4, 1.0, 0.5), Color(0.2, 0.9, 0.35))
+	_radar.mesh = dish
+	_radar.visible = false
+	add_child(_radar)
 	EventBus.stats_changed.connect(_sync_count)
 	_sync_count()
 
@@ -38,6 +49,10 @@ func _process(delta: float) -> void:
 		if _is_cutter[i]:
 			v.rotation = Vector3(0.0, -a, _angle * 6.0)   # 궤도 방향으로 날을 세우고 회전
 		v.visible = _player.working
+	_radar.visible = _player.working and GameState.stat("radar_drone") > 0.0
+	if _radar.visible:
+		_radar.position = Vector3(0.55, 2.3 + sin(_angle * 1.7) * 0.06, 0.2)
+		_radar.rotation.y = _angle * 2.0
 	if not enabled:
 		return
 	for i in n:

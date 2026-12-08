@@ -272,8 +272,13 @@ func is_item_maxed(id: String) -> bool:
 	return item_level(id) >= int(ShopDB.get_item(id).get("max_level", 0))
 
 
+## 선행 아이템(ShopDB requires)을 갖춰 청구할 수 있는가
+func is_item_unlocked(id: String) -> bool:
+	return ShopDB.is_unlocked(id, item_levels)
+
+
 func buy_item(id: String) -> bool:
-	if is_item_maxed(id):
+	if is_item_maxed(id) or not is_item_unlocked(id):
 		return false
 	if not spend(item_next_cost(id)):
 		return false

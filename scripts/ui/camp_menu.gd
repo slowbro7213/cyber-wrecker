@@ -214,6 +214,8 @@ func _update_shop_card(id: String) -> void:
 	card.set_title("%s\nLv.%d/%d" % [item["name"], GameState.item_level(id), int(item["max_level"])])
 	if GameState.is_item_maxed(id):
 		card.set_action("최대", Callable(), true)
+	elif not GameState.is_item_unlocked(id):
+		card.set_action("%s 필요" % ShopDB.get_item(ShopDB.required_item(id))["name"], Callable(), true)
 	else:
 		var cost := GameState.item_next_cost(id)
 		card.set_action("청구 (%s)" % Res.format_cost(cost), func() -> void: _purchase(GameState.buy_item(id)),
@@ -247,7 +249,10 @@ func _show_shop_tooltip(card: ItemCard) -> void:
 	if not GameState.is_item_maxed(id):
 		var next := GameState.item_next_cost(id)
 		cost = "청구 비용: %s" % Res.format_cost(next)
-		if GameState.can_afford(next):
+		if not GameState.is_item_unlocked(id):
+			hint = "먼저 %s 청구 필요" % ShopDB.get_item(ShopDB.required_item(id))["name"]
+			hint_color = Color(1.0, 0.5, 0.45)
+		elif GameState.can_afford(next):
 			hint = "누르면 청구"
 		else:
 			hint = "자원 부족"

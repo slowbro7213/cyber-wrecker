@@ -20,6 +20,7 @@ var _mesh: MeshInstance3D
 var _damaged_material: Material
 var _flash_material: Material
 var _weak_spot: MeshInstance3D
+var _highlight: MeshInstance3D   # 남은 잔해 안내 (set_highlighted)
 var _is_broken := false
 var _kill_drop_bonus: Dictionary = {}
 var _damaged_swaps: Dictionary = {}  # 키트 메쉬 표면 재질 → 손상 재질
@@ -147,6 +148,26 @@ func add_decor(mesh: Mesh, xform: Transform3D) -> void:
 	mi.mesh = mesh
 	mi.transform = xform
 	add_child(mi)
+
+
+## 남은 잔해 안내 하이라이트를 켜고 끈다. 조각 모양(상자 또는 키트 메쉬)을 material 로 한 번 더 그린다.
+func set_highlighted(on: bool, material: Material = null) -> void:
+	if on == is_highlighted():
+		return
+	if not on:
+		_highlight.queue_free()
+		_highlight = null
+		return
+	_highlight = MeshInstance3D.new()
+	_highlight.mesh = _mesh.mesh
+	_highlight.transform = _mesh.transform
+	_highlight.material_override = material
+	_highlight.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_highlight)
+
+
+func is_highlighted() -> bool:
+	return _highlight != null
 
 
 ## 빗맞음. 피해 없음, 약점도 생기거나 옮겨지지 않는다. "빗나감!" 표시용 시그널만 낸다.

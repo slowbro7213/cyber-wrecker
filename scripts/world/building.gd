@@ -118,6 +118,13 @@ func alive_count(f: int) -> int:
 	return _alive.get(f, []).size()
 
 
+## 층에 남은 조각 (복사본). 층이 만들어지지 않았으면 빈 배열
+func alive_pieces(f: int) -> Array[Destructible]:
+	var out: Array[Destructible] = []
+	out.assign(_alive.get(f, []))
+	return out
+
+
 # ---------------------------------------------------------------- 생성
 func _init_shared_resources() -> void:
 	for mat_id in MAT_COLORS:
@@ -464,7 +471,7 @@ func _check_floor_clear(f: int) -> void:
 		return
 	if floor_progress(f) < Balance.FLOOR_CLEAR_RATIO:
 		return
-	# 남은 조각 붕괴
+	# 남은 조각 붕괴 (FLOOR_CLEAR_RATIO 가 1.0 이면 남은 조각이 없다)
 	_collapsing = true
 	for piece in _alive[f].duplicate():
 		Fx.debris(_fx_parent(), piece.global_position, MAT_COLORS[piece.material_id], 6)

@@ -103,6 +103,23 @@ static func drone_status_lines(stats: StatBlock) -> PackedStringArray:
 	lines.append("  타격 주기: 1기당 %.1f초" % Balance.DRONE_INTERVAL)
 	lines.append("  %s: %.1fm" % [Balance.STAT_LABELS["drone_range"], stats.get_value("drone_range")])
 	lines.append("  타격당 에너지: %.1f" % Balance.DRONE_ENERGY_PER_HIT)
+	lines.append("  레이더 드론: %s" % ("배치 (90% 철거 즉시 남은 잔해 표시)" if stats.get_value("radar_drone") > 0.0
+		else "없음 (90%% 철거 %.0f초 뒤 남은 잔해 표시)" % Balance.LEFTOVER_REVEAL_DELAY))
+	return lines
+
+
+## [로봇개] 묶음. 보유 여부 + 1타 피해·주기·이동 속도·사거리·에너지
+static func robot_dog_status_lines(stats: StatBlock) -> PackedStringArray:
+	var lines: PackedStringArray = ["[로봇개]"]
+	lines.append("  보유: %s" % ("배치" if stats.get_value("robot_dog_count") > 0.0
+		else "없음  (AI 부관 청구 → 장비 청구에서 배치)"))
+	lines.append("  1타 피해: %d  (피해량 × %s)" % [
+		Combat.hit_amount(stats, stats.get_value("robot_dog_damage_ratio")),
+		UiKit.format_stat("robot_dog_damage_ratio", stats.get_value("robot_dog_damage_ratio"))])
+	lines.append("  타격 주기: %.1f초  (빗맞을 확률은 드론과 같음)" % Balance.ROBOT_DOG_INTERVAL)
+	lines.append("  %s: %.1fm/s" % [Balance.STAT_LABELS["robot_dog_speed"], stats.get_value("robot_dog_speed")])
+	lines.append("  %s: %.1fm" % [Balance.STAT_LABELS["robot_dog_range"], stats.get_value("robot_dog_range")])
+	lines.append("  타격당 에너지: %.1f" % Balance.ROBOT_DOG_ENERGY_PER_HIT)
 	return lines
 
 
@@ -161,7 +178,7 @@ static func overclock_status_lines(stats: StatBlock) -> PackedStringArray:
 func _build_status() -> void:
 	var lines: PackedStringArray = ["[로봇 스탯]", "  장착 무기: %s" % WeaponDB.get_weapon(GameState.equipped_weapon)["name"]]
 	for k in Balance.BASE_STATS:
-		if Balance.DRONE_STATS.has(k) or Balance.SHOCKWAVE_STATS.has(k) or Balance.OVERCLOCK_STATS.has(k) \
+		if Balance.DRONE_STATS.has(k) or Balance.ROBOT_DOG_STATS.has(k) or Balance.SHOCKWAVE_STATS.has(k) or Balance.OVERCLOCK_STATS.has(k) \
 				or Balance.WEAK_STATS.has(k):
 			continue
 		# 드랍 확률 가산은 스킬로 얻었을 때만 보인다
@@ -182,6 +199,8 @@ func _build_status() -> void:
 	lines.append_array(overclock_status_lines(GameState.stats))
 	lines.append("")
 	lines.append_array(drone_status_lines(GameState.stats))
+	lines.append("")
+	lines.append_array(robot_dog_status_lines(GameState.stats))
 	lines.append("")
 	lines.append("[진행]")
 	lines.append("  현재 층: %s" % ("완료" if GameState.current_floor < 0 else "%dF / %dF" % [GameState.current_floor + 1, Balance.FLOOR_COUNT]))
