@@ -9,12 +9,15 @@ extends Node3D
 ##   보이지 않는 상자로 채워, 층 참 쪽이든 주변 벽을 부순 틈이든 계단 안으로 들어가지 못하게 한다.
 ##   상자 둘레 구역(stair_block_zone)에 플레이어가 들어오고 나가면
 ##   EventBus.stair_block_changed 를 낸다 (HUD 가 로비/작업층 문구를 띄운다).
+## - 층을 100% 철거하면(open_descent) 그 층과 아래층의 계단 막이를 풀고, 아래층에 엘리베이터 문을 내고 정지층에 넣는다.
+##   플레이어가 아래층으로 내려서면 Building 이 set_top_floor 로 위층 코어를 걷어내고, 막이와 정지층이 원래대로 돌아간다.
 ## 평면 데이터는 BuildingPlanDB (배율이 적용된 함수만 쓴다). 노드 원점 = 건물 로컬 원점.
 
 ## 작업층 외곽 보이지 않는 벽 높이 (바닥 아래 0.5m 부터)
 const BOUNDARY_HEIGHT := 6.0
-## 계단 막이 상자 높이 (층 바닥부터, 작업층 임시 지붕보다 높다)
-const STAIR_BLOCK_HEIGHT := 3.0
+## 계단 막이 상자 높이 (층 바닥부터 위층 바닥까지 = 그 층 계단 부피 전체. 작업층 임시 지붕보다 높다).
+## 위층에서 보면 아래층 상자 윗면이 바닥과 같은 높이라, 계단 구멍이 평평한 바닥처럼 막힌다.
+const STAIR_BLOCK_HEIGHT := Balance.FLOOR_HEIGHT
 ## 계단 막이 상자를 둘레 벽 중심선에서 들이는 거리 (벽 두께 절반 + 여유). 계단실 쪽 벽 겹을 조준할 수 있게 벽과 겹치지 않는다
 const STAIR_BLOCK_INSET := Balance.WALL_THICKNESS * 0.5 + 0.05
 ## 안내 구역: 층 참 쪽으로 STAIR_BLOCK_ZONE_DEPTH, 나머지 둘레로 STAIR_BLOCK_ZONE_MARGIN 만큼 상자보다 넓다.
@@ -30,6 +33,8 @@ var _steps: MultiMeshInstance3D
 var _boundary: StaticBody3D
 var _surfaces := SurfaceMaterials.new()   # 홀 벽·슬래브·계단 표면 (core_* skin)
 var _mat_floor: Material
+var _stair_blocks := {}    # 층 -> [막이 StaticBody3D, 안내 구역 Area3D]
+var _descent_floor := -1   # 철거 완료 후 내려갈 층 (엘리베이터 문을 내는 층, -1 = 없음)
 
 
 func build(top_floor: int) -> void:
@@ -50,10 +55,12 @@ func build(top_floor: int) -> void:
 
 ## 작업층이 바뀌면(층 철거) 위층 코어를 걷어내고 새 작업층을 다시 만든다. -1 = 전부 철거.
 func set_top_floor(top_floor: int) -> void:
+	_descent_floor = -1
 	for f: int in _floors.keys():
 		if f >= top_floor:
 			(_floors[f] as Node).queue_free()
 			_floors.erase(f)
+			_stair_blocks.erase(f)
 	_top = top_floor
 	if _top < 0:
 		_boundary.collision_layer = 0
@@ -72,6 +79,39 @@ func set_top_floor(top_floor: int) -> void:
 
 func top_floor() -> int:
 	return _top
+
+
+## 작업층(_top)을 100% 철거함 → 아래층으로 직접 내려갈 수 있게 한다: 작업층·아래층 계단 막이를 풀고,
+## 아래층 코어를 엘리베이터 문이 있게 다시 만들어 정지층에 넣는다. 1층(로비)이 작업층이면 아무것도 하지 않는다.
+func open_descent() -> void:
+	if _top <= 0:
+		return
+	var below := _top - 1
+	_descent_floor = below
+	if _floors.has(below):
+		(_floors[below] as Node).queue_free()
+		_floors.erase(below)
+	_build_floor(below)
+	set_stairs_blocked(_top, false)
+	set_stairs_blocked(below, false)
+	var stops: Array[int] = [0, below, _top]
+	if below == 0:
+		stops = [0, _top]
+	elevator.set_stops(stops)
+
+
+## 층 f 의 계단 막이(상자 + 안내 구역)를 켜고 끈다
+func set_stairs_blocked(f: int, blocked: bool) -> void:
+	var pair: Array = _stair_blocks.get(f, [])
+	if pair.is_empty():
+		return
+	(pair[0] as StaticBody3D).collision_layer = Layers.WORLD if blocked else 0
+	(pair[1] as Area3D).set_deferred("monitoring", blocked)   # 끄면 안에 있던 플레이어에 exited 가 나간다
+
+
+func is_stairs_blocked(f: int) -> bool:
+	var pair: Array = _stair_blocks.get(f, [])
+	return not pair.is_empty() and (pair[0] as StaticBody3D).collision_layer != 0
 
 
 ## 층 f 의 계단홀 위 한 점 (건물 로컬, 바닥 위 0.2m)
@@ -201,7 +241,7 @@ func _opening_active(when: String, f: int) -> bool:
 		"ground":
 			return f == 0
 		"stops":
-			return f == 0 or f == _top
+			return f == 0 or f == _top or f == _descent_floor
 	return true
 
 
@@ -210,7 +250,12 @@ func _stair_block(body: StaticBody3D, f: int) -> void:
 	var v := stair_block_volume()
 	var y := floor_y(f)
 	var h := STAIR_BLOCK_HEIGHT
-	StaticGeo.add_box(body, Transform3D(Basis.IDENTITY, Vector3(v.get_center().x, y + h * 0.5, v.get_center().y)),
+	var block := StaticBody3D.new()
+	block.name = "StairBlock"
+	block.collision_layer = Layers.WORLD
+	block.collision_mask = 0
+	body.add_child(block)
+	StaticGeo.add_box(block, Transform3D(Basis.IDENTITY, Vector3(v.get_center().x, y + h * 0.5, v.get_center().y)),
 		Vector3(v.size.x, h, v.size.y), null)
 	var zone := Area3D.new()
 	zone.name = "StairBlockZone"
@@ -227,6 +272,7 @@ func _stair_block(body: StaticBody3D, f: int) -> void:
 	zone.position = Vector3(r.get_center().x, y + 1.0, r.get_center().y)
 	zone.body_entered.connect(func(_b: Node3D) -> void: EventBus.stair_block_changed.emit(f, true))
 	zone.body_exited.connect(func(_b: Node3D) -> void: EventBus.stair_block_changed.emit(f, false))
+	_stair_blocks[f] = [block, zone]
 
 
 ## 경사로: 윗면이 (z0, y0) → (z1, y1) 을 지나는 판 (계단 밑판). 단 모양은 _rebuild_steps 가 위에 얹는다.

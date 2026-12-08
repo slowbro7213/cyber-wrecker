@@ -1,7 +1,8 @@
 class_name Hud
 extends CanvasLayer
 ## 인게임 HUD: 에너지, 자원, 층/철거 진행, 영감 카드 진행, 부관 로그, 상호작용 프롬프트,
-## 처음 한 번만 뜨는 힌트(HintDB), 오버클럭 발동 문구, 남은 잔해 안내 문구, 계단 막이 문구, 좌상단 [상태] 버튼(캠프에서만 보임, 누르면 status_requested).
+## 처음 한 번만 뜨는 힌트(HintDB), 오버클럭 발동 문구, 남은 잔해 안내 문구, 계단 막이 문구,
+## 층 철거 완료·보너스 문구, 좌상단 [상태] 버튼(캠프에서만 보임, 누르면 status_requested).
 
 signal status_requested
 
@@ -13,6 +14,9 @@ const OVERCLOCK_TEXT_SECONDS := 1.5  # 문구 유지 시간 (이후 0.5초 동�
 const LEFTOVER_TEXT := "남은 잔해까지 마무리하세요!"
 const STAIR_LOBBY_TEXT := "엘리베이터로 이동하세요"     # 로비(1층) 계단 앞
 const STAIR_WORK_TEXT := "현재 층에서 작업하세요"       # 그 밖의 층 계단 앞
+const FLOOR_CLEARED_TEXT := "철거 완료, 아래층으로 이동하세요"   # 층 100% 철거 후 내려갈 때까지
+const FLOOR_BONUS_TEXT := "철거 완료 보너스 획득!"              # 아래층으로 내려선 순간
+const FLOOR_BONUS_TEXT_SECONDS := 2.5
 
 var player: Player
 var building: Building
@@ -33,6 +37,8 @@ var _overclock_label: Label
 var _overclock_tween: Tween
 var _leftover_label: Label
 var _stair_label: Label
+var _floor_label: Label   # 층 철거 완료 / 보너스 문구 (같은 자리, 하나씩)
+var _floor_tween: Tween
 var _log_box: VBoxContainer
 
 
@@ -135,6 +141,16 @@ func _ready() -> void:
 	_root.add_child(_stair_label)
 	_stair_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 265)
 	EventBus.stair_block_changed.connect(_on_stair_block_changed)
+
+	# 층 철거 완료 안내 (남은 잔해 문구와 같은 자리, 철거 완료 시점에는 남은 잔해 문구가 꺼진다)
+	_floor_label = UiKit.label("", 28, Color(0.55, 1.0, 0.6))
+	_floor_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_floor_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_floor_label.visible = false
+	_root.add_child(_floor_label)
+	_floor_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 220)
+	EventBus.floor_cleared.connect(_on_floor_cleared)
+	EventBus.floor_descended.connect(_on_floor_descended)
 	EventBus.overclock_started.connect(_on_overclock_started)
 
 
@@ -238,6 +254,40 @@ func _process(_delta: float) -> void:
 		prompt = player.nearby_interactable.prompt_text()
 	_prompt_label.text = prompt
 	_hint_label.text = hint_text
+
+
+## 층 철거 완료 / 보너스 문구 (보이지 않으면 "")
+func floor_text() -> String:
+	return _floor_label.text if _floor_label.visible else ""
+
+
+## 아래층으로 내려가기를 기다리는 안내를 지운다 (하루가 끝날 때 등)
+func clear_floor_text() -> void:
+	if _floor_tween != null:
+		_floor_tween.kill()
+	_floor_label.visible = false
+
+
+func _on_floor_cleared(_floor_index: int) -> void:
+	if not GameState.floor_clear_pending:   # 마지막 층(건물 철거 완료)은 엔딩으로 간다
+		return
+	if _floor_tween != null:
+		_floor_tween.kill()
+	_floor_label.text = FLOOR_CLEARED_TEXT
+	_floor_label.modulate.a = 1.0
+	_floor_label.visible = true
+
+
+func _on_floor_descended(_floor_index: int) -> void:
+	if _floor_tween != null:
+		_floor_tween.kill()
+	_floor_label.text = FLOOR_BONUS_TEXT
+	_floor_label.modulate.a = 1.0
+	_floor_label.visible = true
+	_floor_tween = _floor_label.create_tween()
+	_floor_tween.tween_interval(FLOOR_BONUS_TEXT_SECONDS)
+	_floor_tween.tween_property(_floor_label, "modulate:a", 0.0, 0.5)
+	_floor_tween.tween_callback(_floor_label.hide)
 
 
 func _on_stair_block_changed(floor_index: int, inside: bool) -> void:

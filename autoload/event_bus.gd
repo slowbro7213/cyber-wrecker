@@ -12,7 +12,8 @@ signal progression_changed  # 스킬/아이템/무기/카드 구매·획득
 
 # 월드
 signal piece_destroyed(piece: Node, with_drops: bool)
-signal floor_cleared(floor_index: int)
+signal floor_cleared(floor_index: int)   # 층 100% 철거 (마지막 층이 아니면 이제 아래층으로 직접 내려간다)
+signal floor_descended(floor_index: int)   # 철거한 층에서 아래층(floor_index)으로 내려섬 → 위층 코어 파괴 + 보너스
 signal weak_spot_revealed(piece: Node)  # 조각에 약점이 처음 나타남 (이동은 해당 없음)
 signal building_demolished
 signal stair_block_changed(floor_index: int, inside: bool)   # 플레이어가 계단 막이 앞 구역에 들어옴/나감

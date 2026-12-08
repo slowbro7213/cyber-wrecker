@@ -1,9 +1,11 @@
 class_name Pickup
 extends Node3D
 ## 바닥에 떨어진 자원. 플레이어가 습득 반경 안에 오면(또는 자동 회수 시) 빨려 들어가 습득된다.
+## homing 이면 습득 스탯과 무관하게 잠깐 튀어 오른 뒤 플레이어에게 날아간다 (층 철거 완료 보너스).
 
 const FLY_SPEED := 14.0
 const COLLECT_DIST := 0.6
+const HOMING_DELAY := 0.35   # homing 자원이 튀어 오른 뒤 날아가기 시작할 때까지(초)
 
 static var _meshes := {}
 
@@ -14,9 +16,12 @@ var _vel := Vector3.ZERO
 var _landed := false
 var _collecting := false
 var _mesh: MeshInstance3D
+var _homing_delay := -1.0   # >= 0 이면 homing (남은 대기 시간)
 
 
-func setup(resource_id: String, count: int, ground_y: float) -> void:
+func setup(resource_id: String, count: int, ground_y: float, homing := false) -> void:
+	if homing:
+		_homing_delay = HOMING_DELAY
 	res_id = resource_id
 	amount = count
 	_ground_y = ground_y + 0.12
@@ -30,6 +35,10 @@ func setup(resource_id: String, count: int, ground_y: float) -> void:
 func _process(delta: float) -> void:
 	_mesh.rotate_y(delta * 2.5)
 	var player := get_tree().get_first_node_in_group("player") as Node3D
+	if _homing_delay >= 0.0 and not _collecting:
+		_homing_delay -= delta
+		if _homing_delay <= 0.0:
+			_collecting = true
 	if player != null and not _collecting:
 		var radius := GameState.stat("pickup_radius")
 		var auto: bool = GameState.stat("auto_collect") > 0.0 and player.get("working") == true

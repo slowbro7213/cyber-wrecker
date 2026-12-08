@@ -89,6 +89,11 @@ func set_active(active: bool, is_working: bool) -> void:
 func teleport(pos: Vector3) -> void:
 	global_position = pos
 	velocity = Vector3.ZERO
+	set_respawn(pos)
+
+
+## 떨어졌을 때 돌아올 지점 (걸어서 층을 옮긴 뒤 등)
+func set_respawn(pos: Vector3) -> void:
 	respawn_point = pos
 	fall_limit_y = pos.y - 4.0
 

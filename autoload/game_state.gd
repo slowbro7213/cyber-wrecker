@@ -26,6 +26,8 @@ var destroyed_ids := {}                       # 현재 층에서 파괴된 조�
 var lore_read: Array[String] = []
 var hints_seen: Array[String] = []          # 한 번 보여 준 HUD 힌트 id (HintDB)
 var building_done := false
+## 현재 층을 100% 철거했고 플레이어가 아직 아래층으로 내려가지 않음 (계단·엘리베이터로 직접 내려간다)
+var floor_clear_pending := false
 
 # ---------------------------------------------------------------- 런타임 상태
 var energy := 0.0
@@ -61,6 +63,7 @@ func reset_new_game() -> void:
 	lore_read = []
 	hints_seen = []
 	building_done = false
+	floor_clear_pending = false
 	reroll_count = 0
 	overclock_active = false
 	_reset_day_stats()
@@ -315,8 +318,14 @@ func mark_destroyed(piece_id: String, material_id := "") -> void:
 		broken[material_id] = int(broken.get(material_id, 0)) + 1
 
 
+## 현재 층 철거 완료: 아래층으로 내려가기를 기다린다 (advance_floor 는 내려선 뒤에)
+func mark_floor_cleared() -> void:
+	floor_clear_pending = true
+
+
 func advance_floor() -> void:
 	current_floor -= 1
+	floor_clear_pending = false
 	destroyed_ids = {}
 	if current_floor < 0:
 		building_done = true
@@ -386,6 +395,7 @@ func to_dict() -> Dictionary:
 		"lore_read": lore_read,
 		"hints_seen": hints_seen,
 		"building_done": building_done,
+		"floor_clear_pending": floor_clear_pending,
 	}
 
 
@@ -437,6 +447,7 @@ func from_dict(d: Dictionary) -> void:
 	lore_read.assign(d.get("lore_read", []))
 	hints_seen.assign(d.get("hints_seen", []))
 	building_done = bool(d.get("building_done", false))
+	floor_clear_pending = bool(d.get("floor_clear_pending", false))
 	recalc_stats()
 	energy = stat("energy_max")
 

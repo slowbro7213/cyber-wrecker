@@ -49,6 +49,9 @@ func _process(delta: float) -> void:
 	if f < 0 or _building == null:
 		return
 	var progress := _building.floor_progress(f)
+	if progress >= 1.0:   # 층 철거 완료 → 안내 끝 (아래층으로 내려가기를 기다리는 동안 문구를 지운다)
+		_reset()
+		return
 	if progress < Balance.LEFTOVER_REVEAL_RATIO:
 		return
 	if _revealed:

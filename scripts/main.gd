@@ -6,6 +6,8 @@ extends Node3D
 ##   ├─ 제조기 좌클릭 → 무기 제조 메뉴 (스킬 '제조술' 습득 후)
 ##   └─ 1층 로비 엘리베이터 앞 진입 → 작업층 엘리베이터 앞으로 이동 + 하루 시작 → WORKING ──에너지 0──▶ REPORT
 ##                                    └──전 층 철거──▶ ENDING
+## WORKING 중 층 100% 철거 → "철거 완료, 아래층으로 이동하세요". 계단·엘리베이터로 아래층에 내려서면
+##   Building.descend(): 위층 코어 파괴 + 철거 완료 보너스, 그 층이 새 작업층. 내려가기 전에 하루가 끝나면 다음 날 시작 때 처리.
 ## REPORT: 대기 중인 영감 카드 선택 → 저장 → 결과 팝업(일시정지) ─[캠프 복귀]→ CAMP (충전)
 ## 영감 카드는 작업 도중 조건을 채워도 바로 띄우지 않고 하루가 끝날 때(결과 팝업 직전) 띄운다.
 ## ESC(자유 이동 중) → PauseMenu: SceneTree 일시정지 (상태와 무관한 오버레이)
@@ -116,6 +118,7 @@ func _ready() -> void:
 	EventBus.execute_triggered.connect(_on_execute_triggered)
 	EventBus.weak_chain_triggered.connect(_on_weak_chain_triggered)
 	EventBus.floor_cleared.connect(_on_floor_cleared)
+	EventBus.floor_descended.connect(_on_floor_descended)
 	EventBus.building_demolished.connect(_on_building_demolished)
 
 	if GameState.building_done:
@@ -131,6 +134,8 @@ func _process(delta: float) -> void:
 	if not _low_energy_warned and GameState.energy < GameState.stat("energy_max") * Balance.LOW_ENERGY_RATIO:
 		_low_energy_warned = true
 		_say("low_energy")
+	if building.is_descent_reached(player.global_position):
+		building.descend()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -222,6 +227,7 @@ func _start_work() -> void:
 	state = State.WORKING
 	hud.hint_text = ""
 	hud.set_status_button_visible(false)
+	building.descend()   # 어제 층을 다 부수고 내려가지 않았다면 여기서 마저 (보너스 포함)
 	_arrive_at_work_floor()
 	player.set_active(true, true)
 	leftover_guide.set_enabled(true)
@@ -263,12 +269,18 @@ func _on_day_report_closed() -> void:
 	_try_show_cards.call_deferred()
 
 
+## 층 100% 철거: 아래층으로는 플레이어가 계단·엘리베이터로 직접 내려간다 (HUD 안내)
 func _on_floor_cleared(_f: int) -> void:
 	if GameState.current_floor < 0:
 		return
 	_say("floor_cleared")
+
+
+## 아래층으로 내려섬 (Building.descend): 떨어졌을 때 돌아올 곳을 새 작업층으로, 로봇개도 새 작업층에
+func _on_floor_descended(f: int) -> void:
+	player.set_respawn(building.floor_spawn(f))
 	if state == State.WORKING:
-		_arrive_at_work_floor()
+		robot_dog.deploy(building.floor_spawn(f))
 
 
 ## 작업층 엘리베이터 앞에 내린다 (카도 그 층에 세워 문이 열려 있게), 계단홀 쪽을 바라본다.
@@ -284,6 +296,7 @@ func _arrive_at_work_floor() -> void:
 func _stop_work_helpers() -> void:
 	leftover_guide.set_enabled(false)
 	robot_dog.recall()
+	hud.clear_floor_text()
 
 
 func _on_building_demolished() -> void:

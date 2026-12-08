@@ -1,7 +1,7 @@
 class_name Elevator
 extends AnimatableBody3D
-## 코어의 엘리베이터 카. 정해진 정지층(1층과 작업층)만 오간다.
-## - 카 안 버튼: 다른 정지층으로 이동. 각 정지층 승강장 버튼: 카 호출.
+## 코어의 엘리베이터 카. 정해진 정지층(1층과 작업층, 층 철거 완료 후에는 그 아래층도)만 오간다.
+## - 카 안 버튼: 맨 위 정지층에서는 바로 아래 정지층으로, 그 밖에서는 맨 위 정지층으로. 각 정지층 승강장 버튼: 카 호출.
 ## - 승강장 문(게이트)은 카가 그 층에 서 있을 때만 열린다 (빈 샤프트로 떨어지지 않게).
 ## 노드 원점 = 건물 로컬 원점과 같은 좌표계의 부모(BuildingCore) 기준. 카 바닥 윗면 y = 층 바닥 높이.
 
@@ -151,7 +151,12 @@ func _add_stop(f: int) -> void:
 func _on_car_panel_clicked() -> void:
 	if _moving or _stops.size() < 2:
 		return
-	call_to(_stops[0] if stop_floor == _stops[-1] else _stops[-1])
+	call_to(_car_panel_target())
+
+
+## 카 안 버튼을 누르면 갈 층
+func _car_panel_target() -> int:
+	return _stops[-2] if stop_floor == _stops[-1] else _stops[-1]
 
 
 func _refresh() -> void:
@@ -165,6 +170,10 @@ func _refresh() -> void:
 	if _moving:
 		_car_panel.prompt = "이동 중…"
 	elif stop_floor == _stops[-1]:
-		_car_panel.prompt = "[좌클릭] %dF 로비로 내려가기" % (_stops[0] + 1)
+		var down := _car_panel_target()
+		if down == 0:
+			_car_panel.prompt = "[좌클릭] %dF 로비로 내려가기" % (down + 1)
+		else:
+			_car_panel.prompt = "[좌클릭] %dF 아래층으로 내려가기" % (down + 1)
 	else:
 		_car_panel.prompt = "[좌클릭] %dF 작업층으로 올라가기" % (_stops[-1] + 1)

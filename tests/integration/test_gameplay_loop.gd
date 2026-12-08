@@ -492,43 +492,92 @@ func test_09b_leftover_reveal_after_90_percent() -> void:
 	GameState.recalc_stats()
 
 
-func test_10_clearing_floor_descends() -> void:
+func test_10_clearing_floor_waits_for_player_descent() -> void:
 	_main.building.core.elevator.snap_to(_top)   # 카가 철거될 층에 서 있는 경우
-	var alive: Array[Destructible] = _main.building.alive_pieces(_top)
+	var b: Building = _main.building
+	var alive: Array[Destructible] = b.alive_pieces(_top)
 	var last: Destructible = alive.pop_back()
 	for p in alive:
 		if is_instance_valid(p) and not p.is_broken():
 			p.break_piece(true)
 	await wait_process_frames(2)
-	assert_eq(GameState.current_floor, _top, "조각이 하나라도 남으면 내려가지 않음")
+	assert_eq(GameState.current_floor, _top, "조각이 하나라도 남으면 철거 완료 아님")
+	assert_false(GameState.floor_clear_pending)
 	last.break_piece(true)
-	await wait_process_frames(2)
-	assert_false(_main.leftover_guide.is_revealed(), "층이 바뀌면 안내를 끈다")
+	await wait_process_frames(3)
+	# 자동으로 내려가지 않는다
+	assert_eq(GameState.current_floor, _top, "100% 철거해도 자동 이동 없음")
+	assert_true(GameState.floor_clear_pending, "아래층으로 내려가기를 기다림")
+	assert_almost_eq(_main.player.global_position.y, Building.floor_surface_y(_top), 0.6, "플레이어는 그 층에 그대로")
+	assert_eq(_main.hud.floor_text(), Hud.FLOOR_CLEARED_TEXT, "\"철거 완료, 아래층으로 이동하세요\"")
+	assert_false(_main.leftover_guide.is_revealed(), "철거 완료 → 남은 잔해 안내 끝")
 	assert_false(_main.hud.is_leftover_text_visible())
-	assert_eq(GameState.current_floor, _top - 1, "층 철거 → current_floor 감소")
-	assert_eq(_main.building.alive_count(_top), 0, "잔여 조각 붕괴")
+	assert_eq(b.alive_count(_top), 0)
+	assert_does_not_have(b.built_floors(), _top, "철거한 층은 조각 목록에서 빠짐")
 	assert_gt(GameState.demolition_total, 0.0, "철거량 누적")
-	assert_true(GameState.destroyed_ids.is_empty(), "새 층 파괴 기록 초기화")
+	# 이 층과 아래층 계단이 열리고, 엘리베이터가 아래층에도 선다
+	var core: BuildingCore = b.core
+	assert_false(core.is_stairs_blocked(_top), "철거한 층 계단 막이 해제")
+	assert_false(core.is_stairs_blocked(_top - 1), "아래층 계단 막이 해제 (내려가는 길)")
+	assert_eq(core.elevator.stops(), [0, _top - 1, _top] as Array[int], "엘리베이터 아래층 정지")
+	assert_eq(core.elevator.car_panel().prompt, "[좌클릭] %dF 아래층으로 내려가기" % _top)
+	# 계단으로 실제로 내려갈 수 있다 (층 참 서쪽 칸에서 북쪽 = 내려가는 계단)
+	var s := BuildingPlanDB.stair()
+	var y := Building.floor_surface_y(_top)
+	_main.player.teleport(Vector3((s.position.x + BuildingPlanDB.stair_split_x()) * 0.5, y + 0.2, s.end.y - 0.3))
+	_main.player.rotation = Vector3.ZERO
+	await wait_physics_frames(3)
+	Input.action_press("move_forward")
+	await wait_seconds(0.6)
+	Input.action_release("move_forward")
+	await wait_physics_frames(3)
+	assert_lt(_main.player.global_position.y, y - 0.4, "계단을 내려감 (y=%.2f)" % (_main.player.global_position.y - y))
+	assert_eq(GameState.current_floor, _top, "계단 중간에서는 아직 내려선 것이 아님")
+	_main.player.teleport(b.floor_spawn(_top))
+	await wait_physics_frames(3)
+
+
+func test_10a_descend_by_elevator_breaks_core_and_gives_bonus() -> void:
 	var b: Building = _main.building
-	assert_has(b.built_floors(), _top - 1, "내려선 층은 이미 조각으로 있음")
-	assert_true(b.alive_count(_top - 1) > 0)
-	assert_does_not_have(b.built_floors(), _top, "철거한 층은 목록에서도 빠짐")
-	# 그 아래층은 여러 프레임에 나눠 만든다. 다 만들기 전에는 외피를 낮추지 않는다 (밖에서 빈틈이 보이지 않게)
-	assert_true(b.is_streaming(), "다음 아래층을 나눠 만드는 중")
-	assert_almost_eq(b.shell_height(), Building.floor_surface_y(_top - 1), 0.001, "만드는 동안 외피는 그대로")
+	var core: BuildingCore = b.core
+	var agg_before := GameState.get_res(Res.AGGREGATE)
+	var rebar_before := GameState.get_res("rebar")
+	watch_signals(EventBus)
+	# 카에 타고 카 안 버튼 → 아래층
+	core.elevator.snap_to(_top)
+	var shaft := BuildingPlanDB.shaft().get_center()
+	_main.player.teleport(Vector3(shaft.x, Building.floor_surface_y(_top) + 0.3, shaft.y))
+	await wait_physics_frames(3)
+	core.elevator.car_panel().click()
 	var frames := 0
+	while GameState.current_floor == _top and frames < 300:
+		await wait_physics_frames(1)
+		frames += 1
+	assert_eq(GameState.current_floor, _top - 1, "엘리베이터로 내려서면 아래층이 작업층")
+	# 그 아래층은 여러 프레임에 나눠 만든다. 다 만들기 전에는 외피를 낮추지 않는다 (밖에서 빈틈이 보이지 않게)
+	assert_true(b.is_streaming(), "내려서자마자 그 아래층을 나눠 만드는 중 (한 프레임에 몰아 만들지 않음)")
+	assert_almost_eq(b.shell_height(), Building.floor_surface_y(_top - 1), 0.001, "만드는 동안 외피는 그대로")
+	assert_false(GameState.floor_clear_pending)
+	assert_signal_emitted(EventBus, "floor_descended")
+	assert_true(GameState.destroyed_ids.is_empty(), "새 층 파괴 기록 초기화")
+	assert_eq(_main.hud.floor_text(), Hud.FLOOR_BONUS_TEXT, "\"철거 완료 보너스 획득!\"")
+	assert_eq(core.top_floor(), _top - 1, "위층 코어(홀·계단·지붕)를 걷어냄")
+	assert_true(core.is_stairs_blocked(_top - 1), "내려서면 다시 계단 막힘")
+	assert_eq(core.elevator.stops(), [0, _top - 1] as Array[int], "엘리베이터 정지층 원래대로")
+	# 보너스 자원은 습득 스탯 없이도 날아와 자동 습득
+	await wait_seconds(2.0)
+	assert_gte(GameState.get_res(Res.AGGREGATE) - agg_before, int(Balance.FLOOR_CLEAR_BONUS[Res.AGGREGATE]), "골재 보너스")
+	assert_gte(GameState.get_res("rebar") - rebar_before, int(Balance.FLOOR_CLEAR_BONUS["rebar"]), "철근 보너스")
+	frames = 0
 	while b.is_streaming() and frames < 600:
 		await wait_process_frames(1)
 		frames += 1
-	assert_false(b.is_streaming(), "나눠 만들기 완료 (%d프레임)" % frames)
-	assert_gt(frames, 1, "한 프레임에 몰아 만들지 않음")
+	assert_false(b.is_streaming(), "다음 아래층 생성 완료")
 	assert_eq(b.built_floors(), [_top - 2, _top - 1], "조각은 현재 층 + 아래층만")
 	assert_eq(b.alive_count(_top - 2), Building.ceiling_layout().size() + Building.wall_layout().size(), "아래층 조각을 모두 만듦")
 	assert_almost_eq(b.shell_height(), Building.floor_surface_y(_top - 2), 0.001, "완성 후 외피가 한 층 낮아짐")
-	assert_almost_eq(_main.player.global_position.y, Building.floor_surface_y(_top - 1), 0.5, "새 작업층 계단홀로 이동")
-	assert_eq(_main.building.core.top_floor(), _top - 1, "코어도 한 층 낮아짐")
-	assert_eq(_main.building.core.elevator.stops(), [0, _top - 1] as Array[int], "엘리베이터 정지층 갱신")
-	assert_eq(_main.building.core.elevator.stop_floor, _top - 1, "사라진 층에 있던 카는 새 작업층으로")
+	_main.player.teleport(b.floor_spawn(_top - 1))
+	await wait_physics_frames(3)
 
 
 func test_10b_robot_dog_roams_and_attacks() -> void:

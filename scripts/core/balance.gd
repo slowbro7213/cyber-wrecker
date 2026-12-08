@@ -269,6 +269,12 @@ const FLOOR_CLEAR_RATIO := 1.0
 ## 남은 잔해 안내: 층의 이 비율 이상을 부수고 LEFTOVER_REVEAL_DELAY 초가 지나면 남은 조각 위치를 표시하고
 ## 화면 중상단에 문구를 띄운다. 레이더 드론(radar_drone)이 있으면 지연 없이 바로. 규칙은 LeftoverReveal
 const LEFTOVER_REVEAL_RATIO := 0.9
+## 층 철거 완료 후 플레이어가 계단·엘리베이터로 아래층에 내려서면 위층(철거한 층)의 코어(홀·벽·계단·지붕)를 부수고
+## 이 보너스를 준다 (자원 획득 배율·무기 채취와 무관, 습득 스탯 없이도 플레이어에게 날아와 자동 습득).
+## TODO(기획): 보너스 수량은 임시값 (층 하나 기대 드랍의 약 1할)
+const FLOOR_CLEAR_BONUS := {"aggregate": 60, "rebar": 6}
+## 보너스 자원 덩어리 하나에 담는 양 (골재). 철근은 1개씩
+const FLOOR_CLEAR_BONUS_CHUNK := 5
 const LEFTOVER_REVEAL_DELAY := 5.0
 
 ## 재질별 철거량(= 스킬 경험치 획득량)

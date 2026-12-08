@@ -11,6 +11,10 @@ extends Node3D
 ## - 처음(build)에는 두 층을 바로 만든다. 층을 철거해 내려가면 플레이어가 서는 층은 이미 조각으로 있고,
 ##   새로 필요한 그 아래층은 여러 프레임에 나눠 만든다 (STREAM_BUDGET_MSEC, 한 프레임에 몰아 만들면 약 55ms 멈칫한다).
 ##   외피는 그 층이 다 만들어진 뒤에 한 층 낮춘다 (밖에서 볼 때 빈틈이 없게). 철거한 층은 외벽도 남지 않는다.
+## - 층을 100% 철거해도 바로 내려가지 않는다 (마지막 층 제외). GameState.mark_floor_cleared + 코어 open_descent 로
+##   계단·엘리베이터를 열고, 플레이어가 아래층에 내려서면(is_descent_reached) main 이 descend() 를 부른다:
+##   위층 코어(홀·벽·계단·지붕, 타격 대상이 아니던 구조)를 파편으로 부수고 철거 완료 보너스를 플레이어에게 날려 보낸 뒤
+##   층을 넘기고(advance_floor) 다음 아래층을 만든다.
 
 signal floor_cleared(floor_index: int)
 
@@ -18,6 +22,10 @@ signal floor_cleared(floor_index: int)
 const LIVE_FLOORS := 2
 ## 층을 나눠 만들 때 한 프레임에 쓰는 시간(ms)
 const STREAM_BUDGET_MSEC := 3.0
+## 철거한 층 바닥보다 이만큼 아래에 서면 아래층으로 내려선 것으로 본다 (중간 참보다 낮고 아래층 바닥보다 높다)
+const DESCENT_DEPTH := Balance.FLOOR_HEIGHT * 0.8
+## 위층 코어를 부술 때 파편 색 (콘크리트)
+const CORE_DEBRIS_COLOR := Color(0.62, 0.61, 0.58)
 
 ## 벽 종류별 겹 표면 (바깥 겹 → 안쪽 겹). [skin, 마감 면 방향] — 방향 -1 = 바깥쪽, +1 = 안쪽, 0 = 없음.
 ## 겹 수는 Balance.EXTERIOR_WALL_LAYERS / INTERIOR_WALL_LAYERS 와 같아야 한다 (test_layered_pieces 검증).
@@ -546,7 +554,7 @@ func _fx_parent() -> Node:
 
 
 func _check_floor_clear(f: int) -> void:
-	if _collapsing or f != GameState.current_floor:
+	if _collapsing or f != GameState.current_floor or GameState.floor_clear_pending:
 		return
 	if floor_progress(f) < Balance.FLOOR_CLEAR_RATIO:
 		return
@@ -562,8 +570,62 @@ func _check_floor_clear(f: int) -> void:
 	for item in _lore.get(f, []):
 		item.queue_free()
 	_lore.erase(f)
-	GameState.advance_floor()
-	# 붕괴(물리 콜백 안일 수 있음)가 끝난 뒤 다음 아래층을 조각으로 만든다
-	_stream_floors.call_deferred()
+	if f == 0:
+		# 마지막 층 → 건물 철거 완료
+		GameState.advance_floor()
+		_stream_floors.call_deferred()
+	else:
+		# 아래층으로 직접 내려가기를 기다린다. 계단·엘리베이터 열기는 물리 콜백이 끝난 뒤에
+		GameState.mark_floor_cleared()
+		core.open_descent.call_deferred()
 	floor_cleared.emit(f)
 	EventBus.floor_cleared.emit(f)
+
+
+## 철거 완료한 층에서 아래층으로 내려섰는가 (world_pos = 플레이어 발 위치). 계단 구간(경사로·중간 참) 위는 아직 아니다
+func is_descent_reached(world_pos: Vector3) -> bool:
+	if not GameState.floor_clear_pending:
+		return false
+	var p := to_local(world_pos)
+	if p.y > floor_surface_y(GameState.current_floor) - DESCENT_DEPTH:
+		return false
+	var stairs := BuildingCore.stair_block_volume().grow(BuildingCore.STAIR_BLOCK_ZONE_MARGIN)
+	return not stairs.has_point(Vector2(p.x, p.z))
+
+
+## 아래층으로 내려섬: 위층 코어를 부수고 철거 완료 보너스를 주고 층을 넘긴다. 기다리는 중이 아니면 아무것도 하지 않는다.
+func descend() -> void:
+	if not GameState.floor_clear_pending:
+		return
+	var f := GameState.current_floor
+	_break_core_with_bonus(f)
+	GameState.advance_floor()
+	_stream_floors()   # 위층 코어를 걷어내고(코어 set_top_floor) 다음 아래층을 나눠 만든다
+	EventBus.floor_descended.emit(GameState.current_floor)
+
+
+## 층 f 코어 자리에 파편 + 보너스 자원(플레이어에게 날아가 자동 습득)
+func _break_core_with_bonus(f: int) -> void:
+	var fx := _fx_parent()
+	var y := floor_surface_y(f) + 1.0
+	var areas: Array[Rect2] = BuildingPlanDB.hall()
+	areas.append(BuildingPlanDB.stair())
+	areas.append(BuildingPlanDB.shaft())
+	for r in areas:
+		var c := r.get_center()
+		Fx.debris(fx, to_global(Vector3(c.x, y, c.y)), CORE_DEBRIS_COLOR, 18)
+	var ground := global_position.y + floor_surface_y(f)
+	var drops: Array = []   # [res_id, amount]
+	for res_id: String in Balance.FLOOR_CLEAR_BONUS:
+		var left := int(Balance.FLOOR_CLEAR_BONUS[res_id])
+		var chunk := Balance.FLOOR_CLEAR_BONUS_CHUNK if res_id == Res.AGGREGATE else 1
+		while left > 0:
+			drops.append([res_id, mini(chunk, left)])
+			left -= chunk
+	for i in drops.size():
+		var r: Rect2 = areas[i % areas.size()]
+		var p := Vector3(randf_range(r.position.x, r.end.x), y, randf_range(r.position.y, r.end.y))
+		var pk := Pickup.new()
+		fx.add_child(pk)
+		pk.global_position = to_global(p)
+		pk.setup(drops[i][0], int(drops[i][1]), ground, true)

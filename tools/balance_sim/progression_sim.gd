@@ -23,6 +23,7 @@ extends RefCounted
 ##   충격파 관통도 충격파가 맞힌 조각 × pierce_behind[0] 만큼. 일격의 관통은 무시한다.
 ## - 행운: 조각당 습득 자원에 평균 배율 Combat.expected_luck_mult 를 곱한다.
 ## - 커터 드론: 피해는 궤도 파쇄 드론과 같고, 부서지는 조각 중 커터 드론 피해 비율만큼 철근 드랍 가산을 받는다고 본다.
+## - 철거 완료 보너스: 마지막 층이 아닌 층을 다 부수면 Balance.FLOOR_CLEAR_BONUS 를 바로 받는다 (내려가는 이동 시간은 모른다).
 ## - 로봇개: 드론처럼 늘 표적이 있다고 보고 ROBOT_DOG_INTERVAL 마다 피해량 × robot_dog_damage_ratio (드론 빗맞음 반영).
 ## 이 모델이 모르는 것: 약점 치명타(실력)와 약점 적중 시 빗맞을 확률 절반·약점 치명타로 터지는 충격파,
 ## 약점 계열 스킬(발생 확률, 적중 시 반경, 약점 연쇄), 드론 작업 반경(drone_range, 드론은 늘 표적이 있다고 본다),
@@ -295,6 +296,9 @@ func _work(seconds: float) -> float:
 			resources[r] = float(resources[r]) + take * float(drops[r])
 		if floor_broken >= clear_at - 0.0001:
 			gained += (per_floor - clear_at) * float(fm["demo_per_piece"]) * Balance.COLLAPSE_DEMOLITION_RATIO
+			if current_floor > 0:   # 아래층으로 내려서면 철거 완료 보너스 (마지막 층은 바로 끝)
+				for r: String in Balance.FLOOR_CLEAR_BONUS:
+					resources[r] = float(resources.get(r, 0.0)) + float(Balance.FLOOR_CLEAR_BONUS[r])
 			current_floor -= 1
 			floor_broken = 0.0
 			done = current_floor < 0
