@@ -11,9 +11,11 @@ const EPS := 0.011
 ## 조각 표면 재질 (월드 투영 셰이더). 모두 _Damaged 변형이 있다.
 const SURFACES := ["MAT_Int_Wall_Plaster", "MAT_Int_Wall_PlasterMint", "MAT_Int_Wall_Wallpaper",
 	"MAT_Int_Wall_Concrete", "MAT_Int_Slab_Unit", "MAT_Int_Slab_Corridor",
-	"MAT_Int_Floor_Terrazzo", "MAT_Int_Door_Steel"]
+	"MAT_Int_Floor_Terrazzo", "MAT_Int_Door_Steel",
+	"MAT_Int_Bare_Wall", "MAT_Int_Bare_Concrete", "MAT_Int_Bare_Slab"]
 ## 층 높이 하나에 맞춰 그린 벽 텍스처를 쓰는 재질
-const FLOOR_TALL := ["MAT_Int_Wall_Plaster", "MAT_Int_Wall_PlasterMint", "MAT_Int_Wall_Wallpaper"]
+const FLOOR_TALL := ["MAT_Int_Wall_Plaster", "MAT_Int_Wall_PlasterMint", "MAT_Int_Wall_Wallpaper",
+	"MAT_Int_Bare_Wall"]
 
 
 func _surface(name: String) -> ShaderMaterial:
@@ -65,5 +67,6 @@ func test_props_use_shared_external_materials() -> void:
 	root.free()
 	for name: String in ["SM_Int_Conduit_2p8m", "SM_Int_PipeRiser", "SM_Int_Light_Fluorescent",
 			"SM_Int_MeterBox", "SM_Int_FireExtinguisher", "SM_Int_Handrail_2p8m",
-			"SM_Int_WindowGrille_1p4m"]:
+			"SM_Int_WindowGrille_1p4m", "SM_Int_CableTray_2p8m", "SM_Int_Sprinkler_2p8m",
+			"SM_Int_Duct_2p8m", "SM_Int_StudTrack", "SM_Int_OutletBox"]:
 		assert_has(names, name, "소품 %s" % name)

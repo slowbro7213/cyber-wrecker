@@ -68,11 +68,22 @@ def voronoi_edges(size: int, seed: int, count: int, aspect: float = 1.0) -> tupl
     return f2 - f1, cell
 
 
+def warp(img: np.ndarray, seed: int, amp_px: float) -> np.ndarray:
+    """Periodic domain warp: sample img at pixel offsets from band-limited noise, so straight
+    Voronoi edges become wandering cracks without breaking up."""
+    n = img.shape[0]
+    dy = np.round(periodic_noise(n, seed, 8, 60, 0.7) * amp_px).astype(int)
+    dx = np.round(periodic_noise(n, seed + 1, 8, 60, 0.7) * amp_px).astype(int)
+    i = (np.arange(n)[:, None] + dy) % n
+    j = (np.arange(n)[None, :] + dx) % n
+    return img[i, j]
+
+
 def crack_lines(size: int, seed: int, count: int, width_px: float, keep: float) -> np.ndarray:
-    """Branching hairline cracks: Voronoi edges broken up by noise. keep = fraction kept."""
+    """Branching hairline cracks: warped Voronoi edges, gated by noise. keep = fraction kept."""
     edge, _ = voronoi_edges(size, seed, count)
-    wobble = periodic_noise(size, seed + 1, 20, 120, 0.7) * 0.004
-    line = 1.0 - smoothstep(0.0, width_px / size, np.abs(edge + wobble))
+    edge = warp(edge, seed + 1, size / 300.0)
+    line = 1.0 - smoothstep(0.0, width_px / size, edge)
     gate = periodic_noise(size, seed + 2, 2, 10, 1.0)
     thr = np.quantile(gate, 1.0 - keep)
     return (line * smoothstep(thr, thr + 0.4, gate)).astype(np.float32)
@@ -323,6 +334,204 @@ def steel_paint(size: int = 2048, seed: int = 231) -> dict:
     return maps
 
 
+# ---------------------------------------------------------------- bare shell (stripped / exposed)
+def tie_holes(u: np.ndarray, v: np.ndarray, cols: int, rows: int, per_panel_v: tuple,
+              radius_m: tuple, tile_m: tuple) -> tuple[np.ndarray, np.ndarray]:
+    """Form tie holes on a panel grid: one column per panel (centre), rows at the given
+    fractions of the panel height. Returns (hole, ring) in 0..1. radius_m = (hole, ring)."""
+    lu = (u * cols) % 1.0 - 0.5
+    pu = lu * tile_m[0] / cols
+    hole = np.zeros_like(u)
+    ring = np.zeros_like(u)
+    for fv in per_panel_v:
+        lv = (v * rows - fv) % 1.0
+        lv = np.minimum(lv, 1.0 - lv)
+        d = np.sqrt(pu ** 2 + (lv * tile_m[1] / rows) ** 2)
+        hole = np.maximum(hole, 1.0 - smoothstep(radius_m[0] * 0.7, radius_m[0], d))
+        ring = np.maximum(ring, 1.0 - smoothstep(radius_m[1] * 0.6, radius_m[1], d))
+    return hole, np.clip(ring - hole, 0, 1)
+
+
+def bare_wall(size: int = 2048, seed: int = 301) -> dict:
+    """RC wall after strip-out (finishes removed, or never finished and aged).
+    Tile = 2.8 m x one floor (v = 0 at the floor). Form concrete with four 0.7 m form panels,
+    tie holes, leftover gypsum / skim coat and adhesive in patches, marks of the removed stud
+    tracks every 0.47 m (dark adhesive dabs, screw holes), a mortar-filled conduit chase, water
+    streaks from the slab and dirt at the floor. Alpha = residue (tintable), 0 = bare concrete."""
+    u, v = uv_grid(size)
+    z = v * FLOOR_HEIGHT
+    ceil_v = CEILING_HEIGHT / FLOOR_HEIGHT
+    low = periodic_noise(size, seed, 1, 8, 1.3)
+    mid = periodic_noise(size, seed + 1, 10, 80, 0.8)
+    pores = smoothstep(2.3, 2.7, periodic_noise(size, seed + 2, 300, 900, 0.0))
+
+    joint_v = joint_profile(u, 4, 0.0012, 0.001)                     # 0.7 m form panels
+    joint_h = np.exp(-((z - 1.2) / 0.006) ** 2) + np.exp(-((z - 2.4) / 0.006) ** 2)
+    hole, ring = tie_holes(u, v, 4, 1, (0.12, 0.5, 0.86), (0.014, 0.03), (MODULE_WIDTH, FLOOR_HEIGHT))
+    pid = np.floor(u * 4).astype(int)
+    panel_tone = rng(seed + 3).normal(0, 0.018, 4)[pid]
+    lum = 0.56 + panel_tone + low * 0.025 + mid * 0.02 - pores * 0.12
+    concrete = lum[..., None] * np.array([1.0, 0.99, 0.965])
+
+    # Removed stud tracks: narrow vertical bands with adhesive dabs and screw holes.
+    studs = 6
+    band = joint_profile(u + 0.5 / studs / 2, studs, 0.008, 0.002)
+    dabs = smoothstep(0.6, 1.2, periodic_noise(size, seed + 4, 20, 60, 0.6)) * band
+    screws = smoothstep(2.0, 2.4, periodic_noise(size, seed + 5, 200, 500, 0.0)) * band
+    # Leftover gypsum / skim: big patches, clinging more near the stud bands and the ceiling.
+    stick = blur(band, 12) * 1.2 + smoothstep(ceil_v - 0.15, ceil_v, v) * 0.6
+    sheets = anisotropic_noise(size, seed + 6, 14, 3) * 0.8 + periodic_noise(size, seed + 14, 2, 12, 1.0) * 0.6
+    res_field = sheets + periodic_noise(size, seed + 7, 30, 160, 0.6) * 0.25 + stick
+    residue = smoothstep(1.25, 1.4, res_field) * (1.0 - band * 0.8)
+    res_rgb = (0.80 + periodic_noise(size, seed + 8, 8, 60, 0.8)[..., None] * 0.03) * np.array([1.0, 0.99, 0.95])
+
+    # Conduit chase cut into the wall, filled with rough mortar (u ~ 0.83, floor to ceiling).
+    cu = np.abs(((u - 0.83 + 0.5) % 1.0) - 0.5) * MODULE_WIDTH
+    chase = (1.0 - smoothstep(0.03, 0.04, cu)) * smoothstep(0.25, 0.3, z) * (z < CEILING_HEIGHT)
+    mortar = (0.64 + periodic_noise(size, seed + 9, 80, 300, 0.3)[..., None] * 0.04) * np.array([1.0, 0.98, 0.94])
+
+    rgb = concrete * (1.0 - residue[..., None]) + res_rgb * residue[..., None]
+    rgb = rgb * (1.0 - chase[..., None]) + mortar * chase[..., None]
+    rgb *= 1.0 - (joint_v + joint_h)[..., None] * 0.25
+    rgb = rgb * (1.0 - ring[..., None] * 0.1) * (1.0 - hole[..., None] * 0.55)
+    rgb *= 1.0 - dabs[..., None] * np.array([0.45, 0.47, 0.5])
+    rgb *= 1.0 - screws[..., None] * 0.6
+    rust = band * smoothstep(0.8, 1.6, periodic_noise(size, seed + 10, 4, 30, 1.0))
+    rgb *= 1.0 - rust[..., None] * np.array([0.05, 0.18, 0.32])
+
+    streak = np.clip(anisotropic_noise(size, seed + 11, 70, 2.5) * 0.5 + 0.1, 0, 1)
+    wet = streak * smoothstep(0.5, 0.0, ceil_v - v) * smoothstep(0.6, 1.4, periodic_noise(size, seed + 12, 2, 10, 1.0))
+    dirt = np.exp(-z / 0.15) * 0.35
+    cracks = crack_lines(size, seed + 13, 12, 1.4, 0.35)
+    rgb *= (1.0 - wet[..., None] * np.array([0.22, 0.24, 0.26])) * (1.0 - dirt[..., None])
+    rgb *= 1.0 - cracks[..., None] * 0.5
+    bc = np.concatenate([np.clip(rgb, 0, 1), residue[..., None]], -1)
+
+    h = residue * 0.25 + low * 0.03 - pores * 0.3 - (joint_v + joint_h) * 0.2 + ring * 0.05 \
+        - hole * 0.5 - chase * 0.15 + chase * mid * 0.05 + dabs * 0.1 - screws * 0.4 - cracks * 0.7
+    rough = 0.84 + residue * 0.08 - wet * 0.15 + chase * 0.06
+    ao = 1.0 - hole * 0.4 - cracks * 0.4 - pores * 0.25 - (joint_v + joint_h) * 0.2
+    return pack_maps(bc, h, 2.0, rough, np.clip(ao, 0.3, 1))
+
+
+def bare_soffit(size: int = 2048, seed: int = 321) -> dict:
+    """Underside of an RC slab with the ceiling removed. Tile 2.4 m: 0.6 x 1.2 m form panels
+    (grout bleed at the joints, per-panel tone), anchor inserts left by the ceiling hangers
+    (rust halos), pale lines where the ceiling joists were, leak stains and fine pores."""
+    u, v = uv_grid(size)
+    cols, rows = 4, 2
+    joint = np.maximum(joint_profile(u, cols, 0.0012, 0.0008), joint_profile(v, rows, 0.0012, 0.0008))
+    bleed = np.maximum(joint_profile(u, cols, 0.006, 0.006), joint_profile(v, rows, 0.006, 0.006)) - joint
+    bleed *= smoothstep(-0.2, 0.8, periodic_noise(size, seed, 6, 40, 0.8))
+    pid = (np.floor(u * cols) + np.floor(v * rows) * cols).astype(int)
+    tone = rng(seed + 1).normal(0, 0.02, cols * rows)[pid]
+    low = periodic_noise(size, seed + 2, 1, 8, 1.3)
+    mid = periodic_noise(size, seed + 3, 10, 80, 0.8)
+    pores = smoothstep(2.2, 2.6, periodic_noise(size, seed + 4, 300, 900, 0.0))
+    lum = 0.60 + tone + low * 0.025 + mid * 0.015 - pores * 0.12
+    rgb = lum[..., None] * np.array([1.0, 0.99, 0.97])
+    rgb *= 1.0 - bleed[..., None] * 0.12
+    rgb *= 1.0 - joint[..., None] * 0.3
+
+    # Former ceiling joists every 0.6 m along u (pale strips), hanger anchors on a 0.6 x 1.2 grid.
+    joist = joint_profile(u + 0.125, cols, 0.016, 0.008) * (0.6 + 0.4 * smoothstep(-1.0, 1.0, periodic_noise(size, seed + 5, 1, 6, 1.0)))
+    rgb = rgb * (1.0 - joist[..., None] * 0.14) + np.array([0.80, 0.79, 0.76]) * joist[..., None] * 0.14
+    au = ((u + 0.125) * cols) % 1.0 - 0.5
+    av = (v * rows * 2 + 0.25) % 1.0 - 0.5
+    d = np.sqrt((au * 0.6) ** 2 + (av * 0.6) ** 2)
+    anchor = 1.0 - smoothstep(0.006, 0.009, d)
+    halo = (1.0 - smoothstep(0.01, 0.05, d)) * (1.0 - anchor) * \
+        smoothstep(0.0, 1.0, periodic_noise(size, seed + 6, 2, 12, 1.0))
+    rgb *= 1.0 - halo[..., None] * np.array([0.04, 0.14, 0.26])
+    rgb = rgb * (1.0 - anchor[..., None]) + np.array([0.25, 0.22, 0.2]) * anchor[..., None]
+
+    leak_f = periodic_noise(size, seed + 7, 2, 14, 1.0)
+    leak = smoothstep(1.7, 2.1, leak_f)
+    leak_rim = np.clip(smoothstep(1.6, 1.75, leak_f) - leak, 0, 1)
+    rgb *= (1.0 - leak[..., None] * np.array([0.05, 0.07, 0.10])) * (1.0 - leak_rim[..., None] * np.array([0.10, 0.12, 0.15]))
+    cracks = crack_lines(size, seed + 8, 10, 1.3, 0.3)
+    rgb *= 1.0 - cracks[..., None] * 0.45
+
+    h = joint * 0.35 + bleed * 0.05 + tone * 0.6 + low * 0.03 - pores * 0.3 - anchor * 0.3 - cracks * 0.7
+    rough = 0.82 - leak * 0.1 - anchor * 0.3
+    ao = 1.0 - pores * 0.25 - cracks * 0.4 - anchor * 0.3
+    return pack_maps(rgb, h, 2.0, rough, np.clip(ao, 0.4, 1))
+
+
+def bare_screed(size: int = 2048, seed: int = 341) -> dict:
+    """Cement mortar floor after the vinyl / adhesive was scraped off. Tile 3 m. Black adhesive
+    left in comb-trowel ridges inside irregular patches, scrape marks, pale patch repairs,
+    dust drifts and shrinkage cracks."""
+    u, v = uv_grid(size)
+    low = periodic_noise(size, seed, 1, 8, 1.3)
+    mid = periodic_noise(size, seed + 1, 10, 80, 0.8)
+    sand = periodic_noise(size, seed + 2, 250, 800, 0.0)
+    lum = 0.62 + low * 0.03 + mid * 0.02 + sand * 0.012
+    rgb = lum[..., None] * np.array([1.0, 0.985, 0.955])
+
+    # Comb ridges: periodic sinusoid (integer wave vector) warped into arcs.
+    warp = periodic_noise(size, seed + 3, 1, 6, 1.0) * 1.6
+    comb = 0.5 + 0.5 * np.sin(2 * np.pi * (36 * u + 14 * v) + warp * 4.0)
+    patch = smoothstep(1.4, 1.8, periodic_noise(size, seed + 4, 2, 10, 1.1) + mid * 0.15)
+    glue = patch * smoothstep(0.3, 0.75, comb) * smoothstep(-0.8, 0.4, periodic_noise(size, seed + 5, 15, 80, 0.6))
+    film = patch * 0.6
+    rgb *= 1.0 - film[..., None] * 0.22
+    rgb = rgb * (1.0 - glue[..., None] * 0.35) + np.array([0.14, 0.13, 0.12]) * glue[..., None] * 0.35
+
+    scrape = smoothstep(0.6, 1.8, np.abs(anisotropic_noise(size, seed + 6, 120, 6)))
+    rgb *= 1.0 + scrape[..., None] * 0.06
+    repair = smoothstep(1.9, 2.0, periodic_noise(size, seed + 7, 3, 14, 1.0))
+    rgb = rgb * (1.0 - repair[..., None] * 0.6) + np.array([0.64, 0.63, 0.60]) * repair[..., None] * 0.6
+    dust = smoothstep(0.2, 1.6, periodic_noise(size, seed + 8, 2, 16, 1.0)) * 0.5
+    rgb = rgb * (1.0 - dust[..., None] * 0.25) + np.array([0.66, 0.64, 0.6]) * dust[..., None] * 0.25
+    shrink = crack_lines(size, seed + 9, 14, 1.5, 0.45)
+    rgb *= 1.0 - shrink[..., None] * 0.5
+
+    h = low * 0.04 + sand * 0.02 + glue * 0.15 + film * 0.03 + repair * 0.05 - shrink * 0.8
+    rough = 0.86 - glue * 0.35 - film * 0.1 + dust * 0.06
+    ao = 1.0 - shrink * 0.4
+    return pack_maps(np.clip(rgb, 0, 1), h, 2.0, rough, ao)
+
+
+def exposed_concrete(size: int = 2048, seed: int = 361) -> dict:
+    """Fair-faced (exposed) concrete for columns, core walls and slab edges. Tile 2.4 m:
+    0.6 x 1.2 m form panels with crisp joints and cone tie holes, per-panel tone, bug holes,
+    efflorescence and dark streaks running down from the holes (aged)."""
+    u, v = uv_grid(size)
+    cols, rows = 4, 2
+    joint = np.maximum(joint_profile(u, cols, 0.001, 0.0006), joint_profile(v, rows, 0.001, 0.0006))
+    hole, ring = tie_holes(u, v, cols, rows, (0.25, 0.75), (0.012, 0.022), (2.4, 2.4))
+    pid = (np.floor(u * cols) + np.floor(v * rows) * cols).astype(int)
+    tone = rng(seed).normal(0, 0.022, cols * rows)[pid]
+    low = periodic_noise(size, seed + 1, 1, 8, 1.3)
+    mid = periodic_noise(size, seed + 2, 10, 80, 0.8)
+    cloud = periodic_noise(size, seed + 3, 4, 30, 1.0)
+    bug = smoothstep(2.3, 2.6, periodic_noise(size, seed + 4, 150, 450, 0.2))
+    lum = 0.63 + tone + low * 0.02 + mid * 0.012 + cloud * 0.012 - bug * 0.2
+    rgb = lum[..., None] * np.array([1.0, 0.995, 0.98])
+    rgb *= 1.0 - joint[..., None] * 0.3
+    rgb = rgb * (1.0 - ring[..., None] * 0.08)
+    rgb = rgb * (1.0 - hole[..., None]) + np.array([0.38, 0.37, 0.36]) * hole[..., None]
+
+    # Streaks below the tie holes (v up = image up): smear the hole mask downward.
+    streak_src = blur(np.maximum(hole, ring), 2)
+    trail = np.zeros_like(u)
+    for k in range(1, 40):
+        trail = np.maximum(trail, np.roll(streak_src, k * 6, axis=0) * (1.0 - k / 40.0))
+    efflo = trail * smoothstep(-0.2, 0.8, periodic_noise(size, seed + 5, 2, 12, 1.0))
+    dark = np.clip(anisotropic_noise(size, seed + 6, 60, 2.5) * 0.5, 0, 1) * \
+        smoothstep(0.4, 1.4, periodic_noise(size, seed + 7, 2, 8, 1.0))
+    rgb = rgb * (1.0 - efflo[..., None] * 0.25) + np.array([0.84, 0.84, 0.82]) * efflo[..., None] * 0.25
+    rgb *= 1.0 - dark[..., None] * 0.18
+    cracks = crack_lines(size, seed + 8, 8, 1.2, 0.25)
+    rgb *= 1.0 - cracks[..., None] * 0.45
+
+    h = tone * 0.5 + low * 0.02 - joint * 0.2 - bug * 0.35 - hole * 0.6 + ring * 0.04 - cracks * 0.7
+    rough = 0.72 + cloud * 0.03 + efflo * 0.1 - dark * 0.08
+    ao = 1.0 - hole * 0.5 - bug * 0.3 - cracks * 0.4
+    return pack_maps(np.clip(rgb, 0, 1), h, 2.0, rough, np.clip(ao, 0.3, 1))
+
+
 # ---------------------------------------------------------------- shader masks
 def crack_mask(size: int = 2048, seed: int = 251) -> dict:
     """Damage overlay for the interior shader. Single channel: crack strength scaled by a
@@ -330,8 +539,8 @@ def crack_mask(size: int = 2048, seed: int = 251) -> dict:
     (visible where mask > 1 - damage). Tile 2 m."""
     big_edge, cell = voronoi_edges(size, seed, 18)
     small = crack_lines(size, seed + 1, 60, 1.3, 0.6)
-    wobble = periodic_noise(size, seed + 2, 20, 100, 0.7) * 0.004
-    big = 1.0 - smoothstep(0.0, 2.6 / size, np.abs(big_edge + wobble))
+    big_edge = warp(big_edge, seed + 2, size / 250.0)
+    big = 1.0 - smoothstep(0.0, 2.6 / size, big_edge)
     order = rng(seed + 3).random(18)[cell]                 # reveal priority per region
     strength = np.maximum(big, small * 0.8)
     mask = strength * (0.25 + 0.75 * (1.0 - order))
@@ -356,6 +565,10 @@ TEXTURE_SETS = {
     "VinylJangpan": (vinyl_jangpan, (3.6, 3.6), 2048),
     "ConcreteFloor": (concrete_floor, (3.0, 3.0), 2048),
     "SteelPaint": (steel_paint, (1.2, 1.2), 2048),
+    "BareWall": (bare_wall, (MODULE_WIDTH, FLOOR_HEIGHT), 2048),
+    "BareSoffit": (bare_soffit, (2.4, 2.4), 2048),
+    "BareScreed": (bare_screed, (3.0, 3.0), 2048),
+    "ExposedConcrete": (exposed_concrete, (2.4, 2.4), 2048),
     "Cracks": (crack_mask, (2.0, 2.0), 2048),
     "GrimeMacro": (grime_macro, (8.0, 8.0), 1024),
 }

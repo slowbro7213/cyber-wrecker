@@ -111,10 +111,17 @@ SURFACES = {
     "MAT_Int_Floor_Terrazzo": {**side("Terrazzo"), "top_bottom_enabled": True,
                                **face("top", "Terrazzo"), **face("bottom", "CeilingTile")},
     "MAT_Int_Door_Steel": {**side("SteelPaint", (0.44, 0.52, 0.58)), "grime_strength": 0.15},
+    # Bare shell: finishes stripped (or never applied) and aged. Alpha of BareWall = leftover
+    # gypsum / skim, tinted by side_tint.
+    "MAT_Int_Bare_Wall": {**side("BareWall", (0.94, 0.93, 0.90)), "grime_strength": 0.3},
+    "MAT_Int_Bare_Concrete": {**side("ExposedConcrete"), "grime_strength": 0.25},
+    "MAT_Int_Bare_Slab": {**side("ExposedConcrete"), "top_bottom_enabled": True, "grime_strength": 0.25,
+                          **face("top", "BareScreed"), **face("bottom", "BareSoffit")},
 }
 DAMAGEABLE = ["MAT_Int_Wall_Plaster", "MAT_Int_Wall_PlasterMint", "MAT_Int_Wall_Wallpaper",
               "MAT_Int_Wall_Concrete", "MAT_Int_Slab_Unit", "MAT_Int_Slab_Corridor",
-              "MAT_Int_Floor_Terrazzo", "MAT_Int_Door_Steel"]
+              "MAT_Int_Floor_Terrazzo", "MAT_Int_Door_Steel",
+              "MAT_Int_Bare_Wall", "MAT_Int_Bare_Concrete", "MAT_Int_Bare_Slab"]
 
 # Props / flat materials: name -> (texture set or None, tint sRGB, roughness, metallic, emission)
 FLAT = {
@@ -127,6 +134,10 @@ FLAT = {
     "MAT_Int_Light_Housing": (None, (0.82, 0.82, 0.80), 0.5, 0.0, None),
     "MAT_Int_Light_Tube": (None, (0.92, 0.97, 1.0), 0.3, 0.0, (0.88, 0.96, 1.0, 2.5)),
     "MAT_Int_Metal_Painted": ("SteelPaint", (0.62, 0.60, 0.55), 1.0, 1.0, None),
+    "MAT_Int_Pipe_Red": (None, (0.55, 0.07, 0.06), 0.45, 0.0, None),
+    "MAT_Int_Galvanized": (None, (0.72, 0.73, 0.74), 0.5, 0.35, None),
+    "MAT_Int_Cable_Green": (None, (0.16, 0.40, 0.20), 0.5, 0.0, None),
+    "MAT_Int_Outlet": (None, (0.86, 0.85, 0.82), 0.4, 0.0, None),
 }
 
 
@@ -317,6 +328,90 @@ def prop_window_grille() -> MeshBuilder:
     return mb
 
 
+
+# ---------------------------------------------------------------- props: bare shell services
+def _rods(mb: MeshBuilder, xs, z_end: float) -> None:
+    for x in xs:
+        mb.cylinder((x, 0.0, 0.0), (x, 0.0, z_end), 0.005, "MAT_Int_Galvanized", 6)
+
+
+def prop_cable_tray() -> MeshBuilder:
+    """2.8 m ladder cable tray (0.3 m) hung on threaded rods with a green cable bundle."""
+    mb = MeshBuilder()
+    x0, x1, w, zb = -1.4, 1.4, 0.15, -0.40
+    m = "MAT_Int_Galvanized"
+    for y in (-w, w):
+        mb.box(x0, x1, y - 0.004, y + 0.004, zb, zb + 0.08, m, ("-x", "+x"))
+    n = 9
+    for i in range(n):
+        x = x0 + 0.15 + i * (x1 - x0 - 0.3) / (n - 1)
+        mb.box(x - 0.015, x + 0.015, -w, w, zb, zb + 0.01, m, ("-y", "+y"))
+    for i, (y, r) in enumerate(((-0.07, 0.016), (-0.03, 0.014), (0.01, 0.016), (0.05, 0.013), (-0.05, 0.012))):
+        z = zb + 0.01 + r + (0.02 if i == 4 else 0.0)
+        mb.cylinder((x0, y, z), (x1, y, z), r, "MAT_Int_Cable_Green" if i % 2 == 0 else "MAT_Int_Cable", 6)
+    for x in (-1.0, 1.0):
+        mb.box(x - 0.02, x + 0.02, -w - 0.03, w + 0.03, zb - 0.02, zb, m)
+        for y in (-w - 0.015, w + 0.015):
+            mb.cylinder((x, y, 0.0), (x, y, zb - 0.02), 0.005, m, 6)
+    return mb
+
+
+def prop_sprinkler() -> MeshBuilder:
+    """2.8 m red sprinkler branch with two pendent heads and rod hangers."""
+    mb = MeshBuilder()
+    z = -0.25
+    mb.cylinder((-1.4, 0.0, z), (1.4, 0.0, z), 0.032, "MAT_Int_Pipe_Red", 10)
+    for x in (-0.7, 0.7):
+        mb.cylinder((x, 0.0, z - 0.03), (x, 0.0, z - 0.12), 0.014, "MAT_Int_Pipe_Red", 8)
+        mb.cylinder((x, 0.0, z - 0.12), (x, 0.0, z - 0.15), 0.01, "MAT_Int_Galvanized", 8)
+        mb.cylinder((x, 0.0, z - 0.15), (x, 0.0, z - 0.156), 0.028, "MAT_Int_Galvanized", 10, (True, True))
+    for x in (-1.1, 0.0, 1.1):
+        mb.box(x - 0.012, x + 0.012, -0.04, 0.04, z - 0.04, z - 0.032, "MAT_Int_Galvanized")
+        mb.cylinder((x, 0.0, 0.0), (x, 0.0, z + 0.032), 0.005, "MAT_Int_Galvanized", 6)
+    return mb
+
+
+def prop_duct() -> MeshBuilder:
+    """2.8 m spiral round duct (D 0.36 m) with seam rings and strap hangers."""
+    mb = MeshBuilder()
+    zc, r = -0.33, 0.18
+    m = "MAT_Int_Galvanized"
+    mb.cylinder((-1.4, 0.0, zc), (1.4, 0.0, zc), r, m, 14)
+    for x in (-1.4, 0.0, 1.4):
+        x0, x1 = max(x - 0.02, -1.4), min(x + 0.02, 1.4)
+        mb.cylinder((x0, 0.0, zc), (x1, 0.0, zc), r + 0.006, m, 14)
+    for x in (-0.8, 0.8):
+        mb.box(x - 0.015, x + 0.015, -r - 0.01, r + 0.01, zc - r - 0.012, zc - r - 0.006, m)
+        for y in (-r - 0.01, r + 0.01):
+            mb.box(x - 0.015, x + 0.015, y - 0.002, y + 0.002, zc - r - 0.012, zc, m)
+            mb.cylinder((x, y, 0.0), (x, y, zc), 0.005, m, 6)
+    return mb
+
+
+def prop_stud_track() -> MeshBuilder:
+    """Leftover metal stud (C-channel 75 mm) from a stripped partition, floor to ceiling.
+    Wall-mounted: back at local y = 0, opening away from the wall."""
+    mb = MeshBuilder()
+    m = "MAT_Int_Galvanized"
+    hh = itex.CEILING_HEIGHT
+    mb.box(-0.0375, 0.0375, -0.002, 0.0, 0.0, hh, m, ("+y",))
+    for x in (-0.0375, 0.0355):
+        mb.box(x, x + 0.002, -0.04, -0.002, 0.0, hh, m)
+    return mb
+
+
+def prop_outlet_box() -> MeshBuilder:
+    """Wall outlet back box with the cover gone and two cut wire stubs."""
+    mb = MeshBuilder()
+    z0 = 0.3
+    mb.box(-0.035, 0.035, -0.012, 0.0, z0, z0 + 0.11, "MAT_Int_Outlet", ("+y",))
+    mb.box(-0.025, 0.025, -0.0125, -0.012, z0 + 0.02, z0 + 0.09, "MAT_Int_Cable", ("+y",))
+    for x, ln in ((-0.012, 0.07), (0.012, 0.05)):
+        mb.cylinder((x, -0.016, z0 + 0.02), (x, -0.016, z0 + 0.02 - ln), 0.003,
+                    "MAT_Int_Cable_Green" if x < 0 else "MAT_Int_Cable", 5)
+    return mb
+
+
 PROPS = {
     "SM_Int_Conduit_2p8m": prop_conduit,
     "SM_Int_PipeRiser": prop_riser,
@@ -325,7 +420,15 @@ PROPS = {
     "SM_Int_FireExtinguisher": prop_extinguisher,
     "SM_Int_Handrail_2p8m": prop_handrail,
     "SM_Int_WindowGrille_1p4m": prop_window_grille,
+    "SM_Int_CableTray_2p8m": prop_cable_tray,
+    "SM_Int_Sprinkler_2p8m": prop_sprinkler,
+    "SM_Int_Duct_2p8m": prop_duct,
+    "SM_Int_StudTrack": prop_stud_track,
+    "SM_Int_OutletBox": prop_outlet_box,
 }
+
+
+PREVIEW_COLS = 6  # preview shelf layout only
 
 
 def build_props() -> dict[str, bpy.types.Object]:
@@ -334,11 +437,11 @@ def build_props() -> dict[str, bpy.types.Object]:
     for name in FLAT:
         build_blender_material(name)
     objs = {}
-    x = 0.0
-    for name, fn in PROPS.items():
+    for i, (name, fn) in enumerate(PROPS.items()):
         obj = meshkit.make_object(name, fn(), col, prop_tile)
-        obj.location = (x, 0.0, 1.2 if "Conduit" in name or "Light" in name else 0.0)
-        x += 3.2
+        hung = any(k in name for k in ("Conduit", "Light", "CableTray", "Sprinkler", "Duct"))
+        col_i, row = i % PREVIEW_COLS, i // PREVIEW_COLS
+        obj.location = (col_i * 3.2, 0.0, (2.0 if hung else 0.0) - row * 3.2)
         objs[name] = obj
     return objs
 
@@ -376,8 +479,9 @@ def setup_preview(objs) -> None:
     cam_data.lens = 18
     cam = bpy.data.objects.new("CAM_Preview_Props", cam_data)
     scene.collection.objects.link(cam)
-    span = 3.2 * (len(objs) - 1)
-    cam.location = (span / 2, -11.5, 2.0)
+    span = 3.2 * (min(len(objs), PREVIEW_COLS) - 1)
+    rows = (len(objs) + PREVIEW_COLS - 1) // PREVIEW_COLS
+    cam.location = (span / 2, -11.5, 1.2 - (rows - 1) * 1.6)
     cam.rotation_euler = (math.radians(86), 0, 0)
     scene.camera = cam
     sun = bpy.data.objects.new("LGT_Sun", bpy.data.lights.new("LGT_Sun", "SUN"))
@@ -389,7 +493,7 @@ def setup_preview(objs) -> None:
     scene.world = world
     scene.render.engine = "CYCLES"
     scene.cycles.samples = 32
-    scene.render.resolution_x, scene.render.resolution_y = 1600, 700
+    scene.render.resolution_x, scene.render.resolution_y = 1600, 900
     scene.view_settings.view_transform = "AgX"
 
 

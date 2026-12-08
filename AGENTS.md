@@ -405,10 +405,19 @@ G="C:/Program Files/Godot/Godot.exe"
   - 파손 표시는 `damage`(0~1)다. 균열 마스크(`T_Cracks_Mask`)에서 `1 − damage`보다 큰 곳을 균열로 그린다. `_Damaged` 재질은 `damage = 0.65`이고, `Destructible`의 손상 재질 교체에 그대로 쓸 수 있다. 인스턴스마다 값을 바꾸려면 셰이더 파라미터를 인스턴스 uniform으로 옮긴다.
   - 큰 얼룩 텍스처(`T_GrimeMacro_Mask`, 8m 주기)를 곱해서 타일 반복을 가린다.
 - 표면 재질(각각 `_Damaged` 변형 있음): `MAT_Int_Wall_{Plaster,PlasterMint,Wallpaper,Concrete}`, `MAT_Int_Slab_{Unit,Corridor}`(세대: 장판 바닥 + 텍스 천장 / 복도: 콘크리트 바닥 + 텍스 천장), `MAT_Int_Floor_Terrazzo`(계단참), `MAT_Int_Door_Steel`
-- 소품 7개 (`interior_props.glb`, 소품 재질은 `StandardMaterial3D`/`ORMMaterial3D`): `SM_Int_Conduit_2p8m`(천장 밑 배관 + 전선관 + 케이블), `SM_Int_PipeRiser`(입상관), `SM_Int_Light_Fluorescent`(형광등, 발광 재질), `SM_Int_MeterBox`, `SM_Int_FireExtinguisher`, `SM_Int_Handrail_2p8m`, `SM_Int_WindowGrille_1p4m`
-- 텍스처 9세트 (`interior_tex.py`): `PlasterPaint`·`Wallpaper`(2.8 × 3.075m, 세로가 바닥 → 천장이라 층고와 맞는다), `CeilingTile`(600mm 판 + T바), `Terrazzo`(1.2m 황동 줄눈), `VinylJangpan`(노란 장판), `ConcreteFloor`, `SteelPaint`(알파 = 페인트, ORM B = 금속성), `Cracks`·`GrimeMacro`(단일 채널 마스크). 벽 텍스처의 층고 기준값은 `interior_tex.py`의 `FLOOR_HEIGHT`/`CEILING_HEIGHT`/`MODULE_WIDTH`이고, 어긋나면 `tests/unit/test_interior_kit.gd`가 실패한다.
+- 골조(내장 철거 후, 또는 마감 없이 시간이 지난 노출 콘크리트) 표면 재질(각각 `_Damaged` 변형 있음):
+  - `MAT_Int_Bare_Wall`: 마감을 뜯어낸 벽. 알파 = 남은 석고·퍼티(틴트 대상), 0.47m 간격 스터드 자국(접착제·나사 구멍), 거푸집 줄눈·폼타이, 전선관 홈(모르타르 메움), 누수 줄
+  - `MAT_Int_Bare_Concrete`: 노출 콘크리트(기둥·코어 벽·슬래브 단면). 0.6 × 1.2m 거푸집 판, 콘 폼타이 구멍, 기포, 백화·흘러내린 얼룩
+  - `MAT_Int_Bare_Slab`: 윗면 = 장판을 걷어낸 모르타르 바닥(빗살 접착제 잔재, 긁힌 자국, 보수 자국, 수축 균열), 아랫면 = 천장재를 걷어낸 슬래브 하부(거푸집 줄눈, 행거 앵커와 녹, 옛 천장틀 자국, 누수 얼룩)
+- 소품 12개 (`interior_props.glb`, 소품 재질은 `StandardMaterial3D`/`ORMMaterial3D`):
+  - 공용부: `SM_Int_Conduit_2p8m`(천장 밑 배관 + 전선관 + 케이블), `SM_Int_PipeRiser`(입상관), `SM_Int_Light_Fluorescent`(형광등, 발광 재질), `SM_Int_MeterBox`, `SM_Int_FireExtinguisher`, `SM_Int_Handrail_2p8m`, `SM_Int_WindowGrille_1p4m`
+  - 골조 설비: `SM_Int_CableTray_2p8m`(사다리형 트레이 + 케이블), `SM_Int_Sprinkler_2p8m`(적색 배관 + 헤드 2개), `SM_Int_Duct_2p8m`(원형 스파이럴 덕트), `SM_Int_StudTrack`(철거하고 남은 경량 스터드, 바닥 → 천장), `SM_Int_OutletBox`(덮개 없는 콘센트 박스 + 잘린 전선)
+  - 천장에 다는 소품은 원점이 천장면이고 아래로 늘어진다. 벽 소품은 원점이 벽면 하단 중앙이다.
+  - GL Compatibility에는 반사 환경이 없으면 금속성이 높은 재질이 검게 보인다. 소품 금속 재질은 금속성 0.4 안팎으로 둔다.
+- 텍스처 13세트 (`interior_tex.py`): `PlasterPaint`·`Wallpaper`·`BareWall`(2.8 × 3.075m, 세로가 바닥 → 천장이라 층고와 맞는다), `CeilingTile`(600mm 판 + T바), `Terrazzo`(1.2m 황동 줄눈), `VinylJangpan`(노란 장판), `ConcreteFloor`, `SteelPaint`(알파 = 페인트, ORM B = 금속성), `BareSoffit`·`ExposedConcrete`(2.4m, 거푸집 0.6 × 1.2m 판), `BareScreed`(3m), `Cracks`·`GrimeMacro`(단일 채널 마스크). 벽 텍스처의 층고 기준값은 `interior_tex.py`의 `FLOOR_HEIGHT`/`CEILING_HEIGHT`/`MODULE_WIDTH`이고, 어긋나면 `tests/unit/test_interior_kit.gd`가 실패한다.
 - 다시 빌드: `blender --background --factory-startup --python tools/blender/interior_kit/build_kit.py -- [--preview <png>] [--skip-textures] [--scale <배율>]`, 이어서 §9.3의 가져오기 절차.
 - **게임 연동은 아직 없다.** `Building.MAT_COLORS`(천장/벽/창/문 단색)와 `BuildingCore` 재질을 이 `.tres`로 바꾸는 것은 따로 정한다:
   - 세대 내부(벽지·장판)와 공용부(2단 페인트·콘크리트)를 어느 조각에 어떤 재질로 줄지 (평면 데이터에 재질 필드를 둘지)
+  - 골조 재질(`MAT_Int_Bare_*`)을 언제 쓸지 (처음부터 내장이 철거된 동으로 볼지, 층·세대마다 섞을지, 천장 조각을 부수면 그 위 슬래브 하부가 골조로 드러나게 할지)
   - 손상 단계를 지금처럼 재질 교체 2단계로 둘지, `damage`를 HP 비율에 맞춰 연속으로 바꿀지
   - 소품을 어디에 둘지 (코어 복도·계단실 고정 배치 또는 세대 안 무작위 배치), 파괴 대상인지

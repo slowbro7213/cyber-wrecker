@@ -41,10 +41,45 @@ materials/extract_format=0
 materials/extract_path=""
 _subresources={
 "materials": {
+"MAT_Int_Bare_Concrete": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/materials/interior/MAT_Int_Bare_Concrete.tres",
+"use_external/path": "res://assets/materials/interior/MAT_Int_Bare_Concrete.tres"
+},
+"MAT_Int_Bare_Concrete_Damaged": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/materials/interior/MAT_Int_Bare_Concrete_Damaged.tres",
+"use_external/path": "res://assets/materials/interior/MAT_Int_Bare_Concrete_Damaged.tres"
+},
+"MAT_Int_Bare_Slab": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/materials/interior/MAT_Int_Bare_Slab.tres",
+"use_external/path": "res://assets/materials/interior/MAT_Int_Bare_Slab.tres"
+},
+"MAT_Int_Bare_Slab_Damaged": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/materials/interior/MAT_Int_Bare_Slab_Damaged.tres",
+"use_external/path": "res://assets/materials/interior/MAT_Int_Bare_Slab_Damaged.tres"
+},
+"MAT_Int_Bare_Wall": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/materials/interior/MAT_Int_Bare_Wall.tres",
+"use_external/path": "res://assets/materials/interior/MAT_Int_Bare_Wall.tres"
+},
+"MAT_Int_Bare_Wall_Damaged": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/materials/interior/MAT_Int_Bare_Wall_Damaged.tres",
+"use_external/path": "res://assets/materials/interior/MAT_Int_Bare_Wall_Damaged.tres"
+},
 "MAT_Int_Cable": {
 "use_external/enabled": true,
 "use_external/fallback_path": "res://assets/materials/interior/MAT_Int_Cable.tres",
 "use_external/path": "res://assets/materials/interior/MAT_Int_Cable.tres"
+},
+"MAT_Int_Cable_Green": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/materials/interior/MAT_Int_Cable_Green.tres",
+"use_external/path": "res://assets/materials/interior/MAT_Int_Cable_Green.tres"
 },
 "MAT_Int_Conduit": {
 "use_external/enabled": true,
@@ -71,6 +106,11 @@ _subresources={
 "use_external/fallback_path": "res://assets/materials/interior/MAT_Int_Floor_Terrazzo_Damaged.tres",
 "use_external/path": "res://assets/materials/interior/MAT_Int_Floor_Terrazzo_Damaged.tres"
 },
+"MAT_Int_Galvanized": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/materials/interior/MAT_Int_Galvanized.tres",
+"use_external/path": "res://assets/materials/interior/MAT_Int_Galvanized.tres"
+},
 "MAT_Int_Glass_Dirty": {
 "use_external/enabled": true,
 "use_external/fallback_path": "res://assets/materials/interior/MAT_Int_Glass_Dirty.tres",
@@ -91,6 +131,11 @@ _subresources={
 "use_external/fallback_path": "res://assets/materials/interior/MAT_Int_Metal_Painted.tres",
 "use_external/path": "res://assets/materials/interior/MAT_Int_Metal_Painted.tres"
 },
+"MAT_Int_Outlet": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/materials/interior/MAT_Int_Outlet.tres",
+"use_external/path": "res://assets/materials/interior/MAT_Int_Outlet.tres"
+},
 "MAT_Int_Paint_Red": {
 "use_external/enabled": true,
 "use_external/fallback_path": "res://assets/materials/interior/MAT_Int_Paint_Red.tres",
@@ -100,6 +145,11 @@ _subresources={
 "use_external/enabled": true,
 "use_external/fallback_path": "res://assets/materials/interior/MAT_Int_Pipe_Blue.tres",
 "use_external/path": "res://assets/materials/interior/MAT_Int_Pipe_Blue.tres"
+},
+"MAT_Int_Pipe_Red": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/materials/interior/MAT_Int_Pipe_Red.tres",
+"use_external/path": "res://assets/materials/interior/MAT_Int_Pipe_Red.tres"
 },
 "MAT_Int_Rail_Dark": {
 "use_external/enabled": true,

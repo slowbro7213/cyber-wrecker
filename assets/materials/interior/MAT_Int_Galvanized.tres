@@ -1,0 +1,7 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[resource]
+resource_name = "MAT_Int_Galvanized"
+albedo_color = Color(0.720, 0.730, 0.740, 1)
+metallic = 0.35
+roughness = 0.5
