@@ -6,6 +6,7 @@
 형식: `## YYYY-MM-DD` 아래에 `- [문서 §절] 무엇이 어떻게 바뀌었는지 (이유)`.
 
 ## 2026-12-09
+- [AGENTS.md §9.1, §9.2 / tools/blender/README.md §1] blender-skills 위치를 프로젝트 `.claude/skills/` → PC의 사용자 skill 폴더(Claude Code `~/.claude/skills/`, Codex `~/.agents/skills/`)로 옮겼다. Codex도 같이 쓰게 되어서, 프로젝트에 링크나 복사본을 두지 않으려고. Codex MCP 등록(`.codex/config.toml`)을 추가하고 `.agents/`, `.codex/`를 gitignore에 넣었다.
 - [AGENTS.md §4.6 신설, §4.3, §2.4, §3, §6.1 / DESIGN.md §1, §4, §7] 다국어 도입. Godot 내장 번역(CSV)으로 스킬 이름·설명·해금 기능 문구의 한국어·영문을 `localization/skills.csv`에서 관리한다. 이전에는 `SkillTreeDB` 노드의 `name`/`desc` 필드와 `FEATURE_LABELS`에 한국어만 있었다 (DB에서 제거). 언어는 `GameSettings.locale`(기본 ko, 설정 화면에는 아직 없음). §2.4 용어표에 영문 열과 게임 용어 행 추가.
 - [STORY.md §7] 기록물 기기 "아이패드" → "태블릿" (실존 상표 금지, AGENTS.md §2.4). 게임 표시 문자열도 같이 바꿨다.
 - [스킬 이름·설명] 기술 수준(0.9유형)을 넘는 표현(역장, 중력장 조작, 특이점, 양자, 다세계, 확률장)을 그럴듯한 공학 표현으로 교체. id는 그대로라 세이브 호환. 쿼크의 행운(사용자 원문)은 유지하고, 하위 노드는 "설명되지 않는 행운을 기록·학습해 활용"하는 방향으로 바꿨다.

@@ -4,14 +4,14 @@
 
 ## 1. 도구 설치 (PC마다 한 번)
 - 3D 모델링 작업(메쉬, 텍스처, 재질, 에셋 내보내기)은 **blender-skills**로 검토하고 계획한다.
-  - 출처: https://github.com/arjun988/blender-skills (MIT). 저장소에는 포함하지 않으므로(`.claude/`는 gitignore) 각자 받아서 `.claude/skills/`에 둔다. 공용 참조 문서는 `.claude/skills/references/`에 있어야 skill 안의 `../references/...` 링크가 맞는다.
+  - 출처: https://github.com/arjun988/blender-skills (MIT). 저장소에는 넣지 않는다. 각자 받아서 PC의 사용자 skill 폴더에 둔다: Claude Code는 `~/.claude/skills/`, Codex는 `~/.agents/skills/`. 두 도구를 다 쓰면 양쪽에 같은 내용을 복사하고, 갱신할 때도 둘 다 바꾼다. 공용 참조 문서는 같은 폴더의 `references/`에 있어야 skill 안의 `../references/...` 링크가 맞는다.
   - 진입점은 `blender-director`다. 작업을 분석하고, Production Brief(유형·예산·내보내기·기준점)를 먼저 쓰고, 필요한 전문 skill의 순서를 정한다.
   - 참조 사진이 있으면 `references/reference-image-match.md` 절차를 따른다 (분석 → 카메라 맞춤 → 실루엣 → 재질 → 조명 → 스크린샷 비교 반복).
   - 자주 쓰는 skill: 모듈 키트 `environment-artist`, 텍스처 `texture-workflow`·`uv-workflow`, 출고 전 점검 `asset-optimization`·`qa-review`, Godot 납품 `godot-export`.
 - Blender 5.1+(현재 5.2)와 **공식 Blender Lab MCP**를 쓴다.
   - Blender 쪽: 애드온 `mcp`. 자동 시작이고 `localhost:9876`에서 대기한다.
-  - Claude Code 쪽: 공식 git에서 설치한다. `pip install "git+https://projects.blender.org/lab/blender_mcp.git#subdirectory=mcp"` (전용 venv 권장). **PyPI의 `blender-mcp`는 이름만 같은 서드파티 패키지다.**
-  - 등록은 PC마다 경로가 달라서 각자 한다: `claude mcp add --scope project blender -- <venv>/Scripts/blender-mcp.exe`. 결과 파일 `.mcp.json`은 gitignore 대상이다.
+  - 에이전트 쪽: 공식 git에서 설치한다. `pip install "git+https://projects.blender.org/lab/blender_mcp.git#subdirectory=mcp"` (전용 venv 권장). **PyPI의 `blender-mcp`는 이름만 같은 서드파티 패키지다.**
+  - 등록은 PC마다 경로가 달라서 각자 한다: `claude mcp add --scope project blender -- <venv>/Scripts/blender-mcp.exe`. 결과 파일 `.mcp.json`은 gitignore 대상이다. Codex는 `.codex/config.toml`의 `[mcp_servers.blender]`(`command = "<venv>/Scripts/blender-mcp.exe"`)로 등록하고, 이 파일도 gitignore 대상이다.
   - skill 문서에 나오는 도구 이름은 다른 MCP 기준이다. 공식 서버의 대응: `get_viewport_screenshot` → `get_screenshot_of_window_as_image` / `get_screenshot_of_area_as_image`, `get_scene_info` → `get_objects_summary`.
 
 ## 2. 공용 코드 (`common/`)

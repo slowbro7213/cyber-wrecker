@@ -28,8 +28,11 @@ desktop.ini
 *.blend2
 *.blend@
 
-# Claude Code — skill·설정은 각자 설치한다 (blender-skills 출처는 AGENTS.md §9.1)
+# 에이전트 개인 설정 — blender-skills 는 사용자 폴더(~/.claude/skills, ~/.agents/skills)에 각자 설치한다 (AGENTS.md §9.1)
+.agents/
 .claude/
+# Codex — MCP 서버 등록 등 개인 설정 (AGENTS.md §9.1)
+.codex/
 # MCP 서버 등록은 PC 마다 경로가 달라 개인 설정으로 둔다 (AGENTS.md §9.1)
 .mcp.json
 

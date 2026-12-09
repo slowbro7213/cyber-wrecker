@@ -231,7 +231,7 @@ G="C:/Program Files/Godot/Godot.exe"
 ## 9. 3D 에셋 파이프라인 (Blender → Godot)
 
 ### 9.1 도구
-- 3D 작업은 **blender-skills**(진입점 `blender-director`)로 검토·계획하고, Blender 5.1+와 **공식 Blender Lab MCP**를 쓴다. 설치·등록 방법과 MCP 도구 이름 대응은 [tools/blender/README.md](tools/blender/README.md). `.claude/`와 `.mcp.json`은 커밋하지 않는다.
+- 3D 작업은 **blender-skills**(진입점 `blender-director`)로 검토·계획하고, Blender 5.1+와 **공식 Blender Lab MCP**를 쓴다. 설치·등록 방법과 MCP 도구 이름 대응은 [tools/blender/README.md](tools/blender/README.md). blender-skills는 PC의 사용자 skill 폴더(Claude Code `~/.claude/skills/`, Codex `~/.agents/skills/`)에 둔다. `.claude/`, `.agents/`, `.codex/`, `.mcp.json`은 커밋하지 않는다.
 - 에셋은 **다시 만들 수 있는 빌드 스크립트**로 만든다 (`tools/blender/<세트>/build_kit.py`, `blender --background --factory-startup --python ...`). MCP는 열린 장면 조사, 스크린샷 비교, 검증에 쓴다.
   - 결과물(`.glb`, `.png`, `.tres`, `.blend`)을 손으로 고치지 않는다. 스크립트를 고쳐서 다시 빌드한다.
   - Blender에서 손으로 만든 에셋은 그 `.blend`가 원본이고 §9.2 폴더 규칙을 따른다.
@@ -247,7 +247,7 @@ G="C:/Program Files/Godot/Godot.exe"
 | `assets/shader/*.gdshader` | 세트 공유 셰이더 |
 | `assets/models/weapons/<무기 id>.glb` | 1인칭 무기 모델 (텍스처 내장). `WeaponDB`의 `model`/`model_scale`로 연결, 축 규약은 `WeaponView` 주석 |
 
-이름은 `.claude/skills/references/naming-conventions.md`: 메쉬 `SM_`, 재질 `MAT_`, 텍스처 `T_`, 컬렉션 `COL_`, 카메라 `CAM_`, 조명 `LGT_`, 미리보기 전용 `PRV_`(내보내지 않음).
+이름은 skill 폴더의 `references/naming-conventions.md`: 메쉬 `SM_`, 재질 `MAT_`, 텍스처 `T_`, 컬렉션 `COL_`, 카메라 `CAM_`, 조명 `LGT_`, 미리보기 전용 `PRV_`(내보내지 않음).
 
 ### 9.3 규칙
 - 단위 1 = 1m. Blender Z-up → glTF/Godot Y-up (내보내기가 변환). 실내 쪽/앞쪽은 Blender −Y = Godot +Z.
