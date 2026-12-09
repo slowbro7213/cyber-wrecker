@@ -269,7 +269,7 @@ func test_06_aiming_ceiling_auto_attacks() -> void:
 	# 10 물리 프레임(약 0.17초) < 내려치기까지 걸리는 시간 → 들어 올리는 중, 아직 피해 없음
 	assert_lt(10.0 / Engine.physics_ticks_per_second, Balance.swing_impact_delay(GameState.stat("attack_speed")))
 	assert_true(_main.player.attack.is_swinging(), "조준 → 휘두르기 시작")
-	assert_true(_main.player.weapon_view.is_swinging(), "무기 동작 재생")
+	assert_true(_main.player.weapon_view.is_attacking(), "무기 동작 재생")
 	assert_signal_not_emitted(EventBus, "damage_dealt", "내려치기 전에는 피해 없음")
 	await wait_seconds(2.0)
 	assert_signal_emitted(EventBus, "damage_dealt", "내려친 순간 피해")

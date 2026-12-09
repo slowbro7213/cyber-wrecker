@@ -1,6 +1,6 @@
-[gd_resource type="Resource" script_class="SwingStyle" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="SwingMotion" load_steps=2 format=3]
 
-[ext_resource type="Script" path="res://scripts/player/swing_style.gd" id="1_swing"]
+[ext_resource type="Script" path="res://scripts/player/swing_motion.gd" id="1_swing"]
 
 [resource]
 script = ExtResource("1_swing")

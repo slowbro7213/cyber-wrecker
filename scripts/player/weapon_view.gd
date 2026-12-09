@@ -8,17 +8,18 @@ extends Node3D
 const MODEL_BASIS := Basis(Vector3(0, 1, 0), Vector3(0, 0, -1), Vector3(-1, 0, 0))
 ## 손이 쥐는 지점(손잡이 끝에서 모델 길이 비율). 이 점이 이 노드 원점에 온다.
 const GRIP := 0.12
-## 공격 동작은 SwingStyle 리소스 (WeaponDB "swing_style", 없으면 세로 내려치기). Balance.SWING_* 비율로 공격 주기를 나눈다.
-const DEFAULT_SWING_STYLE := "res://resources/swing/swing_vertical.tres"
+## 공격 동작은 AttackMotion 리소스 (SwingMotion 휘두르기 / ThrustMotion 찌르기, WeaponDB "attack_motion",
+## 없으면 세로 내려치기). 동작이 무엇이든 자세 목록(AttackMotion.poses)을 차례로 재생만 한다.
+const DEFAULT_MOTION := "res://resources/attack_motion/swing_vertical.tres"
 const CANCEL_TIME := 0.15
 
 var _visual: Node3D = null
 var _bob: WeaponBob
 var _pivot: Node3D
-var _roll: Node3D   # 손잡이 축 굴림 (SwingStyle.hold_roll, 휘두르는 동안 고정)
+var _roll: Node3D   # 손잡이 축 굴림 (AttackMotion.hold_roll, 동작하는 동안 고정)
 var _tween: Tween = null
 var _rest_position := Vector3.ZERO
-var _style: SwingStyle
+var _motion: AttackMotion
 
 
 func _ready() -> void:
@@ -39,40 +40,33 @@ func refresh() -> void:
 		_visual.queue_free()
 		_visual = null
 	var w := WeaponDB.get_weapon(GameState.equipped_weapon)
-	var style_path: String = w.get("swing_style", DEFAULT_SWING_STYLE)
-	_style = load(style_path) as SwingStyle
-	_roll.rotation_degrees = Vector3(0.0, 0.0, _style.hold_roll)
+	var motion_path: String = w.get("attack_motion", DEFAULT_MOTION)
+	_motion = load(motion_path) as AttackMotion
+	_roll.rotation_degrees = Vector3(0.0, 0.0, _motion.hold_roll)
 	var path: String = w.get("model", "")
 	var scene: PackedScene = null
 	if path != "":
 		scene = load(path) as PackedScene
 	if scene != null:
 		_visual = _make_model(scene, float(w.get("model_scale", 1.0)))
-		_pivot.rotation_degrees = _style.hold_rotation   # 쥐는 자세 (동작마다 다름)
+		_pivot.rotation_degrees = _motion.hold_rotation   # 쥐는 자세 (동작마다 다름)
 	else:
 		_visual = _make_box(int(w["tier"]), w["color"])
 		_pivot.rotation = Vector3.ZERO
 	_roll.add_child(_visual)
 
 
-## 공격 동작 1회 (cycle = 공격 주기, 초). 들기 → 치기(끝 = 피해 시점) → [밀어 치기] → 되돌리기.
-func play_swing(cycle: float) -> void:
-	var windup := cycle * Balance.SWING_WINDUP_RATIO
-	var strike := cycle * Balance.SWING_STRIKE_RATIO
-	var recover := maxf(cycle - windup - strike, 0.01)
-	var follow := recover * _style.follow_ratio
+## 공격 동작 1회 (cycle = 공격 주기, 초). 자세 목록의 치기 끝 = 피해 시점 (Balance.swing_impact_delay).
+func play_attack(cycle: float) -> void:
 	_kill_tween()
 	_tween = create_tween()
-	_tween_pose(_style.raise_rotation, _style.raise_offset, windup, Tween.TRANS_SINE, Tween.EASE_IN_OUT)
-	_tween_pose(_style.strike_rotation, _style.strike_offset, strike, Tween.TRANS_CUBIC, Tween.EASE_IN)
-	if follow > 0.0:
-		_tween_pose(_style.follow_rotation, _style.follow_offset, follow, Tween.TRANS_SINE, Tween.EASE_OUT)
-	_tween_pose(Vector3.ZERO, Vector3.ZERO, recover - follow, Tween.TRANS_SINE, Tween.EASE_IN_OUT)
+	for pose: AttackMotion.Pose in _motion.poses(cycle):
+		_tween_pose(pose.rotation, pose.offset, pose.time, pose.trans, pose.ease_type)
 
 
 ## 장착 무기의 공격 동작 (테스트용)
-func swing_style() -> SwingStyle:
-	return _style
+func attack_motion() -> AttackMotion:
+	return _motion
 
 
 ## 손잡이 축 굴림 (도, 테스트용)
@@ -85,15 +79,15 @@ func set_motion(speed: float) -> void:
 	_bob.set_motion(speed)
 
 
-## 휘두르기를 멈추고 제자리로.
-func cancel_swing() -> void:
+## 공격 동작을 멈추고 제자리로.
+func cancel_attack() -> void:
 	_kill_tween()
 	_tween = create_tween()
 	_tween_pose(Vector3.ZERO, Vector3.ZERO, CANCEL_TIME, Tween.TRANS_SINE, Tween.EASE_OUT)
 
 
 ## 쉬는 자세가 아닌지 (테스트용)
-func is_swinging() -> bool:
+func is_attacking() -> bool:
 	return _tween != null and _tween.is_running()
 
 

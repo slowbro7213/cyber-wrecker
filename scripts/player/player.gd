@@ -144,12 +144,12 @@ func _process(_delta: float) -> void:
 
 ## 공격 동작 시작 (cycle = 공격 1회 주기, 초). 피해는 AttackController 가 내려친 순간에 준다.
 func start_swing(cycle: float) -> void:
-	weapon_view.play_swing(cycle)
+	weapon_view.play_attack(cycle)
 
 
 ## 휘두르다 작업이 끝났을 때 무기를 제자리로.
 func cancel_swing() -> void:
-	weapon_view.cancel_swing()
+	weapon_view.cancel_attack()
 
 
 func _update_interactable() -> void:

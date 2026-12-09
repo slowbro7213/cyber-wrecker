@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ThrustMotion" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/player/thrust_motion.gd" id="1_thrust"]
+
+[resource]
+script = ExtResource("1_thrust")
+hold_rotation = Vector3(6, 6, 0)
+hold_roll = 0.0
+draw_rotation = Vector3(-3, -2, 0)
+draw_offset = Vector3(0.03, -0.03, 0.14)
+thrust_rotation = Vector3(7, 9, 0)
+thrust_offset = Vector3(-0.15, 0.1, -0.34)
+hold_ratio = 0.35
+chatter_amplitude = 0.015
+chatter_count = 4

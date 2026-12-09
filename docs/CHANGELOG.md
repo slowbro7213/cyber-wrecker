@@ -6,6 +6,7 @@
 형식: `## YYYY-MM-DD` 아래에 `- [문서 §절] 무엇이 어떻게 바뀌었는지 (이유)`.
 
 ## 2026-12-09
+- [DESIGN.md §6 조준·스윙] 해머드릴·매시브 브레이커의 공격 동작을 세로 내려치기에서 창처럼 찌르기로 바꿨다 (사용자 요청). 동작 리소스를 공통 틀 `AttackMotion`과 형제 구현 `SwingMotion`(이전 `SwingStyle`)·`ThrustMotion`으로 나눴다 (사용자 요청: 휘두르기와 찌르기를 형제 객체로). 리소스 폴더 `resources/swing/` → `resources/attack_motion/`, `WeaponDB` 키 `swing_style` → `attack_motion`.
 - [DESIGN.md §9] 해머드릴에 3D 모델을 붙였다 (사용자 요청, `assets/models/weapons/hammer_drill.glb`). 이전에는 오함마·모닝스타·워해머만 모델이 있었다.
 - [DESIGN.md §6 조준·스윙] 오함마·모닝스타·워해머의 공격 동작을 세로 내려치기에서 가로 휘두르기(시야 오른쪽에서 준비 → 화면 중앙 조준점으로 스윙)로 바꿨다 (사용자 요청). 해머드릴·매시브 브레이커는 그대로 세로. 동작을 `WeaponView` 상수에서 무기별 `SwingStyle` 리소스로 옮겼다. 휘두르는 동안 손잡이 축 회전을 없애고 머리 방향을 쉴 때부터 고정했다 (사용자 지적: 첫 구현은 화면 아래를 가로질러 왼쪽 끝까지 휘둘렀고, 준비 중 무기가 손잡이 축으로 90° 돌아 워해머의 뒤쪽 날이 앞장섰다). 두 번째 구현(머리를 옆으로 눕혀 들기)도 의도와 달라, 평소 세워 들고 앞면이 앞 → 그립 축으로 머리를 오른쪽까지 당김 → 세로 축 스윙으로 조준점 타격으로 다시 맞췄다 (`SwingStyle.hold_rotation` 추가, `WeaponView.HOLD_ROTATION` 상수 제거).
 - [DESIGN.md §9] 워해머에 3D 모델을 붙였다 (사용자 요청, `assets/models/weapons/warhammer.glb`). 이전에는 오함마·모닝스타만 모델이 있었다.
