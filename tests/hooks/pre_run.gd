@@ -10,3 +10,4 @@ func run() -> void:
 	GameState.delete_save()
 	GameSettings.path = TEST_SETTINGS
 	GameSettings.reset_to_defaults()
+	GameSettings.apply_locale()   # OS 언어와 무관하게 기본 언어(한국어)로 테스트한다

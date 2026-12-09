@@ -252,7 +252,7 @@ func test_shockwave_status_lines() -> void:
 	var text := "
 ".join(StatusPopup.shockwave_status_lines(s))
 	assert_string_contains(text, "[충격파]")
-	assert_string_contains(text, SkillTreeDB.get_node_def("shockwave")["name"], "미습득 안내 (충격파 스킬 이름)")
+	assert_string_contains(text, SkillTreeDB.skill_name("shockwave"), "미습득 안내 (충격파 스킬 이름)")
 	assert_string_contains(text, "반지름 4.0m")
 
 

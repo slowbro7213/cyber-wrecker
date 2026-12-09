@@ -1,0 +1,230 @@
+keys,ko,en
+SKILL_ACTUATOR_STABILITY_NAME,액츄에이터 안정성 강화,Actuator Stabilization
+SKILL_ACTUATOR_STABILITY_DESC,관절 액츄에이터의 떨림을 억제해 타격 에너지를 손실 없이 전달한다.,Damps joint actuator jitter so strike energy is delivered without loss.
+SKILL_BATTERY_CELL_NAME,보조 배터리 셀,Auxiliary Battery Cell
+SKILL_BATTERY_CELL_DESC,규격 외 보조 셀을 증설해 한 번 충전으로 더 오래 작업한다.,Adds off-spec auxiliary cells so one charge lasts longer on the job.
+SKILL_SWING_RHYTHM_NAME,스윙 리듬,Swing Rhythm
+SKILL_SWING_RHYTHM_DESC,타격 후 복귀 동작을 최적화해 다음 스윙까지의 간격을 줄인다.,Optimizes the return motion after each strike to shorten the gap before the next swing.
+SKILL_SCAVENGER_NAME,수거 센서,Salvage Sensor
+SKILL_SCAVENGER_DESC,자원 신호를 감지해 더 먼 거리에서 잔해 속 자원을 회수한다.,Detects resource signals to recover materials from debris at a greater distance.
+SKILL_FABRICATION_NAME,제조술,Fabrication
+SKILL_FABRICATION_DESC,철거 장비를 직접 제조하는 공정을 익힌다. 캠프의 제조기로 새 장비를 만들 수 있다.,Learns the process of building demolition gear. New gear can be made at the camp fabricator.
+SKILL_DENSE_CELL_PACK_NAME,고밀도 셀 팩,High-Density Cell Pack
+SKILL_DENSE_CELL_PACK_DESC,보조 셀을 고밀도 팩으로 묶어 같은 부피에 더 많은 전력을 담는다.,"Bundles auxiliary cells into a high-density pack, storing more power in the same volume."
+SKILL_LOW_POWER_NAME,저전력 회로,Low-Power Circuit
+SKILL_LOW_POWER_DESC,쓰지 않는 회로의 대기 전력을 끊어 상시 소모를 줄인다.,"Cuts standby power to idle circuits, reducing constant drain."
+SKILL_WIDE_IMPACT_NAME,충격파 확산,Shockwave Spread
+SKILL_WIDE_IMPACT_DESC,충격파를 넓게 퍼뜨려 한 번에 더 넓은 면적을 부순다.,Spreads the shockwave wider to break a larger area at once.
+SKILL_PRECISION_NAME,구조 해석,Structural Analysis
+SKILL_PRECISION_DESC,구조 응력을 해석해 치명적인 지점을 더 자주 노린다.,Analyzes structural stress to hit critical points more often.
+SKILL_SIGNAL_AMPLIFIER_NAME,수거 신호 증폭기,Salvage Signal Amplifier
+SKILL_SIGNAL_AMPLIFIER_DESC,"수거 센서의 수신 안테나를 키워, 잔해 더미 너머의 자원 신호까지 잡아 끌어온다. 자원 습득 반경이 더 넓어진다.",Enlarges the salvage sensor's antenna to pull in resource signals from behind piles of debris. Pickup radius increases further.
+SKILL_SOLID_STATE_CELL_NAME,전고체 전지,Solid-State Battery
+SKILL_SOLID_STATE_CELL_DESC,전해질을 고체로 바꿔 발열 걱정 없이 용량을 끌어올린다.,"Switches to a solid electrolyte, raising capacity without overheating concerns."
+SKILL_HEAT_RECOVERY_NAME,폐열 회수 회로,Waste Heat Recovery Circuit
+SKILL_HEAT_RECOVERY_DESC,구동부에서 새어 나가는 열을 전력으로 되돌려 상시 소모를 더 줄인다.,"Turns heat leaking from the drive units back into power, reducing constant drain further."
+SKILL_HEAVY_BLOW_NAME,중타격,Heavy Blow
+SKILL_HEAVY_BLOW_DESC,치명타 순간 출력을 끌어올려 피해를 키운다.,Boosts output at the moment of a critical hit for more damage.
+SKILL_RECYCLER_NAME,분광 선별 회수,Spectral Sorting Recovery
+SKILL_RECYCLER_DESC,잔해를 분광 스캔해 재활용할 수 있는 성분만 골라내 회수량을 늘린다.,"Spectrally scans debris and picks out only recyclable components, increasing recovery."
+SKILL_TEMPO_GOVERNOR_NAME,템포 조속기,Tempo Governor
+SKILL_TEMPO_GOVERNOR_DESC,"저전력 회로가 남긴 여유 전력을 스윙 리듬에 맞춰 흘려 넣어, 스윙 사이 간격을 더 줄인다.","Feeds the spare power saved by the low-power circuit into the swing rhythm, shortening the gap between swings further."
+SKILL_LOAD_PATH_STRIKE_NAME,하중 경로 타격,Load Path Strike
+SKILL_LOAD_PATH_STRIKE_DESC,구조 해석으로 찾은 하중 경로를 따라 충격을 퍼뜨린다. 한 번에 휘말리는 범위가 넓어진다.,Spreads the impact along load paths found by structural analysis. Each strike catches a wider area.
+SKILL_TELESCOPIC_ARM_NAME,텔레스코픽 팔 관절,Telescopic Arm Joint
+SKILL_TELESCOPIC_ARM_DESC,증폭된 수거 신호로 거리를 재며 팔 관절을 한 마디 더 뽑아낸다. 공격 사거리가 늘어난다.,Gauges distance with the amplified salvage signal and extends the arm by one more segment. Attack range increases.
+SKILL_SUPERCAP_BANK_NAME,슈퍼커패시터 뱅크,Supercapacitor Bank
+SKILL_SUPERCAP_BANK_DESC,순간 방전용 커패시터 뱅크를 덧붙여 비축 전력을 크게 늘린다.,"Adds a burst-discharge capacitor bank, greatly increasing stored power."
+SKILL_ADAPTIVE_POWER_NAME,적응형 전력 관리,Adaptive Power Management
+SKILL_ADAPTIVE_POWER_DESC,작업 부하를 예측해 필요한 부위에만 전력을 나눠 준다. 놀고 있는 관절은 잠재운다.,Predicts workload and routes power only where it is needed. Idle joints are put to sleep.
+SKILL_OVERCLOCK_NAME,오버클럭,Overclock
+SKILL_OVERCLOCK_DESC,"구동 한계를 잠시 푼다. 대기 중 5번째 타격부터 매 타격 5% 확률로 발동해 5초 동안 공격 속도가 25% 오르고, 그동안 타격마다 전력을 0.5 더 쓴다. 지속시간이 끝나면 다음 타격부터 다시 센다.","Briefly lifts the drive limits. While idle, from the 5th strike onward each strike has a 5% chance to trigger it: for 5 seconds attack speed rises by 25% and each strike uses 0.5 more power. When it ends, counting restarts from the next strike."
+SKILL_RECOIL_RECOVERY_NAME,반동 회수,Recoil Recovery
+SKILL_RECOIL_RECOVERY_DESC,타격 순간 되튀는 반동을 붙잡아 다음 스윙의 구동력으로 돌려쓴다.,Catches the recoil bouncing back on impact and reuses it to drive the next swing.
+SKILL_SHOCKWAVE_NAME,고압 충격파,High-Pressure Shockwave
+SKILL_SHOCKWAVE_DESC,"치명타 순간 해머 머리의 고압 충격파 발생기를 터뜨려, 공격 반경의 10배 안에 있는 천장과 벽 전부에 기본 피해량 5%의 충격파를 보낸다.","On a critical hit, fires the high-pressure shockwave generator in the hammer head, sending a shockwave of 5% base damage to every ceiling and wall within 10 times the attack radius."
+SKILL_NANO_CRUSHER_NAME,나노 분쇄 회수기,Nano Crusher Reclaimer
+SKILL_NANO_CRUSHER_DESC,잔해를 나노 단위로 분쇄해 덩어리 속에 갇혀 있던 자원까지 회수한다.,Grinds debris down to the nanoscale to recover resources trapped inside the chunks.
+SKILL_FUSION_MICROCELL_NAME,마이크로 융합 셀,Fusion Microcell
+SKILL_FUSION_MICROCELL_DESC,상용화 직전의 초소형 핵융합 셀. 출처는 묻지 않는 편이 좋다.,A miniature fusion cell on the verge of commercial release. Better not to ask where it came from.
+SKILL_KINETIC_BUFFER_NAME,운동에너지 버퍼,Kinetic Energy Buffer
+SKILL_KINETIC_BUFFER_DESC,스윙의 운동에너지를 플라이휠에 잠깐 맡겨 두었다가 다음 타격에 되쓴다.,Stores the swing's kinetic energy in a flywheel for a moment and reuses it on the next strike.
+SKILL_RESONANCE_TUNING_NAME,충격파 위상 동기화,Shockwave Phase Sync
+SKILL_RESONANCE_TUNING_DESC,충격파 발생기의 점화 위상을 타격 순간에 맞춰 충격파가 더 자주 터진다.,Times the shockwave generator's ignition phase to the moment of impact so shockwaves trigger more often.
+SKILL_ATOMIC_SIEVE_NAME,원자 분리막,Atomic Sieve Membrane
+SKILL_ATOMIC_SIEVE_DESC,원자 크기 구멍의 분리막으로 분쇄 잔해를 걸러 버리는 양을 줄인다.,"Filters crushed debris through a membrane with atom-sized pores, reducing what gets thrown away."
+SKILL_REBAR_RESONANCE_NAME,자기 공명 탐지,Magnetic Resonance Detection
+SKILL_REBAR_RESONANCE_DESC,콘크리트 속 강재의 자기 공명을 읽어 철근을 통째로 뽑아낸다. 철근을 못 캐는 장비로도 일부를 건진다.,Reads the magnetic resonance of steel inside the concrete to pull out rebar whole. Even gear that cannot harvest rebar salvages some.
+SKILL_LOAD_PREDICTOR_NAME,부하 예측 회로,Load Prediction Circuit
+SKILL_LOAD_PREDICTOR_DESC,오버클럭을 참는 동안 쌓인 부하를 계산해 둔다. 대기 중 5타마다 오버클럭 발동 확률이 오른다.,"Tracks the load built up while holding back the overclock. While idle, the overclock trigger chance rises every 5 strikes."
+SKILL_COOLANT_PUMP_NAME,냉각 펌프 증설,Coolant Pump Upgrade
+SKILL_COOLANT_PUMP_DESC,냉각수 유량을 늘려 오버클럭 중 구동 한계를 더 끌어올린다.,Increases coolant flow to push the drive limits further during overclock.
+SKILL_AMP_HEAD_NAME,출력 증폭 헤드,Output Amplifier Head
+SKILL_AMP_HEAD_DESC,오버클럭 중 남는 출력을 해머 머리로 돌려 타격 범위를 넓힌다.,"Routes spare output to the hammer head during overclock, widening the strike area."
+SKILL_HEAT_SINK_FINS_NAME,방열 핀 확장,Extended Heat Sink Fins
+SKILL_HEAT_SINK_FINS_DESC,등판 방열 핀을 넓혀 오버클럭을 더 오래 버틴다.,Widens the back-mounted heat sink fins to sustain overclock longer.
+SKILL_DRONE_POWER_LINK_NAME,드론 출력 동기화,Drone Output Sync
+SKILL_DRONE_POWER_LINK_DESC,궤도 파쇄 드론을 로봇 주 전원에 직결한다. 드론 1타 피해가 로봇 피해량의 50%에서 75%로 오른다.,Wires the orbital crusher drones directly to the robot's main power. Drone damage per hit rises from 50% to 75% of the robot's damage.
+SKILL_GLANCING_TRANSFER_NAME,빗맞음 충격 전달,Glancing Impact Transfer
+SKILL_GLANCING_TRANSFER_DESC,빗나간 스윙의 반동을 버리지 않고 해머 머리로 되돌려 보낸다. 빗나가도 기본 피해량의 10%를 준다.,Sends the recoil of a missed swing back into the hammer head instead of wasting it. Misses still deal 10% of base damage.
+SKILL_RESONANT_PIERCE_NAME,관통 공명 타격,Resonant Piercing Strike
+SKILL_RESONANT_PIERCE_DESC,"증폭 헤드의 남는 출력을 자기 공명 주파수에 맞춰, 타격이 맞은 겹 바로 뒤 겹까지 울리게 한다. 바로 뒤 겹에 타격 피해의 10%가 들어간다.",Tunes the amplifier head's spare output to the magnetic resonance frequency so the strike rings through to the layer right behind. The layer right behind takes 10% of the strike damage.
+SKILL_SERVO_TUNING_NAME,서보 정밀 튜닝,Servo Precision Tuning
+SKILL_SERVO_TUNING_DESC,관절 서보의 헛도는 구간을 깎아 내 타격 한 번에 드는 전력을 줄인다.,"Trims the slack out of the joint servos, reducing the power used per strike."
+SKILL_RESONANCE_AMPLIFIER_NAME,팔뚝 축압기,Forearm Accumulator
+SKILL_RESONANCE_AMPLIFIER_DESC,"팔뚝 축압기에 고압을 미리 채워 두어, 치명타를 놓치지 않고 충격파로 터뜨린다.",Pre-charges the forearm accumulator with high pressure so critical hits reliably burst into shockwaves.
+SKILL_WAVE_SPREAD_NAME,파동 확산,Wave Spread
+SKILL_WAVE_SPREAD_DESC,충격파가 슬래브를 타고 더 멀리 번지게 한다.,Lets the shockwave travel farther through the slab.
+SKILL_WAVE_FOCUS_NAME,파동 집속,Wave Focus
+SKILL_WAVE_FOCUS_DESC,흩어지던 파동을 모아 충격파 한 번의 파괴력을 키운다.,Gathers the scattering waves to strengthen each shockwave.
+SKILL_PLASMA_REFINERY_NAME,플라스마 정련로,Plasma Refinery
+SKILL_PLASMA_REFINERY_DESC,휴대용 플라스마 토치로 섞인 잔해를 녹여 성분별로 다시 뽑아낸다.,Melts mixed debris with a portable plasma torch and extracts it again by component.
+SKILL_FIBER_SCAN_NAME,섬유 조직 판독,Fiber Structure Reading
+SKILL_FIBER_SCAN_DESC,목재 섬유의 결을 판독해 쪼개지지 않게 떼어 낸다. 문틀은 생각보다 비싸게 팔린다.,Reads the grain of wood fibers to pry pieces off without splitting them. Door frames sell for more than you would think.
+SKILL_CLOCK_PRIMING_NAME,클럭 게이트 프라이밍,Clock Gate Priming
+SKILL_CLOCK_PRIMING_DESC,클럭 게이트를 미리 열어 두어 오버클럭이 더 쉽게 걸린다. 5타마다 오르는 발동 확률이 커진다.,Opens the clock gates in advance so overclock triggers more easily. The trigger chance gained every 5 strikes increases.
+SKILL_SUPERCONDUCT_WIRING_NAME,초전도 배선,Superconducting Wiring
+SKILL_SUPERCONDUCT_WIRING_DESC,팔 배선을 초전도체로 바꿔 오버클럭 중 신호 지연을 없앤다.,"Replaces the arm wiring with superconductors, eliminating signal lag during overclock."
+SKILL_SPREAD_IMPACTOR_NAME,확산 임팩터,Spread Impactor
+SKILL_SPREAD_IMPACTOR_DESC,오버클럭 중 타격 면에 확산판을 펼쳐 더 넓게 때린다.,Deploys a spreader plate on the striking face during overclock to hit a wider area.
+SKILL_LN2_LOOP_NAME,액체 질소 순환,Liquid Nitrogen Loop
+SKILL_LN2_LOOP_DESC,관절마다 액체 질소를 돌려 과열 차단 시점을 늦춘다.,Circulates liquid nitrogen through every joint to delay the thermal cutoff.
+SKILL_STRESS_MAPPING_NAME,응력 지도 작성,Stress Mapping
+SKILL_STRESS_MAPPING_DESC,타격 리듬과 전력 흐름으로 구조물의 응력 분포를 실시간으로 그린다. 약점(주황색 구)이 더 자주 드러난다.,Draws the structure's stress distribution in real time from strike rhythm and power flow. Weak spots (orange spheres) appear more often.
+SKILL_IMPACT_PREDICTION_NAME,타격점 예측 연산,Impact Point Prediction
+SKILL_IMPACT_PREDICTION_DESC,플라이휠에 남은 운동량과 해머 궤적으로 가장 아프게 들어갈 지점을 미리 계산한다. 치명타가 더 자주 터진다.,Uses the flywheel's remaining momentum and the hammer's trajectory to precompute where a strike will hurt most. Critical hits occur more often.
+SKILL_JOINT_ACCELERATOR_NAME,관절 가속 모듈,Joint Accelerator Module
+SKILL_JOINT_ACCELERATOR_DESC,버퍼에 맡겨 둔 운동에너지로 복귀 스윙을 밀어 준다. 무거운 타격을 더 빠르게 이어 친다.,Pushes the return swing with kinetic energy stored in the buffer. Heavy strikes follow each other faster.
+SKILL_DRONE_IMPACT_CORE_NAME,드론 충격 코어,Drone Impact Core
+SKILL_DRONE_IMPACT_CORE_DESC,"드론 기체 앞머리에 고밀도 충격 코어를 달아, 궤도를 돌며 내리꽂는 한 방이 묵직해진다.","Mounts a high-density impact core on each drone's nose, making its diving blows from orbit hit harder."
+SKILL_FUSION_LEG_DRIVE_NAME,융합 각부 구동기,Fusion Leg Drive
+SKILL_FUSION_LEG_DRIVE_DESC,마이크로 융합 셀의 남는 출력을 다리 구동기로 돌린다. 현장을 더 빨리 가로지른다.,Routes spare output from the fusion microcell into the leg drives. Crosses the site faster.
+SKILL_RESIDUAL_IMPACT_NAME,잔류 충격 유도,Residual Impact Induction
+SKILL_RESIDUAL_IMPACT_DESC,스치기만 한 타격에도 남은 충격을 구조물 안쪽으로 밀어 넣는다. 빗나갈 때 주는 피해가 기본 피해량의 10%만큼 더 늘어난다.,Pushes leftover impact into the structure even on glancing strikes. Damage dealt on a miss increases by 10% of base damage.
+SKILL_LOSSLESS_DRIVE_NAME,무손실 구동계,Lossless Drivetrain
+SKILL_LOSSLESS_DRIVE_DESC,구동계 전 구간의 손실을 0에 가깝게 줄였다. 같은 전력으로 더 많이 때린다.,Cuts losses across the whole drivetrain to nearly zero. Strikes more with the same power.
+SKILL_LONG_WAVE_NAME,장거리 파동,Long-Range Wave
+SKILL_LONG_WAVE_DESC,저주파 성분을 실어 충격파가 벽 몇 겹 너머까지 닿게 한다.,Adds a low-frequency component so the shockwave reaches through several walls.
+SKILL_PRESSURE_WAVE_NAME,고압 파동,High-Pressure Wave
+SKILL_PRESSURE_WAVE_DESC,충격파 앞머리의 압력을 높여 균열을 더 깊게 낸다.,Raises the pressure at the shockwave front to crack deeper.
+SKILL_MATTER_RESYNTH_NAME,물질 재합성기,Matter Resynthesizer
+SKILL_MATTER_RESYNTH_DESC,회수한 원소를 그 자리에서 쓸 만한 자재로 재합성한다. 버려지는 것은 없다. 비용 효율 최상.,Resynthesizes recovered elements into usable materials on the spot. Nothing goes to waste. Top cost efficiency.
+SKILL_CONDUCTOR_TRACER_NAME,전도체 추적기,Conductor Tracer
+SKILL_CONDUCTOR_TRACER_DESC,벽 속 전류의 잔향을 따라가 매립된 구리 배선을 찾아낸다.,Follows residual current in the walls to find buried copper wiring.
+SKILL_PHASE_LOCK_LOOP_NAME,위상 고정 루프,Phase-Locked Loop
+SKILL_PHASE_LOCK_LOOP_DESC,타격 리듬에 클럭 위상을 고정해 오버클럭 진입 시점을 앞당긴다.,Locks the clock phase to the strike rhythm to bring the overclock trigger forward.
+SKILL_SERVO_SUPERCHARGER_NAME,서보 과급기,Servo Supercharger
+SKILL_SERVO_SUPERCHARGER_DESC,오버클럭 중 서보에 과급 전류를 밀어 넣는다. 수명은 상부 보증 범위 밖이다.,Forces surge current into the servos during overclock. Their lifespan is outside HQ's warranty.
+SKILL_IMPACT_MATRIX_NAME,광역 타격 매트릭스,Wide-Area Strike Matrix
+SKILL_IMPACT_MATRIX_DESC,오버클럭 중 타격 지점 주변의 약한 접합부를 한꺼번에 계산해 함께 친다.,"During overclock, computes the weak joints around the strike point all at once and hits them together."
+SKILL_THERMAL_MASS_NAME,상변화 축열체,Phase-Change Heat Store
+SKILL_THERMAL_MASS_DESC,녹으면서 열을 삼키는 상변화 물질을 몸통에 채워 오버클럭을 더 길게 유지한다.,"Fills the torso with phase-change material that absorbs heat as it melts, keeping overclock going longer."
+SKILL_FATIGUE_SCANNER_NAME,피로 균열 스캐너,Fatigue Crack Scanner
+SKILL_FATIGUE_SCANNER_DESC,콘크리트 속 미세 피로 균열을 스캔해 약점이 될 지점을 먼저 찾아낸다.,Scans the concrete for micro fatigue cracks to find future weak spots first.
+SKILL_DRONE_RESONANT_BLADE_NAME,드론 공진 블레이드,Drone Resonant Blade
+SKILL_DRONE_RESONANT_BLADE_DESC,드론 날개를 고주파 공진 블레이드로 바꿨다. 스치기만 해도 콘크리트가 갈려 나간다.,Replaced the drone rotors with high-frequency resonant blades. A mere graze grinds concrete away.
+SKILL_ORBIT_THRUSTERS_NAME,궤도 확장 추진기,Orbit Extension Thrusters
+SKILL_ORBIT_THRUSTERS_DESC,"충격파 위상에 맞춰 드론 추진기 출력을 키워, 로봇에게서 더 멀리 떨어진 구조물까지 날아가 때린다.",Raises drone thruster output in step with the shockwave phase so drones fly out to structures farther from the robot.
+SKILL_SINGULARITY_STRIKE_NAME,응력 집중 일격,Stress Concentration Strike
+SKILL_SINGULARITY_STRIKE_DESC,축압기에 모은 압력과 융합 구동기의 출력을 한 점에 몰아 넣어 응력을 집중시킨다. 피해량과 상관없이 3% 확률로 조각을 일격에 부순다.,Drives the pressure stored in the accumulator and the fusion drive's output into a single point to concentrate stress. Has a 3% chance to destroy a piece in one blow regardless of damage.
+SKILL_HARMONIC_PIERCE_NAME,고조파 관통,Harmonic Piercing
+SKILL_HARMONIC_PIERCE_DESC,공명 주파수에 고조파를 겹쳐 뒤 겹까지 전해지는 진동을 키운다. 바로 뒤 겹에 들어가는 관통 피해가 타격 피해의 5%만큼 늘어난다.,Layers harmonics onto the resonant frequency to strengthen the vibration reaching the layers behind. Piercing damage to the layer right behind increases by 5% of strike damage.
+SKILL_SEISMIC_WAVE_NAME,인공 지진파,Artificial Seismic Wave
+SKILL_SEISMIC_WAVE_DESC,건물 골조 전체를 진동판처럼 써서 충격파를 층 끝까지 보낸다. 민원은 상부가 처리한다.,Uses the whole building frame as a sounding board to carry the shockwave to the far end of the floor. HQ handles the complaints.
+SKILL_SHATTER_WAVE_NAME,파쇄 파동,Shatter Wave
+SKILL_SHATTER_WAVE_DESC,철근과 콘크리트의 접합부를 노리는 파형으로 충격파 피해를 끌어올린다.,Raises shockwave damage with a waveform that targets the joints between rebar and concrete.
+SKILL_SILICATE_SEPARATOR_NAME,규산염 결정 분리,Silicate Crystal Separation
+SKILL_SILICATE_SEPARATOR_DESC,깨지는 순간의 유리를 결정 구조째 붙잡아 재가공할 수 있는 상태로 남긴다.,"Holds glass together at the crystal level the moment it breaks, leaving it in a reprocessable state."
+SKILL_QUANTUM_TIMING_NAME,원자시계 동기 코어,Atomic Clock Sync Core
+SKILL_QUANTUM_TIMING_DESC,칩 원자시계로 타격 주기를 맞춰 다음 오버클럭 기회를 예측한다. 5타마다 오르는 발동 확률이 크게 커진다.,Times strikes to a chip-scale atomic clock to predict the next overclock opportunity. The trigger chance gained every 5 strikes increases greatly.
+SKILL_LIMITER_RELEASE_NAME,리미터 해제 프로토콜,Limiter Release Protocol
+SKILL_LIMITER_RELEASE_DESC,"제조사 안전 리미터를 오버클럭 중에만 해제한다. 상부는 승인했고, 책임은 지지 않는다.",Disables the manufacturer's safety limiter only during overclock. HQ approved it and accepts no liability.
+SKILL_GRAVITY_STRIKE_NAME,충격 분산판 전개,Impact Spreader Deployment
+SKILL_GRAVITY_STRIKE_DESC,오버클럭 중 해머 머리의 충격 분산판을 펼쳐 타격이 닿는 범위를 크게 넓힌다.,"During overclock, deploys an impact spreader on the hammer head to greatly widen the strike area."
+SKILL_SUSTAINED_CLOCK_NAME,지속 클럭 인증,Sustained Clock Certification
+SKILL_SUSTAINED_CLOCK_DESC,장시간 오버클럭 인증을 받았다. 보증 기간은 포기했다. 비용 효율 측면에서 합리적이다.,Certified for extended overclock. The warranty was waived. Reasonable from a cost-efficiency standpoint.
+SKILL_ULTRASONIC_PROBE_NAME,초음파 탐상,Ultrasonic Inspection
+SKILL_ULTRASONIC_PROBE_DESC,타격마다 초음파를 흘려 내부 공극과 부식 철근을 짚어 낸다. 약점이 훨씬 자주 드러난다.,Sends ultrasound through each strike to locate internal voids and corroded rebar. Weak spots appear much more often.
+SKILL_DRONE_MOLECULAR_CUTTER_NAME,드론 분자 절단기,Drone Molecular Cutter
+SKILL_DRONE_MOLECULAR_CUTTER_DESC,분자 결합을 끊는 절단 필드를 드론마다 실었다. 드론 1타가 로봇의 한 방에 버금간다.,Fitted every drone with a cutting field that breaks molecular bonds. A single drone hit rivals the robot's own blow.
+SKILL_ORBIT_RADAR_NAME,광역 궤도 레이더,Wide-Area Orbit Radar
+SKILL_ORBIT_RADAR_DESC,궤도 위의 드론들이 레이더 망을 엮어 더 넓은 범위의 구조물을 표적으로 잡는다.,Drones in orbit form a radar mesh to target structures over a wider area.
+SKILL_STRIKE_SCHEDULER_NAME,타격 스케줄러,Strike Scheduler
+SKILL_STRIKE_SCHEDULER_DESC,예측한 타격점과 구조물 속 전도체 경로를 엮어 다음 타격 순서를 미리 짜 둔다. 망설임 없이 다음 스윙에 들어간다.,Combines predicted strike points with conductor paths in the structure to plan the next strike order in advance. Moves into the next swing without hesitation.
+SKILL_SERVO_TRAJECTORY_FIX_NAME,서보 궤적 보정,Servo Trajectory Correction
+SKILL_SERVO_TRAJECTORY_FIX_DESC,과급된 서보의 떨림을 스윙 도중 실시간으로 되잡는다. 빗나감 확률이 2%p 줄어든다.,Corrects the jitter of supercharged servos in real time mid-swing. Miss chance decreases by 2%p.
+SKILL_GRAZE_RESONANCE_NAME,스침 공명,Graze Resonance
+SKILL_GRAZE_RESONANCE_DESC,빗나간 타격의 진동을 장거리 파동에 실어 구조물 전체를 울린다. 빗나갈 때 주는 피해가 기본 피해량의 10%만큼 더 늘어난다.,Carries the vibration of a missed strike on the long-range wave to shake the whole structure. Damage dealt on a miss increases by 10% of base damage.
+SKILL_CRITICAL_FRACTURE_CALC_NAME,임계 파단 연산,Critical Fracture Computation
+SKILL_CRITICAL_FRACTURE_CALC_DESC,구조물이 단번에 끊어지는 임계 파단점을 타격 순간마다 다시 계산한다. 일격 확률이 2%p 오른다.,"Recomputes the critical fracture point where the structure snaps at once, on every strike. Execute chance increases by 2%p."
+SKILL_PIERCING_SHOCKWAVE_NAME,응력 관통파,Stress Piercing Wave
+SKILL_PIERCING_SHOCKWAVE_DESC,한 점에 모은 응력을 충격파에 실어 표면 한 겹 너머까지 밀어 넣는다. 충격파가 맞힌 겹 바로 뒤 겹에도 충격파 피해의 15%가 들어간다.,Loads the stress gathered at one point onto the shockwave and drives it past the surface layer. The layer right behind the one hit by a shockwave also takes 15% of the shockwave damage.
+SKILL_DEEP_RESONANCE_DRIVE_NAME,심층 공명 구동,Deep Resonance Drive
+SKILL_DEEP_RESONANCE_DRIVE_DESC,겹 사이 공극을 공명 공동으로 써서 타격 에너지를 뒤 겹으로 몰아 보낸다. 바로 뒤 겹에 들어가는 관통 피해가 타격 피해의 10%만큼 늘어난다.,Uses the voids between layers as resonant cavities to drive strike energy into the layers behind. Piercing damage to the layer right behind increases by 10% of strike damage.
+SKILL_COLLAPSE_RESONANCE_NAME,임계 붕괴 펄스,Critical Collapse Pulse
+SKILL_COLLAPSE_RESONANCE_DESC,구조물이 스스로 무너지는 임계 하중점을 계산해 펄스를 맞춘다. 충격파 한 번이 망치질 여러 번 몫을 한다.,Computes the critical load point where the structure collapses on its own and times the pulse to it. One shockwave does the work of many hammer blows.
+SKILL_POLYMER_CATALYST_NAME,고분자 회수 촉매,Polymer Recovery Catalyst
+SKILL_POLYMER_CATALYST_DESC,창호 실링과 바닥재의 고분자 사슬을 촉매로 풀어 고무를 되살린다. 22세기에도 고무는 귀하다.,Uses a catalyst to break down the polymer chains in window seals and flooring to recover rubber. Rubber is still precious in the 22nd century.
+SKILL_COLLAPSE_FORECAST_NAME,붕괴 예측 모델,Collapse Forecast Model
+SKILL_COLLAPSE_FORECAST_DESC,하위 AI 에 붕괴 예측 모델을 올렸다. 이 건물이 어디서부터 무너질지 미리 안다.,Loaded a collapse forecast model onto the sub-AI. It knows in advance where this building will start to fall.
+SKILL_WEAK_CHAIN_NAME,약점 연쇄 타격,Weak Spot Chain Strike
+SKILL_WEAK_CHAIN_DESC,약점을 맞히면 충격이 균열을 타고 번진다. 맞힌 약점에서 반경 3m 안의 다른 약점 중 가까운 2곳을 기본 피해량의 50%로 함께 때린다.,Hitting a weak spot sends the impact racing along the cracks. Also strikes the 2 nearest other weak spots within 3m of the one hit for 50% of base damage.
+SKILL_WEAK_BURST_NAME,약점 파열,Weak Spot Burst
+SKILL_WEAK_BURST_DESC,약점을 맞히는 순간 구조물이 안쪽부터 터져 나간다. 약점 적중 시 그 타격의 공격 반경이 넓어진다.,The structure bursts from the inside the moment a weak spot is hit. A weak spot hit widens that strike's attack radius.
+SKILL_SWARM_ORBIT_CONTROL_NAME,군집 궤도 관제,Swarm Orbit Control
+SKILL_SWARM_ORBIT_CONTROL_DESC,하위 AI 가 드론 궤도를 군집 단위로 관제한다. 드론 작업 반경이 크게 넓어진다.,The sub-AI controls drone orbits as a swarm. Drone work radius greatly increases.
+SKILL_QUARK_LUCK_NAME,쿼크의 행운,Quark's Luck
+SKILL_QUARK_LUCK_DESC,"기술이 아무리 발전해도 아직은 설명 불가능한 무언가가 있습니다! 구조물을 부술 때 0.5% 확률로 '행운'이 발생해, 그 한 번의 파괴로 얻는 자원이 2배가 된다.","No matter how far technology advances, there is still something that cannot be explained! When breaking a structure, there is a 0.5% chance of 'Luck', doubling the resources gained from that one break."
+SKILL_STRIDE_OVERDRIVE_NAME,과급 보행 프로토콜,Stride Overdrive Protocol
+SKILL_STRIDE_OVERDRIVE_DESC,정련로의 폐열로 다리 서보를 데우고 보행 리미터까지 풀었다. 상부 기준으로는 아직 안전하다.,Warms the leg servos with waste heat from the refinery and even lifted the walking limiter. Still safe by HQ's standards.
+SKILL_GRAVITY_LOCK_NAME,자이로 안정 조준,Gyro-Stabilized Aim
+SKILL_GRAVITY_LOCK_DESC,타격 직전 팔뚝 자이로스코프로 해머 궤적을 붙잡아 흔들리지 않게 한다. 빗나감 확률이 2%p 줄어든다.,Holds the hammer's trajectory steady with forearm gyroscopes just before impact. Miss chance decreases by 2%p.
+SKILL_FUSION_IMPACT_FIELD_NAME,융합 충격장,Fusion Impact Field
+SKILL_FUSION_IMPACT_FIELD_DESC,"융합 셀 출력을 초음파 탐상 헤드로 돌려, 타격 순간 해머 둘레에 충격장을 펼친다. 타격 범위가 넓어진다.",Routes fusion cell output into the ultrasonic inspection head to spread an impact field around the hammer at the moment of impact. The strike area widens.
+SKILL_STRUCTURAL_ERASURE_NAME,구조 소멸 타격,Structural Erasure Strike
+SKILL_STRUCTURAL_ERASURE_DESC,맞은 자리부터 구조물이 존재하지 않았던 것처럼 무너진다. 상부는 이 기능의 특허를 출원했다. 일격 확률이 3%p 오른다.,"From the point of impact, the structure collapses as if it had never existed. HQ has filed a patent for this feature. Execute chance increases by 3%p."
+SKILL_SWEEP_BARRAGE_NAME,광역 연타 알고리즘,Sweep Barrage Algorithm
+SKILL_SWEEP_BARRAGE_DESC,"하중 경로를 따라 퍼지는 충격과 미리 짜 둔 타격 순서를 하나로 묶었다. 더 빠르게, 더 넓게 몰아친다.",Merges the impact spreading along load paths with the pre-planned strike order. Hits faster and wider.
+SKILL_LUNGE_PREDICTOR_NAME,도약 타격 예측,Lunge Strike Prediction
+SKILL_LUNGE_PREDICTOR_DESC,"원자시계 동기 코어로 다음 타격 순간을 읽고, 융합 구동기로 그 순간에 맞춰 몸을 내민다. 공격 사거리가 늘어난다.",Reads the next strike moment from the atomic clock sync core and uses the fusion drive to lunge forward at that instant. Attack range increases.
+SKILL_FOCUSED_PIERCE_WAVE_NAME,집속 관통파,Focused Piercing Wave
+SKILL_FOCUSED_PIERCE_WAVE_DESC,관통파의 위상을 한 점으로 모아 표면 겹 너머로 더 깊이 박아 넣는다. 충격파 관통 피해가 충격파 피해의 10%만큼 늘어난다.,Focuses the piercing wave's phase to a single point to drive it deeper past the surface layer. Shockwave piercing damage increases by 10% of shockwave damage.
+SKILL_UNCERTAINTY_AMPLIFIER_NAME,이상치 재현 루틴,Anomaly Replay Routine
+SKILL_UNCERTAINTY_AMPLIFIER_DESC,'행운'이 터진 순간의 조건을 기록해 같은 조건을 다시 만든다. 왜 통하는지는 아무도 모른다. '행운' 때 얻는 자원이 3배가 된다.,Records the conditions at the moment 'Luck' triggered and recreates them. Nobody knows why it works. Resources gained on 'Luck' are tripled.
+SKILL_CHAIN_LEAP_COIL_NAME,연쇄 도약 코일,Chain Leap Coil
+SKILL_CHAIN_LEAP_COIL_DESC,균열 사이를 건너뛰는 방전 코일로 연쇄가 더 먼 약점까지 닿는다.,A discharge coil that jumps between cracks lets the chain reach weak spots farther away.
+SKILL_RESONANT_CONDUCTOR_NAME,공명 전도체,Resonant Conductor
+SKILL_RESONANT_CONDUCTOR_DESC,연쇄 충격을 약점의 고유 진동수에 맞춰 보내 연쇄 피해를 키운다.,Sends chain impacts at the natural frequency of weak spots to increase chain damage.
+SKILL_MULTI_TARGET_CALC_NAME,다중 표적 연산,Multi-Target Computation
+SKILL_MULTI_TARGET_CALC_DESC,연쇄 경로를 병렬로 계산해 한 번에 더 많은 약점으로 충격을 나눈다. 최대 연쇄 4곳.,Computes chain paths in parallel to split the impact across more weak spots at once. Up to 4 chain targets.
+SKILL_BURST_AMPLIFIER_NAME,파열 증폭,Burst Amplification
+SKILL_BURST_AMPLIFIER_DESC,약점 파열의 압력을 키워 약점 적중 시 공격 반경이 더 넓어진다.,Raises the pressure of the weak spot burst so a weak spot hit widens the attack radius further.
+SKILL_COLLAPSE_CADENCE_NAME,붕괴 박자 동조,Collapse Cadence Sync
+SKILL_COLLAPSE_CADENCE_DESC,붕괴 예측 모델이 짚은 무너지는 박자에 관절 가속을 맞춘다. 구조물이 버티는 틈을 주지 않고 몰아친다.,Matches joint acceleration to the collapse rhythm identified by the forecast model. Gives the structure no room to hold out.
+SKILL_SWARM_ESCORT_VECTOR_NAME,군집 기동 벡터,Swarm Maneuver Vector
+SKILL_SWARM_ESCORT_VECTOR_DESC,드론 군집이 다음 붕괴 지점까지 가장 빠른 경로를 계산해 로봇을 이끈다.,The drone swarm computes the fastest route to the next collapse point and guides the robot along it.
+SKILL_PROBABILITY_AIM_NAME,궤적 사전 시뮬레이션,Pre-Strike Trajectory Simulation
+SKILL_PROBABILITY_AIM_DESC,타격 직전 수백 개의 궤적을 시뮬레이션해 빗나갈 궤적을 버린다. 그래도 남는 빗나감은 쿼크의 행운만큼이나 설명되지 않는다. 빗나감 확률이 3%p 줄어든다.,Simulates hundreds of trajectories just before a strike and discards the ones that would miss. The misses that remain are as unexplained as Quark's Luck. Miss chance decreases by 3%p.
+SKILL_PLASMA_SHOCK_SHELL_NAME,플라스마 충격 외피,Plasma Shock Sheath
+SKILL_PLASMA_SHOCK_SHELL_DESC,충격장을 플라스마 외피로 감싸 더 멀리까지 밀어낸다. 해머가 닿지 않은 곳까지 함께 무너진다.,Wraps the impact field in a plasma sheath to push it farther. Things collapse even where the hammer never touched.
+SKILL_FIELD_EXTENDED_HEAD_NAME,레일 사출 해머,Rail-Launched Hammer
+SKILL_FIELD_EXTENDED_HEAD_DESC,해머 머리를 전자기 레일로 앞으로 쏘아 냈다가 되감는다. 손이 닿지 않는 곳까지 해머가 닿는다. 공격 사거리가 늘어난다.,Fires the hammer head forward on an electromagnetic rail and reels it back. The hammer reaches beyond arm's length. Attack range increases.
+SKILL_SINGULARITY_PIERCE_WAVE_NAME,다단 펄스 관통파,Multi-Pulse Piercing Wave
+SKILL_SINGULARITY_PIERCE_WAVE_DESC,"충격파 뒤에 짧은 압력 펄스를 여러 번 겹쳐 보내, 표면 겹이 버티는 동안에도 뒤 겹을 먼저 무너뜨린다. 충격파 관통 피해가 충격파 피해의 15%만큼 늘어난다.","Sends a series of short pressure pulses behind the shockwave, bringing down the layers behind even while the surface layer still holds. Shockwave piercing damage increases by 15% of shockwave damage."
+SKILL_MANY_WORLDS_HARVEST_NAME,행운 전량 회수,Full Luck Recovery
+SKILL_MANY_WORLDS_HARVEST_DESC,'행운'이 터진 자리를 하위 AI 가 바로 표시하고 잔해 한 톨까지 거둔다. 상부는 이 수치를 회계상 오차로 처리하고 있다. '행운' 때 얻는 자원이 5배가 된다.,The sub-AI marks where 'Luck' triggered and collects every last grain of debris. HQ books these numbers as accounting error. Resources gained on 'Luck' are multiplied by 5.
+SKILL_QUANTUM_FLUCTUATION_NAME,파괴 전조 감지,Collapse Precursor Detection
+SKILL_QUANTUM_FLUCTUATION_DESC,구조물이 무너지기 직전의 미세 진동에서 '행운'의 전조를 읽는다. '행운' 발생 확률이 0.25%p 오른다.,Reads signs of 'Luck' in the micro-vibrations just before a structure gives way. 'Luck' chance increases by 0.25%p.
+SKILL_OMNI_RECLAIM_NAME,만물 회수 프로토콜,Omni-Reclamation Protocol
+SKILL_OMNI_RECLAIM_DESC,"과급된 다리로 잔해 사이를 누비며, 고분자 촉매로 풀어낸 모든 재질을 하나도 남기지 않고 거둔다. 모든 자원의 드랍 확률이 5%p 오른다.","Weaves through debris on supercharged legs and collects every material broken down by the polymer catalyst, leaving nothing behind. Drop chance of all resources increases by 5%p."
+SKILL_PROBABILITY_BIAS_NAME,통계 편향 학습,Statistical Bias Learning
+SKILL_PROBABILITY_BIAS_DESC,수천 번의 파괴 기록에서 '행운'이 잘 터지는 각도와 순간을 골라낸다. 하위 AI 는 원인을 오차라고 기록한다. '행운' 발생 확률이 0.25%p 오른다.,Picks out the angles and moments where 'Luck' tends to trigger from thousands of demolition records. The sub-AI logs the cause as error. 'Luck' chance increases by 0.25%p.
+SKILL_CHAIN_LONG_LINK_NAME,장거리 연쇄 링크,Long-Range Chain Link
+SKILL_CHAIN_LONG_LINK_DESC,골조 철근을 도체 삼아 연쇄 충격을 층 반대편 약점까지 이어 보낸다.,Uses the frame's rebar as a conductor to carry chain impacts to weak spots on the far side of the floor.
+SKILL_RESONANCE_OVERLOAD_NAME,공명 폭주,Resonance Runaway
+SKILL_RESONANCE_OVERLOAD_DESC,연쇄로 맞은 약점이 스스로 공명하며 무너진다. 연쇄 피해가 크게 오른다.,Weak spots hit by the chain resonate on their own and collapse. Chain damage increases greatly.
+SKILL_SWARM_COLLAPSE_NAME,군집 붕괴 프로토콜,Swarm Collapse Protocol
+SKILL_SWARM_COLLAPSE_DESC,주변 약점을 하나의 군집으로 묶어 동시에 무너뜨린다. 최대 연쇄 6곳.,Groups nearby weak spots into a single swarm and brings them down together. Up to 6 chain targets.
+SKILL_STRUCTURAL_RUPTURE_NAME,구조 파쇄 공명,Structural Rupture Resonance
+SKILL_STRUCTURAL_RUPTURE_DESC,약점 하나를 터뜨려 주변 구조 전체를 함께 찢는다. 약점 적중 시 공격 반경이 크게 넓어진다.,Detonates a single weak spot to tear the surrounding structure apart with it. A weak spot hit greatly widens the attack radius.
+SKILL_FEATURE_WEAPON_CRAFTING,'무기 제조' 해금 (캠프의 제조기),Unlocks 'Weapon Fabrication' (camp fabricator)

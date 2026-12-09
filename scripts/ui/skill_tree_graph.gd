@@ -171,7 +171,7 @@ static func effect_text(node: Dictionary) -> String:
 		parts.append(mods)
 	var feature: String = node.get("unlocks", "")
 	if not feature.is_empty():
-		parts.append(SkillTreeDB.FEATURE_LABELS.get(feature, feature))
+		parts.append(SkillTreeDB.feature_label(feature))
 	return ", ".join(parts)
 
 
@@ -322,7 +322,7 @@ func _show_tooltip(key: String) -> void:
 		var missing: PackedStringArray = []
 		for p: String in SkillTreeDB.parents_of(key):
 			if not GameState.has_skill(p):
-				missing.append("'%s'" % SkillTreeDB.get_node_def(p)["name"])
+				missing.append("'%s'" % SkillTreeDB.skill_name(p))
 		hint = "선행 스킬 %s 습득 필요" % ", ".join(missing)
 		hint_color = Color(1.0, 0.5, 0.45)
 	elif GameState.can_buy_skill(key):
@@ -335,8 +335,9 @@ func _show_tooltip(key: String) -> void:
 	var sub := "Level %d  ·  %s" % [lv, status]
 	var names: PackedStringArray = []
 	for p: String in SkillTreeDB.parents_of(key):
-		names.append(SkillTreeDB.get_node_def(p)["name"])
+		names.append(SkillTreeDB.skill_name(p))
 	if not names.is_empty():
 		sub += "  ·  선행: %s" % ", ".join(names)
-	_tooltip.show_at((_buttons[key] as Button).get_global_rect(), node["name"], sub, node["desc"],
+	_tooltip.show_at((_buttons[key] as Button).get_global_rect(), SkillTreeDB.skill_name(key), sub,
+		SkillTreeDB.skill_desc(key),
 		"효과: " + effect_text(node), "비용: 철거 경험치 %d" % cost, hint, hint_color)

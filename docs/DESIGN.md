@@ -15,6 +15,7 @@ scripts/world/    Building(조각 생성·층 진행), BuildingCore(계단홀·�
 scripts/player/   Player(이동/시점/상호작용) + 컴포넌트(공격, 드론, 오버클럭, 로봇개, 1인칭 무기)
 scripts/ui/       HUD, 캠프·제조 메뉴, 스킬트리, 팝업(상태·결과·카드·일시정지·설정), UiKit
 scripts/main.gd   하루 사이클 상태 머신 + 씬 조립
+localization/     Godot 번역 CSV (keys, ko, en): skills.csv (스킬 이름·설명·해금 기능 문구) — AGENTS.md §4.6
 tests/            GUT — unit/, integration/(하루 사이클 흐름), hooks/(세이브·설정 경로 격리)
 tools/            balance_sim/(AGENTS.md §8), blender/(규칙은 AGENTS.md §9, 설치·키트 목록은 tools/blender/README.md)
 assets/           3D 에셋 (Git LFS): models/, textures/, materials/, shader/
@@ -50,7 +51,7 @@ CAMP(캠프 자유 이동) ─[1층 로비 엘리베이터 앞 진입 = 하루 �
 - **REPORT**: 에너지가 0이 되면 대기 중인 영감 카드를 먼저 모두 고르게 한 뒤 저장하고 `DayReportPopup`을 띄운다(일시정지). 내용은 `GameState.day_report()`: 이번·누적 철거량, 획득·보유 철거 경험치, 재질별 파괴 수(천장/벽/창문/문, 겹 단위), 자원마다 이번 습득량 | 현재 보유량. [캠프 복귀] → CAMP.
 - 영감 카드와 기록물 열람은 모달이고 게임을 일시정지한다. 영감 카드는 작업 도중 조건을 채워도 HUD 로그만 띄우고, 하루가 끝날 때 결과 팝업 직전에 고른다 (효과도 그때부터).
 - ESC(자유 이동 중) → `PauseMenu`: SceneTree 전체 일시정지. [게임 이어하기], [설정], [게임 종료](저장 후 종료).
-- **설정**(`SettingsPanel`, `GameSettings`, `user://settings.cfg`, 세이브와 분리): 화면 모드(창 / 전체 화면), 해상도(창 모드만, 모니터 사용 가능 영역에 들어가는 것만), 마우스 감도(0.1~3.0). [적용] 즉시 반영·저장, 게임 시작 시 적용. 마우스 감도는 내장 실행에서도 적용된다. 기본값은 개발용 **2560×1440 창 모드**(`GameSettings.DEFAULT_*` = project.godot의 `window_width/height_override`). 저장된 해상도가 모니터에 안 들어가면 들어가는 것 중 가장 큰 것으로 바꾼다.
+- **설정**(`SettingsPanel`, `GameSettings`, `user://settings.cfg`, 세이브와 분리): 화면 모드(창 / 전체 화면), 해상도(창 모드만, 모니터 사용 가능 영역에 들어가는 것만), 마우스 감도(0.1~3.0). 언어(`locale`, ko/en, 기본 ko)는 settings.cfg에만 있고 화면에는 없다 (번역이 스킬뿐이라서, `apply_locale`). [적용] 즉시 반영·저장, 게임 시작 시 적용. 마우스 감도는 내장 실행에서도 적용된다. 기본값은 개발용 **2560×1440 창 모드**(`GameSettings.DEFAULT_*` = project.godot의 `window_width/height_override`). 저장된 해상도가 모니터에 안 들어가면 들어가는 것 중 가장 큰 것으로 바꾼다.
 
 ## 5. 건물 / 철거 진행
 
@@ -116,7 +117,7 @@ CAMP(캠프 자유 이동) ─[1층 로비 엘리베이터 앞 진입 = 하루 �
 
 | 시스템 | 재화 | 구조 |
 |---|---|---|
-| 스킬트리 | 철거 경험치 | **Level 1~12 트리** (`SkillTreeDB`). 노드마다 선행(`parents`)을 **모두** 습득해야 열린다 (`is_unlocked`). 첫 선행은 선행 중 가장 높은 레벨이고 그래프에서 바로 위 열에 놓이며, 레벨을 건너는 연결선은 열 사이 통로로 돌아간다 (`SkillTreeGraph._free_lane`). Level 1은 루트 1개. 효과는 노드마다 독립(`mods` 또는 `unlocks`). 화면은 아래→위 그래프이고, 스크롤 대신 마우스 휠·오른쪽 막대로 확대/축소, 확대 상태에서 좌클릭 드래그로 이동한다 (드래그를 끝낸 놓기는 습득 클릭이 아니다, `press_blocked`). 메뉴를 열면 최대 축소(`fit_zoom`, 트리 전체)로 시작한다. 노드에 글자는 없고(추후 아이콘) 스킬명은 설명창에만. 옛 id는 `SkillTreeDB.RENAMED`로 옮긴다 |
+| 스킬트리 | 철거 경험치 | **Level 1~12 트리** (`SkillTreeDB`). 노드마다 선행(`parents`)을 **모두** 습득해야 열린다 (`is_unlocked`). 첫 선행은 선행 중 가장 높은 레벨이고 그래프에서 바로 위 열에 놓이며, 레벨을 건너는 연결선은 열 사이 통로로 돌아간다 (`SkillTreeGraph._free_lane`). Level 1은 루트 1개. 효과는 노드마다 독립(`mods` 또는 `unlocks`). 화면은 아래→위 그래프이고, 스크롤 대신 마우스 휠·오른쪽 막대로 확대/축소, 확대 상태에서 좌클릭 드래그로 이동한다 (드래그를 끝낸 놓기는 습득 클릭이 아니다, `press_blocked`). 메뉴를 열면 최대 축소(`fit_zoom`, 트리 전체)로 시작한다. 노드에 글자는 없고(추후 아이콘) 스킬명은 설명창에만. 이름·설명은 `localization/skills.csv`(`skill_name`·`skill_desc`). 옛 id는 `SkillTreeDB.RENAMED`로 옮긴다 |
 | 영감 카드 | 누적 철거량 임계치 | 3장 중 1장 필수 선택, 골재로 리롤 (비용은 리롤마다 증가, `Balance.reroll_cost`). 임계치는 `Balance.card_threshold`: 다음 장까지 필요량의 배율이 장마다 줄어드는 누적 (지금 22, 101, 307, 637…). 목표는 약 3일마다 1장 |
 | 무기 제조 | 자원 | 캠프 제조기, 스킬 '제조술' 후 해금. 오함마 → 모닝스타 → 워해머 → 해머드릴, 곁가지 매시브 브레이커(티어 3, `side`: 에너지 많이·공속 느림 대신 철근 드랍·자원 획득 증가, 뒤 모든 겹 관통). 제조하면 바로 장착. 시뮬레이터는 주 경로(`WeaponDB.upgrade_path`)만 만든다 |
 | 부관 청구 | 자원 | 아이템 구매, 레벨제. category = weapon / automation / utility. 강화 항목은 `requires`로 선행 아이템을 건다 |

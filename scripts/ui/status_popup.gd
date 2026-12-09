@@ -128,7 +128,7 @@ static func shockwave_status_lines(stats: StatBlock) -> PackedStringArray:
 	var lines: PackedStringArray = ["[충격파]"]
 	var chance := stats.get_value("shockwave_chance")
 	lines.append("  발동: 치명타 시 %s%s" % [UiKit.format_stat("shockwave_chance", chance),
-		"  (스킬 '%s' 필요)" % SkillTreeDB.get_node_def("shockwave")["name"] if chance <= 0.0 else ""])
+		"  (스킬 '%s' 필요)" % SkillTreeDB.skill_name("shockwave") if chance <= 0.0 else ""])
 	lines.append("  범위: 반지름 %.1fm  (공격 반경 × %.1f)" % [Combat.shockwave_radius(stats),
 		stats.get_value("shockwave_radius_mult")])
 	lines.append("  피해: %d  (피해량 × %s)" % [Combat.shockwave_damage(stats),
@@ -154,7 +154,7 @@ static func weak_status_lines(stats: StatBlock) -> PackedStringArray:
 			Combat.weak_chain_damage(stats),
 			UiKit.format_stat("weak_chain_damage_ratio", stats.get_value("weak_chain_damage_ratio"))])
 	else:
-		lines.append("  연쇄: 스킬 '%s' 필요" % SkillTreeDB.get_node_def("weak_chain")["name"])
+		lines.append("  연쇄: 스킬 '%s' 필요" % SkillTreeDB.skill_name("weak_chain"))
 	return lines
 
 
@@ -163,7 +163,7 @@ static func overclock_status_lines(stats: StatBlock) -> PackedStringArray:
 	var lines: PackedStringArray = ["[오버클럭]"]
 	var chance := stats.get_value("overclock_chance")
 	if chance <= 0.0:
-		lines.append("  (스킬 '%s' 필요)" % SkillTreeDB.get_node_def("overclock")["name"])
+		lines.append("  (스킬 '%s' 필요)" % SkillTreeDB.skill_name("overclock"))
 		return lines
 	lines.append("  발동: %d번째 공격부터 %s, %d타마다 %s 증가" % [Balance.OVERCLOCK_MIN_HITS,
 		UiKit.format_stat("overclock_chance", chance), Balance.OVERCLOCK_RAMP_HITS,

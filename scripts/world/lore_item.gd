@@ -1,6 +1,6 @@
 class_name LoreItem
 extends Node3D
-## 노트/아이패드. 플레이어가 가까이에서 상호작용(E) 하면 열람.
+## 노트/태블릿. 플레이어가 가까이에서 상호작용(E) 하면 열람.
 
 var entry: Dictionary = {}
 var floor_index := 0
@@ -29,7 +29,7 @@ func setup(data: Dictionary) -> void:
 	add_child(mesh)
 
 	var label := Label3D.new()
-	label.text = "아이패드" if data["type"] == "tablet" else "메모"
+	label.text = "태블릿" if data["type"] == "tablet" else "메모"
 	label.font = UiKit.font()
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.pixel_size = 0.004
@@ -42,7 +42,7 @@ func setup(data: Dictionary) -> void:
 
 func prompt_text() -> String:
 	if entry["type"] == "tablet":
-		return "[E] 아이패드에 전력 공급 후 열람 (에너지 %d)" % int(Balance.TABLET_POWER_COST)
+		return "[E] 태블릿에 전력 공급 후 열람 (에너지 %d)" % int(Balance.TABLET_POWER_COST)
 	return "[E] 메모 읽기"
 
 

@@ -2,7 +2,7 @@ class_name LoreDB
 extends RefCounted
 ## 건물 내 남겨진 기록물.
 ## type "note"   : 종이 노트. 바로 열람.
-## type "tablet" : 아이패드. 에너지를 공급(Balance.TABLET_POWER_COST)해야 열람.
+## type "tablet" : 태블릿. 에너지를 공급(Balance.TABLET_POWER_COST)해야 열람.
 ## floor: 0 = 1층. unit: 세대 id (BuildingPlanDB.UNITS). pos: 그 세대 평면(UnitPlanDB) 로컬 (x, z) — 평면 안쪽이어야 한다.
 
 const ENTRIES := [

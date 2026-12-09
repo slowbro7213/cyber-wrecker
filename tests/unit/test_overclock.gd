@@ -89,7 +89,7 @@ func test_skill_and_active_stats_in_game_state() -> void:
 
 
 func test_overclock_branches_level_6_to_9() -> void:
-	assert_true(SkillTreeDB.get_node_def("overclock")["desc"].contains("5번째"), "설명에 발동 조건")
+	assert_true(SkillTreeDB.skill_desc("overclock").contains("5번째"), "설명에 발동 조건")
 	var chains := {
 		"overclock_chance_ramp": ["load_predictor", "clock_priming", "phase_lock_loop", "quantum_timing"],
 		"overclock_attack_speed": ["coolant_pump", "superconduct_wiring", "servo_supercharger", "limiter_release"],

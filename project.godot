@@ -31,6 +31,11 @@ window/stretch/aspect="expand"
 
 enabled=PackedStringArray("res://addons/gut/plugin.cfg")
 
+[internationalization]
+
+locale/translations=PackedStringArray("res://localization/skills.ko.translation", "res://localization/skills.en.translation")
+locale/fallback="ko"
+
 [layer_names]
 
 3d_physics/layer_1="world"

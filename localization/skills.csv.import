@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://duri1asfeq5ix"
+
+[deps]
+
+files=["res://localization/skills.ko.translation", "res://localization/skills.en.translation"]
+
+source_file="res://localization/skills.csv"
+dest_files=["res://localization/skills.ko.translation", "res://localization/skills.en.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

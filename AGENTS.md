@@ -37,6 +37,30 @@
 ### 2.3 기획 미정
 `[TODO(기획)]` 주석으로 표시하고, 목록은 [DESIGN.md §9](docs/DESIGN.md)에 둔다. 미정 사항을 임의로 확정하지 않는다.
 
+### 2.4 세계관 일관성 (아트·인게임 용어·텍스트)
+대사, 기록물, 스킬·아이템·무기 이름과 설명, UI 문구, 3D 에셋, 텍스처를 만들거나 고칠 때 지킨다. 기준은 [docs/STORY.md](docs/STORY.md)이다.
+- **새 설정을 만들지 않는다.** STORY.md에 없는 세계관 사실(조직명, 지명, 연표, 기술 원리, 인물 등)이 필요하면 `TODO(기획)`으로 두고 사용자에게 묻는다. 이미 정한 설정과 어긋나는 표현은 쓰지 않는다.
+- **기술 수준 = 카르다쇼프 0.9~ (2100년 안팎).** 있는 것과 없는 것을 구분한다.
+  - 있다: 초기 핵융합(소형·상용화 직전 수준), 자연재해 일부 제어, 자율 기계 생태계, 사이보그·완전 로봇화·마인드 업로딩, 노화 역전, 유전자 개조, 인공 자궁, 달·화성 돔 식민지, 소행성 채굴, 목성·토성 전초기지, 우주 태양광 발전 위성.
+  - 없다 (1유형 이상): 자연재해 완전 제어, 완성된 핵융합 에너지, 테라포밍, 유인 외행성계 탐사, 초광속·순간이동.
+  - **에너지는 여전히 아껴야 할 자원이다.** 효율·비용 최적화는 이 세계의 기본 논리다.
+- **공간 대비.** 철거 대상 아파트는 2026년 무렵 국내 철근콘크리트 벽식 아파트가 낡은 모습이다 (구조·설비·마감이 그 시대). 2100년 기술은 플레이어 로봇, 캠프, 드론, 부관, 제조기, 기록물 기기에서 드러난다. 미래 기술을 아파트 구조나 마감에 섞지 않는다.
+- **분위기.** 음울한 디스토피아가 아니다. 극단적으로 나쁜 것은 최하층의 삶뿐이다. 낡음과 방치는 표현하되 공포·폐허물처럼 과장하지 않는다.
+- **용어 고정.** 같은 대상은 늘 같은 말로 쓴다 (한국어·영문 모두, 표시 문자열은 번역 CSV 또는 DB·라벨 테이블에서, §4.6).
+  | 대상 | 용어 | 영문 | 쓰지 않는 말 |
+  |---|---|---|---|
+  | 최상위 전략 AI | 초지능(ASI) | superintelligence (ASI) | 슈퍼 AI, 신 |
+  | 실행 계층 AI | 하위 AI (범용 인공지능·특화 AI) | sub-AI (AGI, ANI) | — |
+  | 존재 구분 | 인간 / 클론 / 사이보그 / 로봇 (뇌만 남긴 인간 로봇 = 트랜스) | human / clone / cyborg / robot (trans) | 안드로이드, 복제인간(클론과 혼용) |
+  | 사회 체제 | 자유주의 기술 블록 / 권위주의 기술 블록 | Liberal Tech Bloc / Authoritarian Tech Bloc | 연합, 제국 등 임의 명칭 |
+  | 무대 | 자유주의 블록의 아파트 단지, 1개 동 철거 | apartment complex, one building | — |
+  | 플레이어 | 로봇 (완전 기계 + 향상된 AI) | robot | 사이보그, 안드로이드 |
+  | 부관·상부 | AI 부관, 상부(기업) | AI adjutant, HQ | — |
+  | 게임 용어 | 겹 / 약점 / 충격파 / 일격 / 관통 / '행운' / 빗나감 | layer / weak spot / shockwave / execute / piercing / 'Luck' / miss | — |
+- **목소리.** 부관과 상부는 수익성과 효율만 말한다. 주민의 목소리는 기록물에만 남긴다. 설교하지 않고 대비로 보여 준다. 기술 설명은 그럴듯한 공학 용어 수준으로 쓰고, 원리를 단정하지 않는다.
+- **실존 브랜드·작품을 쓰지 않는다.** 게임 안 문구와 에셋에 실제 상표, 제품명, 기업명, 로고, 다른 작품의 고유명사·캐릭터·아트를 넣지 않는다. STORY.md의 참고 작품(사이버펑크 2077, "No, I'm not a Human" 등)은 기획 참고일 뿐이다.
+- 기존 콘텐츠가 위 기준과 어긋나 보이면 고치기 전에 사용자에게 보고한다.
+
 ---
 
 ## 3. 아키텍처
@@ -49,6 +73,7 @@ scripts/world/  건물·코어·조각·자원·연출 등 월드 노드
 scripts/player/ Player와 컴포넌트(AttackController, DroneController, OverclockController, RobotDog, WeaponView)
 scripts/ui/     HUD·메뉴·팝업, 공통 UI 헬퍼 UiKit
 scripts/main.gd 하루 사이클 상태 머신 + 씬 조립
+localization/   Godot 번역 CSV (keys, ko, en) — §4.6
 tests/          GUT — unit/(순수 로직), integration/(하루 사이클 흐름), hooks/(세이브·설정 경로 격리)
 tools/          balance_sim/(§8), blender/(§9) — 개발 도구, 빌드에 넣지 않는다
 assets/         models/, textures/, materials/, shader/ — Git LFS (§9)
@@ -76,7 +101,7 @@ assets/         models/, textures/, materials/, shader/ — Git LFS (§9)
 - 새 무기·카드·스킬·아이템·기록물은 **DB에 항목만 추가해서** 동작해야 한다. `if id == "..."` 분기가 필요하면 데이터 스키마를 확장한다 (`category`, `harvest`, `type` 필드 등).
 - 스탯 효과는 `{"add": {...}, "mul": {...}}` 모디파이어. 새 스탯은 `Balance.BASE_STATS`, `STAT_LABELS`(필요하면 `STAT_MIN`)에 등록한다 (무결성 테스트가 잡는다).
 - DB를 `Resource`(.tres)로 옮기게 되면 조회 API(`get_weapon` 등)는 유지한다.
-- 표시 문자열(한국어)은 DB나 라벨 테이블에 모은다(이후 `tr()` 키). 로직 비교에는 문자열 id 상수만 쓴다 (저장 JSON 호환).
+- 표시 문자열은 번역 파일(§4.6)로 옮기는 중이다. 아직 옮기지 않은 것은 DB나 라벨 테이블에 모은다. 로직 비교에는 문자열 id 상수만 쓴다 (저장 JSON 호환).
 
 ### 4.4 재사용
 - 공통 기능은 헬퍼로: UI `UiKit`, 연출 `Fx`, 정적 상자 `StaticGeo`, 범위 조각 질의 `AttackController.query_pieces`. 비슷한 코드를 세 번째로 쓰면 추출한다.
@@ -89,6 +114,14 @@ assets/         models/, textures/, materials/, shader/ — Git LFS (§9)
 - `class_name`을 선언하고 **정적 타입을 명시**한다. Variant를 돌려주는 식(`dict.get()`, `Dictionary[...]`, 동적 `get()`)에는 `:=` 대신 `var x: T =`. 타입 있는 컬렉션(`Array[String]`), JSON 값은 `.assign()`, 형변환은 `as` + null 검사.
 - 시그널 핸들러는 `_on_<발신자>_<시그널>`, 불리언은 `is_`/`has_`/`can_` 접두사.
 - 공개 함수와 클래스에는 `##` 문서 주석. 기획 미정은 `TODO(기획):`.
+
+### 4.6 다국어 (Godot 번역)
+- Godot 내장 번역(`TranslationServer`, CSV 번역 리소스)을 쓴다. 지원 언어는 `GameSettings.LOCALES`(ko, en)이고, 원본은 `localization/<영역>.csv`(열: `keys,ko,en`, UTF-8)다. `project.godot`의 `internationalization/locale/translations`에 등록한다.
+- **번역되는 문자열의 원본은 CSV 하나다.** DB에 같은 문구를 두지 않는다. DB는 id만 갖고, 키는 id에서 만든다. 스킬은 `SKILL_<ID>_NAME`, `SKILL_<ID>_DESC`, `SKILL_FEATURE_<기능>`이다 (`SkillTreeDB.name_key`/`desc_key`/`feature_key`).
+- 조회는 DB의 함수(`SkillTreeDB.skill_name`/`skill_desc`/`feature_label`)로 한다. 정적 함수에서는 `TranslationServer.translate(key)`, 노드에서는 `tr(key)`.
+- **새 항목을 추가하면 같은 작업에서 CSV에 모든 언어 행을 채운다.** 영문도 §2.4 용어표와 톤을 따른다. 빠진 언어와 남는 키는 `tests/unit/test_localization.gd`가 잡는다.
+- 언어는 OS를 따르지 않고 `GameSettings.locale`(settings.cfg `[general] locale`, 기본 ko)을 `apply_locale()`로 적용한다. 테스트는 훅이 한국어로 고정한다.
+- 지금 번역 대상은 **스킬 이름·설명·해금 기능 문구뿐**이다. UI 전체를 옮기기 전까지 설정 화면에 언어 선택을 두지 않는다 (`TODO(기획)`). 다른 영역(무기·청구·카드·기록물·UI)을 옮길 때도 같은 방식(영역별 CSV)으로 한다.
 
 ---
 
@@ -125,6 +158,8 @@ assets/         models/, textures/, materials/, shader/ — Git LFS (§9)
 | 실행 중 환경광 세기를 바꿔도 그대로 | 실행 중 바꿀 환경광은 하늘(`AMBIENT_SOURCE_SKY`) 대신 단색(`AMBIENT_SOURCE_COLOR`)을 쓴다 (`LightingRig`). |
 | 테스트가 실제 세이브/설정을 덮어씀 | GUT 훅(`tests/hooks/pre_run.gd`/post-run)이 `GameState.save_path`·`GameSettings.path`를 바꾸고 지운다. 훅을 거치지 않는 실행 경로를 만들지 않는다. |
 | GUT 테스트가 일시정지 중 멈춤 | `wait_seconds()`는 일시정지 동안 진행되지 않는다. `get_tree().create_timer(t).timeout`(process_always)을 쓴다. `wait_process_frames`/`wait_physics_frames`는 괜찮다. |
+| 번역 CSV를 고쳤는데 게임·테스트에 반영되지 않음 | `.translation`은 CSV 가져오기 결과물이다. 고친 뒤 `--import`를 돌리고, CSV와 `.translation`을 함께 커밋한다. |
+| 번역 리소스의 키 목록이 비어 있음 (`OptimizedTranslation does not store the message texts`) | 가져오기가 압축(`compress`)하므로 `get_message_list()`가 안 된다. 키 목록이 필요하면 CSV를 직접 읽는다 (`test_localization.gd`). |
 | 통합 테스트 순서 | `tests/integration/test_gameplay_loop.gd`는 main 씬 하나를 공유하는 순서 의존 흐름이다. 번호 순서를 지키고 `after_each`에서 일시정지를 해제한다. |
 
 ### 6.2 게임 규칙 불변식 (상세: DESIGN.md §5~6)

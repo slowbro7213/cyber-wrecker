@@ -9,7 +9,7 @@ func before_each() -> void:
 func test_level_structure() -> void:
 	assert_eq(SkillTreeDB.LEVELS[0]["nodes"].size(), 1, "Level 1 은 스킬 1개")
 	assert_eq(SkillTreeDB.LEVELS[0]["nodes"][0]["id"], "actuator_stability", "Level 1 = 액츄에이터 안정성 강화")
-	assert_eq(SkillTreeDB.LEVELS[0]["nodes"][0]["name"], "액츄에이터 안정성 강화")
+	assert_eq(SkillTreeDB.skill_name(SkillTreeDB.LEVELS[0]["nodes"][0]["id"]), "액츄에이터 안정성 강화")
 	assert_lte(SkillTreeDB.LEVELS.size(), SkillTreeDB.MAX_LEVEL, "레벨 수 ≤ 최대 레벨")
 	assert_eq(SkillTreeDB.MAX_LEVEL, 12, "최대 레벨 12")
 	assert_eq(SkillTreeDB.level_of("battery_cell"), 2, "보조 배터리 셀은 Level 2")
@@ -79,7 +79,7 @@ func test_attack_energy_and_shockwave_chains() -> void:
 
 func test_resource_yield_chain_level_4_to_8() -> void:
 	var chain := ["recycler", "nano_crusher", "atomic_sieve", "plasma_refinery", "matter_resynth"]
-	assert_eq(SkillTreeDB.get_node_def("recycler")["name"], "분광 선별 회수", "선별 재활용 → SF 이름")
+	assert_eq(SkillTreeDB.skill_name("recycler"), "분광 선별 회수", "선별 재활용 → SF 이름")
 	for i in chain.size():
 		assert_eq(SkillTreeDB.level_of(chain[i]), 4 + i, "%s 는 Level %d" % [chain[i], 4 + i])
 		assert_gt(float(SkillTreeDB.get_node_def(chain[i])["mods"]["mul"]["resource_yield"]), 0.0, "자원 획득 배율 증가")
@@ -135,7 +135,7 @@ func test_weak_spot_branches_level_7_to_12() -> void:
 func test_orbital_drone_damage_and_range_chains() -> void:
 	assert_eq(SkillTreeDB.level_of("drone_power_link"), 6)
 	assert_eq(SkillTreeDB.parents_of("drone_power_link"), ["adaptive_power", "shockwave"] as Array[String],
-		"L6 드론 피해 = 적응형 전력 관리 + 역장 충격파 선행")
+		"L6 드론 피해 = 적응형 전력 관리 + 고압 충격파 선행")
 	assert_false(SkillTreeDB.is_unlocked("drone_power_link", ["adaptive_power"]), "선행 하나라도 없으면 잠김")
 	var damage := ["drone_power_link", "drone_impact_core", "drone_resonant_blade", "drone_molecular_cutter"]
 	var s := StatBlock.new()
@@ -145,7 +145,7 @@ func test_orbital_drone_damage_and_range_chains() -> void:
 			assert_eq(SkillTreeDB.parents_of(damage[i]), [damage[i - 1]] as Array[String])
 		s.add_modifiers(SkillTreeDB.get_node_def(damage[i])["mods"])
 	assert_eq(SkillTreeDB.parents_of("orbit_thrusters"), ["drone_impact_core", "resonance_tuning"] as Array[String],
-		"L8 드론 반경 = L7 드론 충격 코어 + 역장 위상 동기화 선행")
+		"L8 드론 반경 = L7 드론 충격 코어 + 충격파 위상 동기화 선행")
 	var reach := ["orbit_thrusters", "orbit_radar", "swarm_orbit_control"]
 	for i in reach.size():
 		assert_eq(SkillTreeDB.level_of(reach[i]), 8 + i)
@@ -164,11 +164,11 @@ func test_level7_crit_speed_and_luck_chain() -> void:
 			"%s 선행 = 운동에너지 버퍼 + 중타격" % id)
 	assert_gt(float(SkillTreeDB.get_node_def("impact_prediction")["mods"]["add"]["crit_chance"]), 0.0)
 	assert_gt(float(SkillTreeDB.get_node_def("joint_accelerator")["mods"]["add"]["attack_speed"]), 0.0)
-	assert_eq(SkillTreeDB.get_node_def("quark_luck")["name"], "쿼크의 행운")
+	assert_eq(SkillTreeDB.skill_name("quark_luck"), "쿼크의 행운")
 	assert_eq(SkillTreeDB.level_of("quark_luck"), 10)
 	assert_eq(SkillTreeDB.parents_of("quark_luck"), ["seismic_wave", "conductor_tracer"] as Array[String],
 		"선행 = 인공 지진파 + 전도체 추적기")
-	assert_string_contains(str(SkillTreeDB.get_node_def("quark_luck")["desc"]), "설명 불가능한")
+	assert_string_contains(SkillTreeDB.skill_desc("quark_luck"), "설명 불가능한")
 	var chain := ["quark_luck", "uncertainty_amplifier", "many_worlds_harvest"]
 	var prev_mult := 0.0
 	var s := StatBlock.new()
@@ -257,7 +257,7 @@ func test_attack_radius_nodes() -> void:
 
 func test_execute_chain_level_8_to_10() -> void:
 	assert_eq(SkillTreeDB.parents_of("singularity_strike"), ["resonance_amplifier", "fusion_leg_drive"] as Array[String],
-		"L8 일격 = 역장 축전 코일 + 융합 각부 구동기 선행")
+		"L8 일격 = 팔뚝 축압기 + 융합 각부 구동기 선행")
 	var chain := ["singularity_strike", "critical_fracture_calc", "structural_erasure"]
 	var s := StatBlock.new()
 	var prev := 0.0
@@ -356,10 +356,13 @@ func test_every_node_has_valid_parent_and_desc() -> void:
 		if ids.has(id):
 			bad.append("중복 id %s" % id)
 		ids.append(id)
-		if str(node.get("desc", "")).is_empty():
-			bad.append("%s: desc 없음" % id)
+		# 이름·설명은 번역 파일에 있다 (없으면 translate 가 키를 그대로 돌려준다). 언어별 점검은 test_localization.gd
+		if SkillTreeDB.skill_name(id) == SkillTreeDB.name_key(id):
+			bad.append("%s: 이름 없음" % id)
+		if SkillTreeDB.skill_desc(id) == SkillTreeDB.desc_key(id):
+			bad.append("%s: 설명 없음" % id)
 		var feature: String = node.get("unlocks", "")
-		if not feature.is_empty() and not SkillTreeDB.FEATURE_LABELS.has(feature):
+		if not feature.is_empty() and SkillTreeDB.feature_label(feature) == SkillTreeDB.feature_key(feature):
 			bad.append("%s: 해금 기능 %s 표시 문구 없음" % [id, feature])
 		if SkillTreeGraph.effect_text(node).is_empty():
 			bad.append("%s: 효과 없음" % id)
@@ -431,7 +434,7 @@ func test_graph_states_and_tooltip() -> void:
 	g.node_button("battery_cell").mouse_entered.emit()
 	assert_true(tip.visible, "마우스오버 → 설명창")
 	assert_eq(tip.title_text(), "보조 배터리 셀")
-	assert_string_contains(tip.body_text(), SkillTreeDB.get_node_def("battery_cell")["desc"], "간략 설명 포함")
+	assert_string_contains(tip.body_text(), SkillTreeDB.skill_desc("battery_cell"), "간략 설명 포함")
 	assert_string_contains(tip.body_text(), "최대 에너지", "상세 능력치 포함")
 	assert_string_contains(tip.body_text(), "선행 스킬 '액츄에이터 안정성 강화' 습득 필요", "잠김 사유")
 	assert_gte(tip.size.x, SkillTooltip.WIDTH, "팝업 크기 설명창")

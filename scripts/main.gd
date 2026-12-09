@@ -47,6 +47,7 @@ var _announced_offers := 0  # 작업 중 HUD 에 알린 대기 카드 수
 func _ready() -> void:
 	_setup_input()
 	GameSettings.load_settings()
+	GameSettings.apply_locale()
 	GameSettings.apply(get_window())
 	get_window().theme = UiKit.theme()
 	_build_environment()
