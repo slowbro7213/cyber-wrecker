@@ -1,6 +1,6 @@
 class_name AdjutantNpc
 extends StaticBody3D
-## 캠프의 AI 부관 로봇. 조준 후 좌클릭하면 clicked 발신 → 캠프 메뉴(스킬트리/청구/상태)를 연다.
+## 캠프의 AI 부관 로봇. 조준 후 좌클릭하면 clicked 발신 → 캠프 메뉴(스킬트리/청구)를 연다.
 ## 좌클릭 대상 공통 규약: Layers.CLICKABLE 레이어 + click() + click_prompt().
 
 signal clicked
