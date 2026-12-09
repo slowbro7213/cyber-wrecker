@@ -4,33 +4,23 @@ extends RefCounted
 ## 실제 게임 규칙(StatBlock, *DB 비용·모디파이어, Balance 임계치, EndingResolver)을 그대로 쓰고,
 ## "플레이"만 평균값 모델로 근사한다. 여러 시드/플레이어 유형 비교는 SimSuite, 실행은 run_sim.gd.
 ##
-## 하루 모델 (WORKING):
-## - 에너지를 다 쓸 때까지 작업. 작업 시간 T = 에너지 / (상시 소모 + 공격 속도 × 공격당 소모 + 드론·로봇개 소모).
-## - 그중 profile.work_efficiency 비율만 실제 타격 (이동, 조준, 층 이동 손실, 조준 후 첫 내려치기까지의 지연 Balance.swing_impact_delay).
-## - 1타당 함께 맞는 조각 수 = PIECES_PER_HIT (반경별 실측 표, HitCalibrator 로 재측정).
-## - 조각 파괴 수 = 총 기대 피해 / 조각 HP. 층의 FLOOR_CLEAR_RATIO 를 넘으면 나머지는 붕괴 (1.0 이면 붕괴 없이 모두 부숴야 한다).
-## - 조각 = 겹 하나. 겹 HP·철거량·자원은 겹 수로 나뉘고, 남은 피해는 뒤 겹으로 넘어가므로 피해를 고르게 나누는 근사가 그대로 맞다.
-## - 조각 수, 재질 구성비, 기대 드랍, 조각당 철거량은 실제 평면(Building 레이아웃)과 Balance 에서 계산한다.
-## 캠프 모델: profile 의 스킬/구매/카드 선택 정책 (SimProfiles 참고).
+## 하루 모델 (WORKING, _work_seconds → _work):
+## - 에너지를 다 쓸 때까지 작업. 작업 시간 = 에너지 / 초당 소모(_drain).
+## - 그중 profile.work_efficiency 비율만 실제 타격 (이동·조준·세대 사이 이동 손실, 첫 내려치기 지연 포함).
+## - 1타당 함께 맞는 조각 수 = PIECES_PER_HIT (HitCalibrator 실측 표).
+## - 조각 파괴 수 = 총 기대 피해 / 조각 평균 HP. 조각 수·재질 구성·드랍·철거량은 실제 평면에서 센다 (floor_model).
+## 캠프 모델 (_camp): profile 의 스킬/구매/카드 선택 정책 (SimProfiles). 무기는 WeaponDB.upgrade_path 만 만든다.
+## 반영하는 시스템 (상세는 각 함수 주석): 빗맞음, 충격파, 오버클럭, 일격, 관통(충격파 관통 포함), 행운,
+##   드랍 가산, 궤도 파쇄·커터 드론, 로봇개, 철거 완료 보너스.
 ##
-## - 충격파: 공격 1회에 치명타가 하나라도 나면(빗맞음 반영) shockwave_chance 확률로 SHOCKWAVE_PIECES 만큼 조각에 피해.
-## - 오버클럭: 켜져 있는 시간 비율(Overclock.uptime, 기대 대기 공격 수 기준)만큼 '지속 중 스탯'으로 작업한다고 보고
-##   피해·에너지 소모를 시간 가중 평균한다.
-## - 플레이어 타격은 빗맞을 확률(Combat.miss_chance, 약점 아님 기준), 드론은 Combat.drone_miss_chance 만큼 피해가 줄어든다.
-## - 일격: 맞은 조각 중 execute_chance 비율이 남은 HP 를 한 번에 잃는다. 남은 HP 는 조각 HP × EXECUTE_REMAINING_HP_RATIO 로 근사.
-## - 관통: 맞은 조각(빗맞음 제외)마다 뒤 겹에 Combat.pierce_amount 피해. 뒤 겹 수는 평면의 겹 묶음에서 평균으로 센다
-##   (floor_model 의 pierce_behind[d] = 앞 겹 하나당 d 번째 뒤 겹(0 = 바로 뒤)이 있는 비율, 겹마다 한 번씩 앞 겹이 된다고 본다).
-##   충격파 관통도 충격파가 맞힌 조각 × pierce_behind[0] 만큼. 일격의 관통은 무시한다.
-## - 행운: 조각당 습득 자원에 평균 배율 Combat.expected_luck_mult 를 곱한다.
-## - 커터 드론: 피해는 궤도 파쇄 드론과 같고, 부서지는 조각 중 커터 드론 피해 비율만큼 철근 드랍 가산을 받는다고 본다.
-## - 철거 완료 보너스: 마지막 층이 아닌 층을 다 부수면 Balance.FLOOR_CLEAR_BONUS 를 바로 받는다 (내려가는 이동 시간은 모른다).
-## - 로봇개: 드론처럼 늘 표적이 있다고 보고 ROBOT_DOG_INTERVAL 마다 피해량 × robot_dog_damage_ratio (드론 빗맞음 반영).
-## 이 모델이 모르는 것: 약점 치명타(실력)와 약점 적중 시 빗맞을 확률 절반·약점 치명타로 터지는 충격파,
-## 약점 계열 스킬(발생 확률, 적중 시 반경, 약점 연쇄), 드론 작업 반경(drone_range, 드론은 늘 표적이 있다고 본다),
-## 로봇개 이동 속도·사거리(robot_dog_speed/range, 표적까지 걷는 시간), 층 마지막 잔해를 찾아다니는 시간(남은 잔해 안내·레이더 드론), 이동 속도(move_speed)·공격 사거리(attack_range) (이동·조준 손실은 work_efficiency 고정), 기록물 아이패드 에너지, 카드 리롤, 자원 줍기 실패.
-## 출근(로비 → 계단/엘리베이터 → 작업층)은 에너지를 쓰지 않으므로 모델에 없다. 두 세대 사이 이동 손실은 work_efficiency 에 포함된다.
-## 무기는 WeaponDB.upgrade_path 순서로만 만든다. 곁가지 무기(side, 예: 매시브 브레이커)는 고르지 않는다.
-## 새 시스템이 진행 속도에 영향을 주면 이 모델에 반영해야 시뮬레이션 결과를 믿을 수 있다.
+## 이 모델이 모르는 것:
+## - 약점 치명타(실력), 약점 적중 시 빗맞음 절반, 약점 치명타로 터지는 충격파
+## - 약점 계열 스킬 (발생 확률, 적중 시 반경, 약점 연쇄)
+## - 드론 작업 반경(drone_range), 로봇개 이동 속도·사거리 (둘 다 늘 표적이 있다고 본다)
+## - 층 마지막 잔해를 찾아다니는 시간 (남은 잔해 안내·레이더 드론), 아래층으로 내려가는 시간
+## - 이동 속도(move_speed)·공격 사거리(attack_range) (이동·조준 손실은 work_efficiency 고정)
+## - 기록물 아이패드 에너지, 카드 리롤, 자원 줍기 실패, 곁가지 무기(매시브 브레이커)
+## - 출근 이동은 에너지를 쓰지 않으므로 모델에 필요 없다.
 
 ## 공격 반경(m) → 1타당 함께 맞는 조각 수 평균 (벽 조준). HitCalibrator 실측값.
 ## 평면(BuildingPlanDB/UnitPlanDB)이나 조각 분할 규칙을 바꾸면 `run_sim.gd -- --mode=calibrate` 로 다시 재서 갱신한다.
@@ -154,6 +144,7 @@ static func _lookup(t: Array, radius: float) -> float:
 
 ## 실제 평면에서 계산한 층 모델: 조각(겹) 수, 조각당 평균 철거량·HP, 재질별 조각 수와 몫 합.
 ## 겹 조각은 HP 가 Balance.layer_hp, 철거량·자원이 1/겹 수 (몫 = share). weights[재질] = 그 재질 조각 몫의 합.
+## 남은 피해가 뒤 겹으로 넘어가므로, 피해를 조각에 고르게 나누는 근사가 겹 구조에서도 맞다.
 static func floor_model() -> Dictionary:
 	if _floor_model.is_empty():
 		var mats := {}
@@ -216,14 +207,16 @@ static func _drain(s: StatBlock) -> float:
 		+ s.get_value("robot_dog_count") * Balance.ROBOT_DOG_ENERGY_PER_HIT / Balance.ROBOT_DOG_INTERVAL
 
 
-## 작업 시간 중 오버클럭이 켜져 있는 비율
+## 작업 시간 중 오버클럭이 켜져 있는 비율 (Overclock.uptime, 기대 대기 공격 수 기준).
+## 이 비율만큼 '지속 중 스탯'(_oc_stats)으로 작업한다고 보고 피해·에너지 소모를 시간 가중 평균한다.
 func _overclock_uptime() -> float:
 	if _oc_stats == null:
 		return 0.0
 	return Overclock.uptime(stats, stats.get_value("attack_speed") * float(profile["work_efficiency"]))
 
 
-## 작업 1초당 기대 피해 (플레이어 + 충격파 + 드론 + 로봇개)
+## 작업 1초당 기대 피해 (플레이어 + 충격파 + 드론 + 로봇개).
+## 플레이어 빗맞음은 약점이 아닌 기준(Combat.miss_chance), 드론·로봇개는 Combat.drone_miss_chance.
 func _damage_rate(s: StatBlock) -> float:
 	var attacks := float(profile["work_efficiency"]) * s.get_value("attack_speed")
 	var per_hit := pieces_per_hit(s.get_value("attack_radius"))
@@ -241,7 +234,7 @@ func _damage_rate(s: StatBlock) -> float:
 	return damage
 
 
-## 로봇개 1마리의 작업 1초당 기대 피해
+## 로봇개 1마리의 작업 1초당 기대 피해 (드론처럼 늘 표적이 있다고 본다, 걷는 시간 없음)
 static func _robot_dog_damage_each(s: StatBlock) -> float:
 	return _expected_hit(s, s.get_value("robot_dog_damage_ratio")) * (1.0 - Combat.drone_miss_chance(s)) \
 		/ Balance.ROBOT_DOG_INTERVAL
@@ -252,7 +245,7 @@ static func _drone_total(s: StatBlock) -> float:
 	return s.get_value("drone_count") + s.get_value("cutter_drone_count")
 
 
-## 드론 1기의 작업 1초당 기대 피해
+## 드론 1기의 작업 1초당 기대 피해 (작업 반경과 무관하게 늘 표적이 있다고 본다)
 static func _drone_damage_each(s: StatBlock) -> float:
 	return _expected_hit(s, s.get_value("drone_damage_ratio")) * (1.0 - Combat.drone_miss_chance(s)) \
 		/ Balance.DRONE_INTERVAL
@@ -295,8 +288,9 @@ func _work(seconds: float) -> float:
 		for r in drops:
 			resources[r] = float(resources[r]) + take * float(drops[r])
 		if floor_broken >= clear_at - 0.0001:
+			# FLOOR_CLEAR_RATIO 가 1.0 미만이면 남은 조각은 붕괴로 처리 (1.0 이면 0)
 			gained += (per_floor - clear_at) * float(fm["demo_per_piece"]) * Balance.COLLAPSE_DEMOLITION_RATIO
-			if current_floor > 0:   # 아래층으로 내려서면 철거 완료 보너스 (마지막 층은 바로 끝)
+			if current_floor > 0:   # 철거 완료 보너스는 바로 받는다 (내려가는 시간 없음, 마지막 층은 바로 끝)
 				for r: String in Balance.FLOOR_CLEAR_BONUS:
 					resources[r] = float(resources.get(r, 0.0)) + float(Balance.FLOOR_CLEAR_BONUS[r])
 			current_floor -= 1
@@ -319,7 +313,8 @@ static func _expected_shockwave(s: StatBlock, pieces_hit: float) -> float:
 	return any_crit * chance * shockwave_pieces(Combat.shockwave_radius(s)) * per_piece
 
 
-## 맞은 조각 하나당 관통 기대 피해: Σ d 번째 뒤 겹이 있는 비율 × 그 겹 관통 기대 피해
+## 맞은 조각(빗맞음 제외) 하나당 관통 기대 피해: Σ d 번째 뒤 겹이 있는 비율 × 그 겹 관통 기대 피해.
+## 겹마다 한 번씩 앞 겹이 된다고 본다. 일격의 관통은 무시한다.
 static func _expected_pierce(s: StatBlock) -> float:
 	var total := 0.0
 	for d in (floor_model()["pierce_behind"] as Array).size():
