@@ -22,7 +22,8 @@ scripts/
   main.gd           하루 사이클 상태 머신 + 씬 조립
 tests/              GUT 테스트 — unit/ 단위, integration/ 하루 사이클 흐름, hooks/ 세이브·설정 경로 격리 (.gutconfig.json)
 tools/balance_sim/  밸런스 시뮬레이터 (진행 모델, 플레이어 유형, 목표 점검, 임계치 탐색, 타격 실측) — 사용법은 AGENTS.md §8
-tools/blender/      Blender 에셋 빌드 스크립트 (common: 공용 라이브러리·Godot .import 보정, apartment_kit: 아파트 외관 모듈, interior_kit: 내피 텍스처·표면 재질·소품) — AGENTS.md §9
+tools/blender/      Blender 에셋 빌드 스크립트 (common: 공용 라이브러리·Godot .import 보정, apartment_kit: 아파트 외관 모듈, interior_kit: 내피 텍스처·표면 재질·소품) — 규칙은 AGENTS.md §9, 설치·키트 목록은 tools/blender/README.md
+docs/STORY.md       세계관·스토리·엔딩 기획 원문
 assets/             3D 에셋 (Git LFS) — models/<세트>/*.glb + source/*.blend, textures/<세트>/, materials/<세트>/*.tres, shader/(interior_surface: 월드 투영 내피 셰이더)
                     게임은 interior 키트의 문·창·천장 몰딩 메쉬만 쓴다 (InteriorDressing). 나머지는 연동 미정
 ```
@@ -100,6 +101,7 @@ CAMP(캠프 자유 이동) ─[1층 로비 엘리베이터 앞 진입 = 하루 �
 - main 이 작업 중 매 프레임 `Building.is_descent_reached(플레이어 발 위치)`를 확인한다: 철거한 층 바닥보다 `DESCENT_DEPTH`(층고 × 0.8) 아래이고 계단 구간(경사로·중간 참) 밖이면 내려선 것이다. 그러면 `Building.descend()`: 위층 코어(홀·벽·계단·지붕·승강장 등 타격 대상이 아니던 구조) 자리에 파편을 튀기고, 철거 완료 보너스 `Balance.FLOOR_CLEAR_BONUS`(임시 골재 60 + 철근 6, 자원 획득 배율·무기 채취와 무관)를 덩어리로 나눈 자원(`Pickup` homing)으로 떨어뜨린다. 이 자원은 습득 반경·회수 드론 없이도 0.35초 뒤 플레이어에게 날아와 습득된다. 그다음 `advance_floor()` → `_stream_floors()`(코어 `set_top_floor`가 위층 코어를 걷어내고 계단 막이·정지층을 원래대로) → `EventBus.floor_descended` → HUD "철거 완료 보너스 획득!"(2.5초), 떨어짐 복귀 지점과 로봇개를 새 작업층으로 옮긴다. 내려가기 전에 하루가 끝나면 다음 날 작업 시작(`_start_work`) 때 `descend()`를 먼저 부른다(보너스 포함). 마지막 층(1층)은 철거 완료 즉시 `advance_floor()` → 엔딩이다. 붕괴 코드(`Building._check_floor_clear`, 철거량 `COLLAPSE_DEMOLITION_RATIO` 50%, 자원 없음)는 비율이 1.0 미만일 때만 남은 조각을 처리한다.
 - **남은 잔해 안내**: 작업 중 현재 층의 `LEFTOVER_REVEAL_RATIO`(90%) 이상을 부순 뒤 `LEFTOVER_REVEAL_DELAY`(5초, 작업 시간 기준)가 지나면 남은 조각을 모두 하이라이트하고 HUD 중상단에 "남은 잔해까지 마무리하세요!"를 띄운다. 규칙은 `LeftoverReveal`(순수 로직), 표시는 `LeftoverGuide`(main 자식, 작업 중에만 켜짐)가 맡는다. 하이라이트는 `Destructible.set_highlighted`로 조각 모양(상자 또는 키트 메쉬)을 `assets/shader/leftover_highlight.gdshader`(깊이 검사 없음, 가산, 깜빡임) 재질로 한 번 더 그린다. 층이 바뀌거나 하루가 끝나면 끄고 대기 시간도 다시 센다 (`EventBus.leftover_reveal_changed`). **레이더 드론**(장비 청구, `radar_drone` 스탯)이 있으면 대기 없이 90%가 되는 즉시 안내한다. 레이더 드론은 로봇 어깨 위에 떠 있는 표시용 접시(`DroneController`)이고 때리지 않는다.
 - 저장 데이터: `current_floor` + 현재 층의 `destroyed_ids`. 윗층은 생성하지 않는다.
+  - 세이브 버전(`SAVE_VERSION`) 마이그레이션 이력 (`GameState.from_dict`): v1→v2 파괴 기록만 버리고 층 진행은 유지, v2→v3 6층 → 35층으로 철거한 층 수를 유지한 채 층 번호와 조각 id를 옮김, v3→v4 1세대 → 2세대(파괴 기록만 버림), v4→v5 겹 구조(부서진 조각 id 마다 겹 번호 `_0`~`_2`를 붙여 모든 겹을 부서진 것으로 옮김).
 - **층 스트리밍**: 조각으로 만드는 층은 현재 층과 바로 아래층(발밑 슬래브)뿐이다(`Building.LIVE_FLOORS` = 2). 그 아래는 세대 평면 직사각형마다 충돌이 있는 외피 상자(`_shell`) 하나로 대신한다(코어는 외피에 포함되지 않고 계단·홀이 1층까지 비어 있다). 한 층을 철거하면 플레이어는 이미 조각으로 있는 아래층으로 내려서고, 그 아래층을 새로 만든다(`call_deferred`로 시작). 한 프레임에 층 하나(858개)를 몰아 만들면 약 55ms 멈칫해서(창 모드 측정), 레이아웃 항목을 `Building.STREAM_BUDGET_MSEC`(3ms)씩 여러 프레임(약 16프레임)에 나눠 만든다(`_stream_step`, `is_streaming()`). 외피는 그 층을 다 만든 뒤에 한 층 낮춘다(`_on_floors_ready`, 밖에서 볼 때 외벽 빈틈이 없게). 철거한 층은 조각을 만들지 않고 `_alive`·`_totals`에서도 지우므로, 밖에서 볼 때도 그 층의 외벽이 사라진다. 처음 생성(`build`, 로드 포함)은 두 층을 바로 만든다. 현재 층이 아직 나눠 만드는 중이면(정상 진행에서는 생기지 않음) 남은 부분을 바로 마저 만든다. 참고: 층을 옮기는 순간 새 층 전체가 처음 화면에 들어오는 프레임은 약 25~45ms 걸린다(텔레포트만 해도 같다, 렌더 비용). 조각 생성과는 별개다. 그래서 35층이어도 조각은 약 1716개(2개 층 × 858)다. 기록물은 그 층을 조각으로 만들 때 함께 배치한다.
 
 ## 6. 전투
@@ -116,6 +118,7 @@ CAMP(캠프 자유 이동) ─[1층 로비 엘리베이터 앞 진입 = 하루 �
 - **오버클럭**: 상시 효과가 아니라 발동형이다 (규칙 `Overclock`, 순수 로직 / 컴포넌트 `OverclockController`, Player 자식). 스킬 '오버클럭'이 `overclock_chance` 5%를 준다. 대기 중 플레이어 공격(스윙, 빗맞음 포함)을 세어 `Balance.OVERCLOCK_MIN_HITS`(5)번째 공격부터 매 공격 발동 판정을 한다. 확률은 `OVERCLOCK_RAMP_HITS`(5)타마다 `overclock_chance_ramp`만큼 오른다(5~9번째 기본, 10~14번째 +1단계 …). 발동하면 `overclock_duration`(기본 5초) 동안 `GameState.overclock_active`가 켜져 `Overclock.active_mods`(공격 속도 ×(1+`overclock_attack_speed` 25%), 공격 반경 +`overclock_attack_radius`, 공격당 에너지 +`overclock_energy_per_attack` 0.5)가 스탯에 더해진다. 지속 중 공격은 세지 않고, 끝나면 다음 공격부터 다시 센다. 작업이 끝나면(Player 비활성) 즉시 끝난다. 발동 시 `EventBus.overclock_started` → HUD 중상단에 "오버클럭 발동!!"(1.5초 뒤 사라짐). 상태 팝업에 [오버클럭] 묶음으로 표시한다. 시뮬레이터는 기대 대기 공격 수로 가동률(`Overclock.uptime`)을 구해 지속 중/평상시 스탯의 피해·에너지 소모를 시간 가중 평균한다.
 - **빗맞음**: 타격마다 `miss_chance`(스탯, 기본 10%) 확률로 빗나간다. 공격 반경에 함께 걸린 조각도 **조각마다 따로** 판정한다 (`Combat.roll_miss`). 빗나간 조각은 피해가 없고 약점도 생기거나 옮겨지지 않으며, 피해 숫자 대신 회색 "빗나감!"이 뜬다 (`Destructible.take_miss` → `EventBus.hit_missed` → `Fx.miss_text`). 에너지는 그대로 소모된다. 스킬로 `miss_damage_ratio`(기본 0)를 얻으면 플레이어 타격이 빗나간 조각에도 기본 피해량 × 비율(최소 1, 치명타 없음, 약점 변화 없음; `Combat.miss_damage`)을 준다 (드론 빗맞음에는 적용하지 않는다). 약점을 맞힌 주 타격은 확률이 절반이다(`Balance.WEAK_SPOT_MISS_MULT`, 총 10% → 5%; 합산값을 절반으로 한 뒤 0~1로 자른다). 장비별 증감은 `WeaponDB` 각 무기의 `mods.add.miss_chance`(지금은 모두 0, `TODO(기획)`). 드론 타격은 별도 스탯 `drone_miss_chance`(기본 15%, `Combat.roll_drone_miss`)로 판정하고, 빗나가도 에너지는 쓴다. 상태 팝업은 로봇 스탯과 [궤도 파쇄 드론] 묶음(궤도 파쇄·커터 보유 수, 커터 철근 가산, 1타 피해, 피해 비율, 작업 반경, 빗맞을 확률, 타격 주기, 타격당 에너지; `StatusPopup.drone_status_lines`)을 따로 보여 준다.
   약점이 처음 나타나면(`EventBus.weak_spot_revealed`) HUD에 안내 문구를 한 번만 띄운다. 본 힌트는 `GameState.hints_seen`에 저장된다 (`HintDB`).
+- 자원 가치(골재 환산): 철근 5, 목재 10, 구리 100, 유리 500, 고무 1000. 용도(기획): 골재·철근(일반)은 아이템, 에너지 충전/확장, 무기 강화. 유리·목재·구리·고무(특수)는 아이템, 무기 특수 강화, 무기 특수 조합(미구현, §9).
 - 무기의 `harvest` 목록에 없는 자원은 드랍되지 않는다 (해머드릴·매시브 브레이커는 철근을 얻는다).
 - 단, 자원별 **드랍 확률 가산** 스탯(`drop_chance_<자원>`, `Balance.DROP_CHANCE_STATS`)이 있으면 드랍 표에 그 자원이 있는 재질에서 확률이 `(채취 가능 ? 표 확률 : 0) + 가산`이 된다 (`Combat.drop_chance`, 게임·시뮬레이터 공용). 예: 오함마 + 철근 가산 15% → 천장·벽에서 철근 15%. 상태 팝업에는 가산이 0보다 클 때만 보인다.
 
@@ -167,7 +170,7 @@ CAMP(캠프 자유 이동) ─[1층 로비 엘리베이터 앞 진입 = 하루 �
 ## 10. 실행 / 테스트
 
 - 실행: 에디터에서 F5
-- 조작: WASD 또는 화살표 키 이동, 마우스 시점, Space 점프, 좌클릭(AI 부관, 엘리베이터 버튼), E(기록물), Esc 일시정지 메뉴 / 메뉴 닫기 (일시정지 팝업 바깥 좌/우클릭 = 이어하기)
+- 조작: WASD 또는 화살표 키 이동, 마우스 시점, Space 점프, 좌클릭(AI 부관, 엘리베이터 버튼), E(기록물), Tab(캠프에서 상태 팝업), Esc 일시정지 메뉴 / 메뉴 닫기 (일시정지 팝업 바깥 좌/우클릭 = 이어하기)
 - 디버그 키: F1 자원 +500/+50, F2 철거량 +50, F3 하루 종료
 - 테스트(GUT 9.7): `Godot --headless --path . -s addons/gut/gut_cmdln.gd` (종료 코드 0 = 통과) 또는 에디터 하단 GUT 패널
 - 세이브: `user://save.json` (캠프 화면의 "세이브 초기화" 버튼으로 삭제)
