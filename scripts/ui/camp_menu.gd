@@ -66,7 +66,9 @@ func _ready() -> void:
 	_skill_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	skill_box.add_child(_skill_view)
 	_skill_graph = _skill_view.graph
-	skill_box.add_child(UiKit.label("UI_CAMP_SKILL_GUIDE", 14, Color(0.7, 0.7, 0.7)))
+	var guide := UiKit.label("UI_CAMP_SKILL_GUIDE", 14, Color(0.7, 0.7, 0.7))
+	guide.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # 고정폭 글꼴이라 한 줄이면 화면보다 넓다
+	skill_box.add_child(guide)
 	# 탭 전환 시 노드·카드가 마우스 아래에서 사라지므로 설명창을 닫는다
 	tabs.tab_changed.connect(func(_t: int) -> void: _hide_tooltips())
 

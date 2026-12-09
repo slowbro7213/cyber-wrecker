@@ -50,7 +50,7 @@ func _ready() -> void:
 	GameSettings.apply_locale()
 	GameSettings.apply_audio()
 	GameSettings.apply(get_window())
-	get_window().theme = UiKit.theme()
+	UiKit.install_theme()
 	_build_environment()
 	_build_site()
 

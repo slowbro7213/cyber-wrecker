@@ -6,7 +6,7 @@ const WHITE := Color(0.95, 0.95, 0.95)
 const YELLOW := Color(1.0, 0.85, 0.35)
 const GREEN := Color(0.51, 1.0, 0.62)
 const RED := Color(1.0, 0.45, 0.45)
-const TERMINAL_FONT := preload("res://assets/fonts/D2Coding-Regular.ttf")
+const TERMINAL_FONT := preload("res://assets/fonts/SarasaTermK-Regular.ttf")
 
 static var _theme: Theme
 
@@ -14,6 +14,12 @@ static var _theme: Theme
 ## Returns the bundled Korean and Latin monospace font.
 static func font() -> Font:
 	return TERMINAL_FONT
+
+
+## 공용 테마를 Godot 기본 테마에 합친다. 테마 상속은 CanvasLayer 에서 끊기므로
+## Window.theme 대신 기본 테마에 넣어야 CanvasLayer 아래 HUD·메뉴·팝업까지 적용된다.
+static func install_theme() -> void:
+	ThemeDB.get_default_theme().merge_with(theme())
 
 
 static func theme() -> Theme:

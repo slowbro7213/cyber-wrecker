@@ -17,7 +17,7 @@ scripts/ui/       HUD, 캠프·제조 메뉴, 스킬트리, 팝업(상태·결�
 scripts/main.gd   하루 사이클 상태 머신 + 씬 조립
 localization/     Godot 번역 CSV (keys, ko, en), 영역별: skills, weapons, shop, cards, lore, endings, adjutant, stats, ui — AGENTS.md §4.6
 tests/            GUT — unit/, integration/(하루 사이클 흐름), hooks/(세이브·설정 경로 격리)
-tools/            balance_sim/(AGENTS.md §8), blender/(규칙은 AGENTS.md §9, 설치·키트 목록은 tools/blender/README.md)
+tools/            balance_sim/(AGENTS.md §8), blender/(규칙은 AGENTS.md §9, 설치·키트 목록은 tools/blender/README.md), fonts/(UI 글꼴 서브셋 스크립트, §4 터미널 UI)
 assets/           3D 에셋 (Git LFS): models/, textures/, materials/, shader/
 ```
 
@@ -58,7 +58,7 @@ CAMP(캠프 자유 이동) ─[1층 로비 엘리베이터 앞 진입 = 하루 �
 
   모든 항목은 고르거나 슬라이더를 움직이는 즉시 반영·저장한다 ([적용] 버튼 없이 [뒤로]만 있다). 창 적용(가운데 정렬)은 화면 모드·해상도를 바꿀 때만 한다. 반영할 때마다 `EventBus.settings_applied`를 보낸다. 게임 시작 시에도 적용한다. 언어를 바꾸면 고정 문구는 바로 바뀌고, 조합 문구는 다음 갱신(메뉴를 열 때, 매 프레임 HUD) 때 바뀐다. 이미 뜬 부관 로그·연출 글자는 그대로다. 언어·감도·밝기·볼륨은 내장 실행에서도 적용된다. 기본값은 개발용 **2560×1440 창 모드**(`GameSettings.DEFAULT_*` = project.godot의 `window_width/height_override`). 저장된 해상도가 모니터에 안 들어가면 들어가는 것 중 가장 큰 것으로 바꾼다.
 
-- **터미널 UI**: D2Coding 고정폭 글꼴을 사용한다. AI 부관 대사, 기록물·엔딩 팝업과 스킬 설명창은 검은색 무테 직사각형이다. 흰색은 일반 정보, 노란색은 주의·선택 가능, 초록색은 완료·습득, 빨간색은 오류·부족 상태에 쓴다.
+- **터미널 UI**: Sarasa Term K 고정폭 글꼴(`assets/fonts/SarasaTermK-Regular.ttf`, OFL)을 사용한다. 한·영 2:1 고정폭이고, 한글 완성형 전체·라틴·기호만 남긴 서브셋이다(`tools/fonts/subset_font.py`, 다른 언어를 추가하면 범위를 넓혀 다시 만든다). 시스템 글꼴 대체는 꺼 두어 OS마다 같게 보이고, 게임에 나오는 모든 글자가 글꼴에 있는지는 `test_font_coverage.gd`가 검사한다. 공용 테마(`UiKit.theme()`)는 `UiKit.install_theme()`이 Godot 기본 테마에 합쳐 CanvasLayer 아래 HUD·메뉴·팝업까지 적용된다. AI 부관 대사, 기록물·엔딩 팝업과 스킬 설명창은 검은색 무테 직사각형이다. 흰색은 일반 정보, 노란색은 주의·선택 가능, 초록색은 완료·습득, 빨간색은 오류·부족 상태에 쓴다.
 
 ## 5. 건물 / 철거 진행
 

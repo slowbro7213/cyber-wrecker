@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://c15wf8j164hlt"
-path="res://.godot/imported/D2Coding-Regular.ttf-3912ad54c4a27b8a42749ab5a09e7753.fontdata"
+uid="uid://dh4ket0ksaaw"
+path="res://.godot/imported/SarasaTermK-Regular.ttf-7b1268bceb2bc83bc0edde6b627096d6.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/D2Coding-Regular.ttf"
-dest_files=["res://.godot/imported/D2Coding-Regular.ttf-3912ad54c4a27b8a42749ab5a09e7753.fontdata"]
+source_file="res://assets/fonts/SarasaTermK-Regular.ttf"
+dest_files=["res://.godot/imported/SarasaTermK-Regular.ttf-7b1268bceb2bc83bc0edde6b627096d6.fontdata"]
 
 [params]
 
@@ -19,7 +19,7 @@ disable_embedded_bitmaps=true
 multichannel_signed_distance_field=false
 msdf_pixel_range=8
 msdf_size=48
-allow_system_fallback=true
+allow_system_fallback=false
 force_autohinter=false
 modulate_color_glyphs=false
 hinting=3

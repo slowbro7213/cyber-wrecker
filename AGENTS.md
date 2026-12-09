@@ -75,7 +75,7 @@ scripts/ui/     HUD·메뉴·팝업, 공통 UI 헬퍼 UiKit
 scripts/main.gd 하루 사이클 상태 머신 + 씬 조립
 localization/   Godot 번역 CSV (keys, ko, en) — §4.6
 tests/          GUT — unit/(순수 로직), integration/(하루 사이클 흐름), hooks/(세이브·설정 경로 격리)
-tools/          balance_sim/(§8), blender/(§9) — 개발 도구, 빌드에 넣지 않는다
+tools/          balance_sim/(§8), blender/(§9), fonts/(UI 글꼴 서브셋) — 개발 도구, 빌드에 넣지 않는다
 assets/         models/, textures/, materials/, shader/ — Git LFS (§9)
 ```
 
@@ -165,7 +165,8 @@ assets/         models/, textures/, materials/, shader/ — Git LFS (§9)
 | `Cannot infer the type of "x"` | Variant 반환값에 `:=`를 썼다. 타입을 명시한다. |
 | `String formatting error: unsupported format character` | GDScript `%` 포맷은 `%g`가 없다. `UiKit.signed_num()` 등을 쓴다. |
 | 코드로 만든 Control의 크기가 0이거나 위치가 이상함 | `set_anchors_preset()`는 오프셋을 다시 계산하지 않는다. **`add_child` 후 `set_anchors_and_offsets_preset(preset, PRESET_MODE_MINSIZE, margin)`**. 앵커를 쓰는 노드에 `position`을 직접 대입하지 않는다. |
-| 한글 깨짐 | `UiKit.theme()`을 `get_window().theme`에 적용. `Label3D`는 `font = UiKit.font()` 직접 지정. |
+| 한글 깨짐 / UI 글꼴·스타일이 안 먹음 | 테마 상속은 `CanvasLayer`에서 끊긴다. `Window.theme`이 아니라 `UiKit.install_theme()`(Godot 기본 테마에 합침)을 쓴다. `Label3D`는 `font = UiKit.font()` 직접 지정. |
+| 글자가 □로 나옴 | UI 글꼴은 서브셋이고 시스템 대체가 꺼져 있다. 새 언어·기호는 `tools/fonts/subset_font.py`의 범위를 넓혀 다시 만든다 (`test_font_coverage.gd`가 잡는다). |
 | VSCode가 `GameState`/클래스명을 "not declared"로 표시 | LSP 오탐이다. Godot CLI 결과로 판단한다. |
 | 새 `class_name`이 인식되지 않음 | `Godot --headless --path . --import`로 클래스 캐시 갱신. |
 | 화면 설정 미적용 / `Embedded window can't be moved.` | 에디터 내장 실행에서는 OS 창을 조작할 수 없다. 창 조작 전 `GameSettings.can_change_window()`. 화면 설정은 `GameSettings`(`user://settings.cfg`)이고 헤드리스·내장 실행에서는 `apply()`가 아무것도 안 한다. 창 동작은 단독 GUI 실행으로 확인한다. |
