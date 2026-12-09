@@ -18,7 +18,7 @@ const WEAPONS := {
 	"sledgehammer": {
 		"tier": 0,
 		"cost": {},
-		"mods": {"add": {"damage": 1, "miss_chance": 0.0}},
+		"mods": {"add": {"damage": 1, "attack_range": -1.0, "miss_chance": 0.0}},
 		"harvest": ["aggregate"],
 		"color": Color(0.45, 0.45, 0.48),
 		"model": "res://assets/models/weapons/sledgehammer.glb",
@@ -27,7 +27,8 @@ const WEAPONS := {
 	"morningstar": {
 		"tier": 1,
 		"cost": {"aggregate": 150},
-		"mods": {"add": {"damage": 4, "crit_chance": 0.002, "crit_mult": 0.2, "attack_speed": -0.1, "miss_chance": 0.0}},
+		"mods": {"add": {"damage": 4, "crit_chance": 0.002, "crit_mult": 0.2, "attack_speed": -0.1, "attack_range": -1.0,
+			"miss_chance": 0.0}},
 		"harvest": ["aggregate"],
 		"color": Color(0.6, 0.55, 0.4),
 	},
