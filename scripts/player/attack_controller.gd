@@ -36,9 +36,7 @@ func _physics_process(delta: float) -> void:
 	_cooldown = maxf(0.0, _cooldown - delta)
 	_update_aim()
 	if not enabled:
-		if is_swinging():
-			_impact_left = -1.0
-			_player.cancel_swing()
+		_impact_left = -1.0   # 휘두르던 공격은 취소 (무기 동작 원위치는 Player.set_active)
 		return
 	if is_swinging():
 		_impact_left -= delta

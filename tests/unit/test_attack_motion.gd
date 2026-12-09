@@ -188,3 +188,17 @@ func test_attack_returns_to_rest_pose() -> void:
 		assert_false(view.is_attacking(), id)
 		assert_almost_eq(view.rotation_degrees.length(), 0.0, 0.01, id + " 평소에는 쉬는 자세")
 		assert_almost_eq(view.position.distance_to(rest), 0.0, 0.001, id)
+
+
+func test_reset_pose_snaps_to_rest_mid_thrust() -> void:
+	GameState.equipped_weapon = "hammer_drill"
+	var view: WeaponView = autofree(WeaponView.new())
+	add_child(view)
+	view.play_attack(0.2)
+	await get_tree().create_timer(0.22).timeout
+	assert_true(view.is_engaged(), "박힌 채")
+	assert_false(view.is_at_rest())
+	view.reset_pose()
+	assert_true(view.is_at_rest(), "즉시 쉬는 자세 (트윈 없이)")
+	assert_false(view.is_attacking())
+	assert_false(view.is_engaged(), "다음 공격은 찌르기부터")

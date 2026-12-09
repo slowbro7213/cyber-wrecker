@@ -81,8 +81,11 @@ func _ready() -> void:
 
 
 func set_active(active: bool, is_working: bool) -> void:
+	var was_working := working
 	controls_enabled = active
 	working = is_working and active
+	if was_working and not working:   # 하루 종료·엔딩 등으로 작업 중단: 공격 동작을 바로 원위치
+		weapon_view.reset_pose()
 	attack.enabled = working
 	drones.enabled = working
 	overclock.enabled = working
@@ -145,11 +148,6 @@ func _process(_delta: float) -> void:
 ## 공격 동작 시작 (cycle = 공격 1회 주기, 초). 피해는 AttackController 가 내려친 순간에 준다.
 func start_swing(cycle: float) -> void:
 	weapon_view.play_attack(cycle)
-
-
-## 휘두르다 작업이 끝났을 때 무기를 제자리로.
-func cancel_swing() -> void:
-	weapon_view.cancel_attack()
 
 
 func _update_interactable() -> void:

@@ -643,9 +643,15 @@ func test_12_energy_depleted_shows_report_then_returns_to_camp() -> void:
 	var mat := piece.material_id
 	var broken_before := int((GameState.day_stats["broken"] as Dictionary).get(mat, 0))
 	piece.break_piece(true)
+	var view: WeaponView = _main.player.weapon_view
+	view.play_attack(0.6)   # 공격 동작 도중에 하루가 끝난다
+	await wait_process_frames(5)
+	assert_false(view.is_at_rest(), "공격 동작 중")
 	GameState.energy = 0.01
 	GameState.consume_energy(1.0)
 	await wait_process_frames(2)
+	assert_true(view.is_at_rest(), "작업 중단 → 공격 동작 바로 원위치")
+	assert_false(view.is_attacking(), "중단 후 동작이 이어지지 않는다")
 	# 에너지 0 → 대기 중인 영감 카드 먼저 (결과 팝업은 아직)
 	assert_eq(_main.state, _main.State.REPORT, "에너지 0 → 하루 종료 진행")
 	assert_true(_main.card_picker.is_open(), "결과 팝업 직전에 영감 카드 화면")

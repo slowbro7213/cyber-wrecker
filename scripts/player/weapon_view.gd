@@ -11,7 +11,6 @@ const GRIP := 0.12
 ## 공격 동작은 AttackMotion 리소스 (SwingMotion 휘두르기 / ThrustMotion 찌르기, WeaponDB "attack_motion",
 ## 없으면 세로 내려치기). 동작이 무엇이든 자세 목록(AttackMotion.poses)을 차례로 재생만 한다.
 const DEFAULT_MOTION := "res://resources/attack_motion/swing_vertical.tres"
-const CANCEL_TIME := 0.15
 
 var _visual: Node3D = null
 var _bob: WeaponBob
@@ -91,16 +90,21 @@ func set_motion(speed: float) -> void:
 	_bob.set_motion(speed)
 
 
-## 공격 동작을 멈추고 제자리로.
-func cancel_attack() -> void:
+## 공격 동작을 멈추고 바로 쉬는 자세로 (작업 중단 시). 트윈을 쓰지 않아 일시정지 중에도 즉시 적용된다.
+func reset_pose() -> void:
 	_kill_tween()
-	_tween = create_tween()
-	_tween_pose(AttackMotion.Pose.new(Vector3.ZERO, Vector3.ZERO, CANCEL_TIME, Tween.TRANS_SINE, Tween.EASE_OUT))
+	rotation_degrees = Vector3.ZERO
+	position = _rest_position
 
 
 ## 쉬는 자세가 아닌지 (테스트용)
 func is_attacking() -> bool:
 	return _tween != null and _tween.is_running()
+
+
+## 쉬는 자세에 있는지 (테스트용)
+func is_at_rest() -> bool:
+	return rotation_degrees.is_zero_approx() and position.is_equal_approx(_rest_position)
 
 
 ## 앞 공격 동작이 이어지는 중인지 (테스트용)
