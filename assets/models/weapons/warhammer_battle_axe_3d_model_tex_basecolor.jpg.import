@@ -2,20 +2,20 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://i7s1x7buauwd"
-path.s3tc="res://.godot/imported/warhammer_warhammer_with_texture_basecolor.jpg-8b5c81ddc9fc8053342745e5008b2a68.s3tc.ctex"
+uid="uid://dc1smt4uhmp4g"
+path.s3tc="res://.godot/imported/warhammer_battle_axe_3d_model_tex_basecolor.jpg-6cee84aa20fc090e9d86bcf349cd8925.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "9e93c4026c3d20f86893a9620293e2ef"
+"md5": "3e08c6d5703ec00a50d4fca2e46b7138"
 }
 
 [deps]
 
-source_file="res://assets/models/weapons/warhammer_warhammer_with_texture_basecolor.jpg"
-dest_files=["res://.godot/imported/warhammer_warhammer_with_texture_basecolor.jpg-8b5c81ddc9fc8053342745e5008b2a68.s3tc.ctex"]
+source_file="res://assets/models/weapons/warhammer_battle_axe_3d_model_tex_basecolor.jpg"
+dest_files=["res://.godot/imported/warhammer_battle_axe_3d_model_tex_basecolor.jpg-6cee84aa20fc090e9d86bcf349cd8925.s3tc.ctex"]
 
 [params]
 
