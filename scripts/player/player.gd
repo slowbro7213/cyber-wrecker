@@ -57,8 +57,8 @@ func _ready() -> void:
 	camera.add_child(headlamp)
 
 	weapon_view = WeaponView.new()
+	weapon_view.position = Vector3(0.38, -0.32, -0.55)   # 쉬는 자세 위치 (_ready 에서 기억한다)
 	camera.add_child(weapon_view)
-	weapon_view.position = Vector3(0.38, -0.32, -0.55)
 
 	attack = AttackController.new()
 	add_child(attack)
@@ -146,8 +146,18 @@ func add_shake(amount: float) -> void:
 	_shake = minf(1.0, _shake + amount)
 
 
-func play_swing(crit: bool) -> void:
-	weapon_view.play_swing()
+## 공격 동작 시작 (cycle = 공격 1회 주기, 초). 피해는 AttackController 가 내려친 순간에 준다.
+func start_swing(cycle: float) -> void:
+	weapon_view.play_swing(cycle)
+
+
+## 휘두르다 작업이 끝났을 때 무기를 제자리로.
+func cancel_swing() -> void:
+	weapon_view.cancel_swing()
+
+
+## 내려쳐서 맞힌 순간의 화면 흔들림
+func on_swing_impact(crit: bool) -> void:
 	add_shake(0.5 if crit else 0.2)
 
 

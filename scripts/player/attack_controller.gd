@@ -3,6 +3,8 @@ extends Node
 ## 조준 자동 공격: 화면 중앙 레이가 사거리 내 '현재 층' 구조물에 닿으면
 ## 공격 속도에 맞춰 자동으로 타격. 타격 지점 반경 내 조각 중 카메라 쪽에서 드러난 겹에 피해.
 ## 관통 스탯이 있으면 맞은 겹 뒤 겹에도 피해 (Combat.pierce_ratio).
+## 공격 1회 = 들어 올리기 → 내려치기 → 되돌리기 (주기 1 / attack_speed, 비율은 Balance.SWING_*).
+## 조준 중이면 휘두르기 시작하고, 내려친 순간에 그때의 조준점으로 피해를 준다. 그때 조준이 빠졌거나 에너지가 없으면 헛스윙(피해·소모 없음).
 
 ## 공격(스윙) 1회를 마침 (빗맞음 포함). 오버클럭 횟수 세기에 쓴다.
 signal attacked
@@ -17,6 +19,8 @@ var aim_piece: Destructible = null
 var _player: Player
 var _camera: Camera3D
 var _cooldown := 0.0
+## 내려친 순간까지 남은 시간. 음수면 휘두르는 중이 아니다.
+var _impact_left := -1.0
 
 
 func setup(player: Player, camera: Camera3D) -> void:
@@ -27,9 +31,27 @@ func setup(player: Player, camera: Camera3D) -> void:
 func _physics_process(delta: float) -> void:
 	_cooldown = maxf(0.0, _cooldown - delta)
 	_update_aim()
-	if enabled and aim_valid and _cooldown <= 0.0 and GameState.energy > 0.0:
-		_perform_attack()
-		_cooldown = 1.0 / GameState.stat("attack_speed")
+	if not enabled:
+		if is_swinging():
+			_impact_left = -1.0
+			_player.cancel_swing()
+		return
+	if is_swinging():
+		_impact_left -= delta
+		if _impact_left <= 0.0:
+			_impact_left = -1.0
+			if aim_valid and GameState.energy > 0.0:
+				_perform_attack()
+	elif aim_valid and _cooldown <= 0.0 and GameState.energy > 0.0:
+		var speed := GameState.stat("attack_speed")
+		_cooldown = Balance.swing_cycle(speed)
+		_impact_left = Balance.swing_impact_delay(speed)
+		_player.start_swing(_cooldown)
+
+
+## 휘두르는 중(내려치기 전)인지
+func is_swinging() -> bool:
+	return _impact_left >= 0.0
 
 
 func _update_aim() -> void:
@@ -86,7 +108,7 @@ func _perform_attack() -> void:
 		any_crit = any_crit or hit["crit"]
 		t.take_hit(hit["amount"], hit["crit"], point, is_primary, false, is_primary and reveal_weak)
 		_pierce(behind, hit["amount"])
-	_player.play_swing(any_crit)
+	_player.on_swing_impact(any_crit)
 	if any_crit and Combat.roll_shockwave(GameState.stats, GameState.rng):
 		_shockwave(point)
 	if weak_success and Combat.weak_chain_enabled(GameState.stats):

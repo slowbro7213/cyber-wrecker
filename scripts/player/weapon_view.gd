@@ -10,13 +10,22 @@ const MODEL_BASIS := Basis(Vector3(0, 1, 0), Vector3(0, 0, -1), Vector3(-1, 0, 0
 const HOLD_ROTATION := Vector3(0.61, 0.1, 0.0)  # 라디안 (약 35°, 6°)
 ## 손이 쥐는 지점(손잡이 끝에서 모델 길이 비율). 이 점이 이 노드 원점에 온다.
 const GRIP := 0.12
-const SWING_ANGLE := -70.0
+## 공격 동작 (Balance.SWING_* 비율로 공격 주기를 나눈다): 뒤로 높이 들어 올렸다가(천천히) 앞 아래로 내려치고(빠르게) 제자리로.
+## 각도는 이 노드의 x 회전(도, +는 들어 올림), 위치는 손이 따라 움직이는 양(카메라 기준 m).
+const RAISE_ANGLE := 60.0
+const RAISE_OFFSET := Vector3(0.04, 0.16, 0.12)
+const STRIKE_ANGLE := -55.0
+const STRIKE_OFFSET := Vector3(-0.04, -0.08, -0.12)
+const CANCEL_TIME := 0.15
 
 var _visual: Node3D = null
 var _pivot: Node3D
+var _tween: Tween = null
+var _rest_position := Vector3.ZERO
 
 
 func _ready() -> void:
+	_rest_position = position
 	_pivot = Node3D.new()
 	add_child(_pivot)
 	refresh()
@@ -42,12 +51,40 @@ func refresh() -> void:
 	_pivot.add_child(_visual)
 
 
-## 내려치기 연출.
-func play_swing() -> void:
-	var tw := create_tween()
-	rotation = Vector3.ZERO
-	tw.tween_property(self, "rotation:x", deg_to_rad(SWING_ANGLE), 0.05)
-	tw.tween_property(self, "rotation:x", 0.0, 0.12)
+## 공격 동작 1회 (cycle = 공격 주기, 초). 들어 올리기 → 내려치기(끝 = 피해 시점) → 되돌리기.
+func play_swing(cycle: float) -> void:
+	var windup := cycle * Balance.SWING_WINDUP_RATIO
+	var strike := cycle * Balance.SWING_STRIKE_RATIO
+	var recover := maxf(cycle - windup - strike, 0.01)
+	_kill_tween()
+	_tween = create_tween()
+	_tween_pose(RAISE_ANGLE, RAISE_OFFSET, windup, Tween.TRANS_SINE, Tween.EASE_IN_OUT)
+	_tween_pose(STRIKE_ANGLE, STRIKE_OFFSET, strike, Tween.TRANS_CUBIC, Tween.EASE_IN)
+	_tween_pose(0.0, Vector3.ZERO, recover, Tween.TRANS_SINE, Tween.EASE_OUT)
+
+
+## 휘두르기를 멈추고 제자리로.
+func cancel_swing() -> void:
+	_kill_tween()
+	_tween = create_tween()
+	_tween_pose(0.0, Vector3.ZERO, CANCEL_TIME, Tween.TRANS_SINE, Tween.EASE_OUT)
+
+
+## 쉬는 자세가 아닌지 (테스트용)
+func is_swinging() -> bool:
+	return _tween != null and _tween.is_running()
+
+
+func _tween_pose(angle: float, offset: Vector3, time: float, trans: Tween.TransitionType,
+		ease_type: Tween.EaseType) -> void:
+	_tween.tween_property(self, "rotation:x", deg_to_rad(angle), time).set_trans(trans).set_ease(ease_type)
+	_tween.parallel().tween_property(self, "position", _rest_position + offset, time) 		.set_trans(trans).set_ease(ease_type)
+
+
+func _kill_tween() -> void:
+	if _tween != null and _tween.is_valid():
+		_tween.kill()
+	_tween = null
 
 
 func _make_model(scene: PackedScene, scale_factor: float) -> Node3D:

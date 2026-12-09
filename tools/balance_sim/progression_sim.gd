@@ -6,7 +6,7 @@ extends RefCounted
 ##
 ## 하루 모델 (WORKING):
 ## - 에너지를 다 쓸 때까지 작업. 작업 시간 T = 에너지 / (상시 소모 + 공격 속도 × 공격당 소모 + 드론·로봇개 소모).
-## - 그중 profile.work_efficiency 비율만 실제 타격 (이동, 조준, 층 이동 손실).
+## - 그중 profile.work_efficiency 비율만 실제 타격 (이동, 조준, 층 이동 손실, 조준 후 첫 내려치기까지의 지연 Balance.swing_impact_delay).
 ## - 1타당 함께 맞는 조각 수 = PIECES_PER_HIT (반경별 실측 표, HitCalibrator 로 재측정).
 ## - 조각 파괴 수 = 총 기대 피해 / 조각 HP. 층의 FLOOR_CLEAR_RATIO 를 넘으면 나머지는 붕괴 (1.0 이면 붕괴 없이 모두 부숴야 한다).
 ## - 조각 = 겹 하나. 겹 HP·철거량·자원은 겹 수로 나뉘고, 남은 피해는 뒤 겹으로 넘어가므로 피해를 고르게 나누는 근사가 그대로 맞다.

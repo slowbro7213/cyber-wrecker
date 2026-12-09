@@ -316,6 +316,13 @@ const WEAK_SPOT_RADIUS := 0.35
 ## 약점을 맞힐 때 빗맞을 확률 배율 (총 빗맞을 확률 10% → 5%)
 const WEAK_SPOT_MISS_MULT := 0.5
 
+# ---------------------------------------------------------------- 공격 동작
+## 플레이어 공격 1회 주기(1 / attack_speed)를 들어 올리기 → 내려치기 → 되돌리기로 나눈 비율 (나머지 = 되돌리기).
+## 피해는 내려친 순간(주기 × (WINDUP + STRIKE))에 들어간다. 주기 자체는 그대로라 초당 타격 수는 attack_speed 와 같다.
+## 조준을 시작하고 첫 타격까지 그만큼 늦다. 시뮬레이터는 이 지연을 work_efficiency 에 포함된 것으로 본다.
+const SWING_WINDUP_RATIO := 0.65   # 천천히 들어 올린다
+const SWING_STRIKE_RATIO := 0.15   # 빠르게 내려친다
+
 # ---------------------------------------------------------------- 자동화
 const DRONE_INTERVAL := 1.5       # 드론 1기당 타격 주기(초)
 const DRONE_ENERGY_PER_HIT := 0.5    # 드론 타격 1회당 에너지 (빗맞아도 소모)
@@ -359,6 +366,16 @@ static func card_threshold_with(index: int, base: float, growth: float, decay: f
 ## 같은 제안에서 n번째 리롤 비용
 static func reroll_cost(reroll_index: int) -> Dictionary:
 	return {"aggregate": 10 * (reroll_index + 1)}
+
+
+## 공격 1회 주기(초)
+static func swing_cycle(attack_speed: float) -> float:
+	return 1.0 / maxf(attack_speed, 0.01)
+
+
+## 공격을 시작하고 내려친 순간(피해 시점)까지 걸리는 시간(초)
+static func swing_impact_delay(attack_speed: float) -> float:
+	return swing_cycle(attack_speed) * (SWING_WINDUP_RATIO + SWING_STRIKE_RATIO)
 
 
 ## 재질별 조각 HP
