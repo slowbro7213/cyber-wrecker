@@ -6,7 +6,6 @@ const WEAK_SPOT := "weak_spot"
 
 const HINTS := {
 	WEAK_SPOT: {
-		"text": "약점 발견 — 조준점을 약점에 맞추면 확정 치명타",
 		"duration": 5.0,
 	},
 }
@@ -14,3 +13,13 @@ const HINTS := {
 
 static func get_hint(id: String) -> Dictionary:
 	return HINTS.get(id, {})
+
+
+## 번역 키 (localization/ui.csv)
+static func text_key(id: String) -> String:
+	return "HINT_%s" % id.to_upper()
+
+
+## 현재 언어의 힌트 문구
+static func text(id: String) -> String:
+	return Loc.t(text_key(id))

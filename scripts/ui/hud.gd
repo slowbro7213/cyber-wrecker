@@ -9,13 +9,13 @@ signal status_requested
 const LOG_LINES := 5
 const LOG_LIFETIME := 6.0
 const LOG_WIDTH := 340.0  # 하단 중앙 에너지 바(420px)와 겹치지 않는 폭
-const OVERCLOCK_TEXT := "오버클럭 발동!!"
+const OVERCLOCK_TEXT := "UI_HUD_OVERCLOCK"
 const OVERCLOCK_TEXT_SECONDS := 1.5  # 문구 유지 시간 (이후 0.5초 동안 사라짐)
-const LEFTOVER_TEXT := "남은 잔해까지 마무리하세요!"
-const STAIR_LOBBY_TEXT := "엘리베이터로 이동하세요"     # 로비(1층) 계단 앞
-const STAIR_WORK_TEXT := "현재 층에서 작업하세요"       # 그 밖의 층 계단 앞
-const FLOOR_CLEARED_TEXT := "철거 완료, 아래층으로 이동하세요"   # 층 100% 철거 후 내려갈 때까지
-const FLOOR_BONUS_TEXT := "철거 완료 보너스 획득!"              # 아래층으로 내려선 순간
+const LEFTOVER_TEXT := "UI_HUD_LEFTOVER"
+const STAIR_LOBBY_TEXT := "UI_HUD_STAIR_LOBBY" # 로비(1층) 계단 앞
+const STAIR_WORK_TEXT := "UI_HUD_STAIR_WORK" # 그 밖의 층 계단 앞
+const FLOOR_CLEARED_TEXT := "UI_HUD_FLOOR_CLEARED" # 층 100% 철거 후 내려갈 때까지
+const FLOOR_BONUS_TEXT := "UI_HUD_FLOOR_BONUS" # 아래층으로 내려선 순간
 const FLOOR_BONUS_TEXT_SECONDS := 2.5
 
 var player: Player
@@ -55,7 +55,7 @@ func _ready() -> void:
 	var top_left := VBoxContainer.new()
 	top_left.add_theme_constant_override("separation", 8)
 	top_left.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_status_btn = UiKit.button("상태 [Tab]", func() -> void: status_requested.emit())
+	_status_btn = UiKit.button(tr("UI_HUD_STATUS_BUTTON"), func() -> void: status_requested.emit())
 	_status_btn.custom_minimum_size = Vector2(120, 36)
 	_status_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_status_btn.focus_mode = Control.FOCUS_NONE
@@ -115,7 +115,7 @@ func _ready() -> void:
 	_log_box.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 16)
 
 	EventBus.adjutant_message.connect(push_log)
-	_overclock_label = UiKit.label(OVERCLOCK_TEXT, 34, Color(1, 0.45, 0.2))
+	_overclock_label = UiKit.label(tr(OVERCLOCK_TEXT), 34, Color(1, 0.45, 0.2))
 	_overclock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_overclock_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_overclock_label.visible = false
@@ -123,7 +123,7 @@ func _ready() -> void:
 	_overclock_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 170)
 
 	# 남은 잔해 안내 (LeftoverGuide): 화면 중상단, 안내가 켜져 있는 동안 계속
-	_leftover_label = UiKit.label(LEFTOVER_TEXT, 28, Color(1, 0.75, 0.2))
+	_leftover_label = UiKit.label(tr(LEFTOVER_TEXT), 28, Color(1, 0.75, 0.2))
 	_leftover_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_leftover_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_leftover_label.visible = false
@@ -178,7 +178,7 @@ func press_status_button() -> void:
 func push_log(text: String) -> void:
 	if text.is_empty():
 		return
-	var l := UiKit.label("[AI 부관] " + text, 15, Color(0.6, 0.9, 1.0))
+	var l := UiKit.label(tr("UI_HUD_LOG") % text, 15, Color(0.6, 0.9, 1.0))
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size.x = LOG_WIDTH
 	_log_box.add_child(l)
@@ -195,7 +195,7 @@ func show_first_hint(id: String) -> void:
 	var hint := HintDB.get_hint(id)
 	if hint.is_empty() or not GameState.mark_hint_seen(id):
 		return
-	_first_hint_label.text = str(hint["text"])
+	_first_hint_label.text = HintDB.text(id)
 	_first_hint_label.modulate.a = 1.0
 	_first_hint_label.visible = true
 	if _first_hint_tween != null:
@@ -229,22 +229,23 @@ func _process(_delta: float) -> void:
 	var emax := GameState.stat("energy_max")
 	_energy_bar.max_value = emax
 	_energy_bar.value = GameState.energy
-	_energy_label.text = "에너지 %.0f / %.0f  (-%.1f/s, 공격당 -%.1f)" % [GameState.energy, emax, GameState.stat("energy_drain"), GameState.stat("energy_per_attack")]
+	_energy_label.text = tr("UI_HUD_ENERGY") % [GameState.energy, emax, GameState.stat("energy_drain"), GameState.stat("energy_per_attack")]
 
-	var floor_text := "철거 완료"
+	var floor_text := tr("UI_HUD_BUILDING_DONE")
 	if GameState.current_floor >= 0 and building != null:
-		floor_text = "%dF  철거 %d%% (목표 %d%%)" % [GameState.current_floor + 1,
+		floor_text = tr("UI_HUD_FLOOR_PROGRESS") % [GameState.current_floor + 1,
 			int(building.floor_progress(GameState.current_floor) * 100.0), int(Balance.FLOOR_CLEAR_RATIO * 100.0)]
-	var day_text := ("DAY %d" % GameState.day) if player != null and player.working else ("캠프 — 다음 작업 DAY %d" % (GameState.day + 1))
-	_info_label.text = "%s\n%s\n누적 철거량 %.1f / 다음 영감 %.1f\n철거 경험치 %.1f\n무기: %s" % [
+	var day_text := (tr("UI_HUD_DAY") % GameState.day) if player != null and player.working \
+		else (tr("UI_HUD_CAMP_DAY") % (GameState.day + 1))
+	_info_label.text = tr("UI_HUD_INFO") % [
 		day_text, floor_text, GameState.demolition_total, GameState.next_card_threshold(),
-		GameState.demolition_xp, WeaponDB.get_weapon(GameState.equipped_weapon)["name"]]
+		GameState.demolition_xp, WeaponDB.weapon_name(GameState.equipped_weapon)]
 
 	var lines: PackedStringArray = []
 	for id in Res.ALL:
 		var v := GameState.get_res(id)
 		if v > 0 or Res.COMMON.has(id):
-			lines.append("%s %d" % [Res.NAMES[id], v])
+			lines.append("%s %d" % [Res.res_name(id), v])
 	_res_label.text = "\n".join(lines)
 
 	var prompt := ""
@@ -273,7 +274,7 @@ func _on_floor_cleared(_floor_index: int) -> void:
 		return
 	if _floor_tween != null:
 		_floor_tween.kill()
-	_floor_label.text = FLOOR_CLEARED_TEXT
+	_floor_label.text = tr(FLOOR_CLEARED_TEXT)
 	_floor_label.modulate.a = 1.0
 	_floor_label.visible = true
 
@@ -281,7 +282,7 @@ func _on_floor_cleared(_floor_index: int) -> void:
 func _on_floor_descended(_floor_index: int) -> void:
 	if _floor_tween != null:
 		_floor_tween.kill()
-	_floor_label.text = FLOOR_BONUS_TEXT
+	_floor_label.text = tr(FLOOR_BONUS_TEXT)
 	_floor_label.modulate.a = 1.0
 	_floor_label.visible = true
 	_floor_tween = _floor_label.create_tween()
@@ -291,7 +292,7 @@ func _on_floor_descended(_floor_index: int) -> void:
 
 
 func _on_stair_block_changed(floor_index: int, inside: bool) -> void:
-	_stair_label.text = STAIR_LOBBY_TEXT if floor_index == 0 else STAIR_WORK_TEXT
+	_stair_label.text = tr(STAIR_LOBBY_TEXT if floor_index == 0 else STAIR_WORK_TEXT)
 	_stair_label.visible = inside
 
 

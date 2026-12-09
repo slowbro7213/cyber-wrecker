@@ -13,14 +13,15 @@ const ALL := [AGGREGATE, REBAR, WOOD, COPPER, GLASS, RUBBER]
 const COMMON := [AGGREGATE, REBAR]
 const SPECIAL := [WOOD, COPPER, GLASS, RUBBER]
 
-const NAMES := {
-	AGGREGATE: "골재",
-	REBAR: "철근",
-	WOOD: "목재",
-	COPPER: "구리",
-	GLASS: "유리",
-	RUBBER: "고무",
-}
+## 번역 키 (localization/stats.csv)
+static func name_key(id: String) -> String:
+	return "RES_%s" % id.to_upper()
+
+
+## 현재 언어의 자원 이름
+static func res_name(id: String) -> String:
+	return Loc.t(name_key(id))
+
 
 ## 골재 환산 가치
 const VALUE := {
@@ -44,9 +45,9 @@ const COLORS := {
 
 static func format_cost(cost: Dictionary) -> String:
 	if cost.is_empty():
-		return "무료"
+		return Loc.t("RES_FREE")
 	var parts: PackedStringArray = []
 	for id in ALL:
 		if cost.has(id):
-			parts.append("%s %d" % [NAMES[id], int(cost[id])])
+			parts.append("%s %d" % [res_name(id), int(cost[id])])
 	return ", ".join(parts)

@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://b4d3wlfdcysn1"
+
+[deps]
+
+files=["res://localization/adjutant.ko.translation", "res://localization/adjutant.en.translation"]
+
+source_file="res://localization/adjutant.csv"
+dest_files=["res://localization/adjutant.ko.translation", "res://localization/adjutant.en.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

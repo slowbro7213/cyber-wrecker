@@ -439,17 +439,17 @@ static func feature_key(feature: String) -> String:
 
 ## 현재 언어의 스킬 이름 (localization/skills.csv)
 static func skill_name(id: String) -> String:
-	return String(TranslationServer.translate(name_key(id)))
+	return Loc.t(name_key(id))
 
 
 ## 현재 언어의 스킬 설명 (툴팁의 짧은 설명)
 static func skill_desc(id: String) -> String:
-	return String(TranslationServer.translate(desc_key(id)))
+	return Loc.t(desc_key(id))
 
 
 ## 현재 언어의 해금 기능 표시 문구
 static func feature_label(feature: String) -> String:
-	return String(TranslationServer.translate(feature_key(feature)))
+	return Loc.t(feature_key(feature))
 
 
 ## 옛 세이브의 스킬 id 를 현재 id 로 바꾼다 (없는 id 는 버림, 중복 제거)

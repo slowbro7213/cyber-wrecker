@@ -5,7 +5,7 @@ extends RefCounted
 
 const MODE_WINDOWED := 0
 const MODE_FULLSCREEN := 1
-const MODE_NAMES := ["창 모드", "전체 화면"]
+const MODE_KEYS := ["UI_SETTINGS_MODE_WINDOWED", "UI_SETTINGS_MODE_FULLSCREEN"]  # 화면 모드 표시 이름 (번역 키)
 
 const RESOLUTIONS: Array[Vector2i] = [
 	Vector2i(1280, 720),

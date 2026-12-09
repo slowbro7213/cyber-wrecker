@@ -20,7 +20,7 @@ const FABRICATOR_POS := Vector3(4.8, 0.0, 10.9)
 ## 로비 엘리베이터 앞 하루 시작 트리거 한 변 (m). 승강기 문 앞 홀 안에 들어가는 크기
 const LOBBY_TRIGGER_SIZE := 2.0
 const SITE_HALF := 30.0  # 동 울타리 반폭 (건물 외곽 x ±21m 바깥)
-const INTRO_TEXT := "A-7동 철거 임무. 비용 최적화를 위해 단독 작업, 현장 자원 재활용으로 진행합니다."
+const INTRO_TEXT := "UI_INTRO"  # 번역 키
 
 var state := State.CAMP
 var player: Player
@@ -125,7 +125,7 @@ func _ready() -> void:
 	if GameState.building_done:
 		_show_ending()
 	else:
-		_enter_camp(INTRO_TEXT)
+		_enter_camp(tr(INTRO_TEXT))
 
 
 func _process(delta: float) -> void:
@@ -171,7 +171,7 @@ func _enter_camp(summary: String) -> void:
 	lighting.set_indoor(false)
 	hud.visible = true
 	hud.set_status_button_visible(true)
-	hud.hint_text = "좌클릭: AI 부관 · 제조기   ·   Tab: 상태   ·   로비 엘리베이터 앞(노란 표시): 작업 개시"
+	hud.hint_text = tr("UI_CAMP_HINT")
 	camp_menu.set_summary(summary)
 	hud.push_log(summary.get_slice("\n", 0))
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -317,10 +317,10 @@ func _show_ending() -> void:
 	camp_menu.close()
 	craft_menu.close()
 	status_popup.close()
-	var e: Dictionary = EndingResolver.ENDINGS[GameState.resolve_ending()]
-	var body := "%s\n\n— 총 %d일 / 자동화 %.0f%% / 무기강화 %.0f%% / 기록물 %d/%d" % [e["body"], GameState.day,
+	var ending := GameState.resolve_ending()
+	var body := EndingResolver.body(ending) + "\n\n" + tr("UI_ENDING_STATS") % [GameState.day,
 		GameState.automation_ratio() * 100.0, GameState.weapon_ratio() * 100.0, GameState.lore_read.size(), LoreDB.ENTRIES.size()]
-	popup.open(e["title"], body, "새 게임")
+	popup.open(EndingResolver.title(ending), body, tr("UI_NEW_GAME"))
 
 
 ## 게임 종료: 진행 상황 저장 후 종료 (작업 중이었다면 당일 진행분까지 저장되고, 다음 실행은 캠프에서 시작)
@@ -351,14 +351,14 @@ func _on_card_offer_requested() -> void:
 		var n := GameState.pending_card_offers()
 		if n > _announced_offers:
 			_announced_offers = n
-			hud.push_log("영감 카드 %d장 확보 — 작업 종료 후 선택합니다." % n)
+			hud.push_log(tr("UI_CARDS_PENDING") % n)
 		return
 	_try_show_cards()
 
 
 func _on_lore_opened(entry: Dictionary) -> void:
 	_say("lore_found")
-	popup.open(entry["title"], entry["body"])
+	popup.open(LoreDB.title(entry["id"]), LoreDB.body(entry["id"]))
 
 
 func _on_modal_closed() -> void:
@@ -408,9 +408,9 @@ func _day_summary() -> String:
 	var gained: Dictionary = ds["resources"]
 	for id in Res.ALL:
 		if gained.has(id):
-			parts.append("%s +%d" % [Res.NAMES[id], gained[id]])
-	return "[DAY %d 보고] 파괴 조각 %d / 철거량 +%.1f / 습득 자원: %s\nAI 부관: %s" % [
-		GameState.day, ds["pieces"], ds["demolition"], ", ".join(parts) if not parts.is_empty() else "없음",
+			parts.append("%s +%d" % [Res.res_name(id), gained[id]])
+	return tr("UI_DAY_SUMMARY") % [
+		GameState.day, ds["pieces"], ds["demolition"], ", ".join(parts) if not parts.is_empty() else tr("UI_NONE"),
 		_day_end_line]
 
 
@@ -457,7 +457,7 @@ func _build_site() -> void:
 	_static_box(Vector3(3, 0.8, 16), Vector3(0.8, 1.6, 0.8), Color(0.2, 0.6, 0.9))
 	# 로비문 간판 (건물 앞면 중앙). 하루 시작 트리거는 로비 안 엘리베이터 앞 (_build_lobby_trigger)
 	var label := Label3D.new()
-	label.text = "A-7동 로비"
+	label.text = tr("UI_LOBBY_SIGN")
 	label.font = UiKit.font()
 	label.font_size = 64
 	label.outline_size = 10
@@ -482,7 +482,7 @@ func _build_lobby_trigger() -> void:
 	marker.position = spot + Vector3(0, 0.03, 0)
 	add_child(marker)
 	var label := Label3D.new()
-	label.text = "작업층 이동"
+	label.text = tr("UI_LOBBY_TRIGGER")
 	label.font = UiKit.font()
 	label.font_size = 40
 	label.outline_size = 8

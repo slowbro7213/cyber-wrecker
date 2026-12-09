@@ -158,7 +158,7 @@ static func format_summary(s: Dictionary) -> PackedStringArray:
 	var wparts: PackedStringArray = []
 	for w in WeaponDB.ORDER:
 		if s["weapon_days"].has(w):
-			wparts.append("%s %s일" % [WeaponDB.get_weapon(w)["name"], s["weapon_days"][w]])
+			wparts.append("%s %s일" % [WeaponDB.weapon_name(w), s["weapon_days"][w]])
 	lines.append("  무기 획득(중앙): %s" % (", ".join(wparts) if not wparts.is_empty() else "없음"))
 	var eparts: PackedStringArray = []
 	for e in s["endings"]:

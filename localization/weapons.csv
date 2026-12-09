@@ -1,0 +1,11 @@
+keys,ko,en
+WEAPON_SLEDGEHAMMER_NAME,오함마,Sledgehammer
+WEAPON_SLEDGEHAMMER_DESC,"막노동 최적화, 묵직한 손맛의 수동 해머입니다.","Built for hard labor: a manual hammer with a satisfying heft."
+WEAPON_MORNINGSTAR_NAME,모닝스타,Morning Star
+WEAPON_MORNINGSTAR_DESC,"22세기에도 클레릭이 존재할까요? 적어도 지금의 모닝스타는 머리에 박힌 합금 가시의 파괴력이 대단합니다.","Are there still clerics in the 22nd century? Either way, the alloy spikes on this morning star's head hit remarkably hard."
+WEAPON_WARHAMMER_NAME,워해머,War Hammer
+WEAPON_WARHAMMER_DESC,"고전 SF 장르 게임에서나 나올법한 머리가 큰 해머를 직접 구현하였습니다.","A big-headed hammer straight out of classic sci-fi games, built for real."
+WEAPON_HAMMER_DRILL_NAME,해머드릴,Hammer Drill
+WEAPON_HAMMER_DRILL_DESC,"수동 장비보다 에너지를 많이 잡아먹지만 파괴력이 크게 오릅니다. 드릴 날이 맞은 겹 바로 뒤 겹까지 파고듭니다.","Uses far more energy than manual tools, but hits much harder. The drill bit bores into the layer right behind the one it hits."
+WEAPON_MASSIVE_BREAKER_NAME,매시브 브레이커,Massive Breaker
+WEAPON_MASSIVE_BREAKER_DESC,"구조물을 잘게 부수기보다 통째로 뜯어내는 거대 파쇄기입니다. 에너지를 많이 먹고 느리지만, 잔해에서 건지는 골재와 철근이 훨씬 많습니다. 충격이 맞은 겹 뒤의 모든 겹까지 전해지고, 멀어질수록 약해집니다.","A giant crusher that tears structures off whole instead of chipping them apart. Energy-hungry and slow, but it recovers far more aggregate and rebar from the debris. The impact carries through every layer behind the one it hits, weakening with distance."

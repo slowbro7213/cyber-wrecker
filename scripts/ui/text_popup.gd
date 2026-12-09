@@ -31,15 +31,16 @@ func _ready() -> void:
 	_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_body.custom_minimum_size.x = 590
 	v.add_child(_body)
-	_button = UiKit.button("닫기", _close)
+	_button = UiKit.button(tr("UI_CLOSE"), _close)
 	v.add_child(_button)
 	visible = false
 
 
-func open(title: String, body: String, button_text := "닫기") -> void:
+## button_text 가 비면 "닫기"
+func open(title: String, body: String, button_text := "") -> void:
 	_title.text = title
 	_body.text = body
-	_button.text = button_text
+	_button.text = button_text if not button_text.is_empty() else tr("UI_CLOSE")
 	visible = true
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

@@ -82,10 +82,10 @@ static func format_mods(mods: Dictionary) -> String:
 		if is_zero_approx(v):   # 자리만 잡아 둔 0 모디파이어(예: 무기 miss_chance)는 표시하지 않음
 			continue
 		var s := ("%+.1f%%" % (v * 100.0)) if Balance.PERCENT_STATS.has(k) else signed_num(v)
-		parts.append("%s %s" % [Balance.STAT_LABELS.get(k, k), s])
+		parts.append("%s %s" % [Balance.stat_label(k), s])
 	var muls: Dictionary = mods.get("mul", {})
 	for k in muls:
 		if is_zero_approx(float(muls[k])):
 			continue
-		parts.append("%s %+d%%" % [Balance.STAT_LABELS.get(k, k), int(round(float(muls[k]) * 100.0))])
+		parts.append("%s %+d%%" % [Balance.stat_label(k), int(round(float(muls[k]) * 100.0))])
 	return ", ".join(parts)

@@ -38,14 +38,14 @@ func _ready() -> void:
 	v.add_theme_constant_override("separation", 12)
 	_main_panel.add_child(v)
 
-	var title := UiKit.label("일시정지", 26, Color(1, 0.85, 0.3))
+	var title := UiKit.label(tr("UI_PAUSE_TITLE"), 26, Color(1, 0.85, 0.3))
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(title)
-	_resume_btn = _menu_button("게임 이어하기", close)
+	_resume_btn = _menu_button(tr("UI_PAUSE_RESUME"), close)
 	v.add_child(_resume_btn)
-	_settings_btn = _menu_button("설정", show_settings)
+	_settings_btn = _menu_button(tr("UI_SETTINGS"), show_settings)
 	v.add_child(_settings_btn)
-	v.add_child(_menu_button("게임 종료", func() -> void: quit_requested.emit()))
+	v.add_child(_menu_button(tr("UI_PAUSE_QUIT"), func() -> void: quit_requested.emit()))
 
 	_settings_panel = SettingsPanel.new()
 	_settings_panel.mouse_filter = Control.MOUSE_FILTER_STOP

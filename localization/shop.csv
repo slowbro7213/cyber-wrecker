@@ -1,0 +1,26 @@
+keys,ko,en
+SHOP_TAB_EQUIPMENT,장비 청구,Equipment Requisition
+SHOP_TAB_MODULE,모듈 청구,Module Requisition
+SHOP_TAB_DEVICE,장치 청구,Facility Requisition
+SHOP_BATTERY_PACK_NAME,배터리 팩 증설,Extra Battery Pack
+SHOP_BATTERY_PACK_DESC,최대 에너지 +25,Max energy +25
+SHOP_WEAPON_REINFORCE_NAME,무기 강화,Weapon Reinforcement
+SHOP_WEAPON_REINFORCE_DESC,피해량 +1,Damage +1
+SHOP_MAGNET_MODULE_NAME,자력 수거 모듈,Magnetic Collection Module
+SHOP_MAGNET_MODULE_DESC,습득 반경 +2m,Pickup radius +2m
+SHOP_AUTO_COLLECTOR_NAME,회수 드론,Recovery Drone
+SHOP_AUTO_COLLECTOR_DESC,떨어진 자원을 거리와 무관하게 자동 회수,Automatically collects dropped resources at any distance
+SHOP_DEMOLITION_DRONE_NAME,궤도 파쇄 드론,Orbital Crusher Drone
+SHOP_DEMOLITION_DRONE_DESC,로봇 주위를 궤도 비행하며 작업 반경 안의 구조물을 자동으로 때려 부수는 드론 (최대 1기),A drone that orbits the robot and automatically smashes structures within its work radius (max 1)
+SHOP_CUTTER_DRONE_NAME,커터 드론,Cutter Drone
+SHOP_CUTTER_DRONE_DESC,궤도 파쇄 드론과 함께 돌며 구조물을 절단한다. 커터 드론이 부순 조각은 철근 드랍 확률 +30%p. (최대 1기),Orbits alongside the orbital crusher drone and cuts through structures. Pieces it breaks get +30%p rebar drop chance. (max 1)
+SHOP_RADAR_DRONE_NAME,레이더 드론,Radar Drone
+SHOP_RADAR_DRONE_DESC,층의 구조물을 90% 이상 철거하면 기다리지 않고 바로 남은 잔해의 위치를 표시한다.,"Once 90% or more of a floor's structure is demolished, marks the remaining debris right away instead of waiting."
+SHOP_ROBOT_DOG_NAME,로봇개,Robot Dog
+SHOP_ROBOT_DOG_DESC,로봇 곁을 맴돌지 않고 작업층을 혼자 돌아다니며 닿는 구조물을 아무거나 물어뜯는다.,"Instead of staying by the robot, it roams the work floor on its own and chews on whatever structure it reaches."
+SHOP_ROBOT_DOG_DAMAGE_NAME,로봇개 턱 강화,Robot Dog Jaw Upgrade
+SHOP_ROBOT_DOG_DAMAGE_DESC,로봇개 피해 비율 증가,Increases robot dog damage ratio
+SHOP_ROBOT_DOG_SPEED_NAME,로봇개 구동부 강화,Robot Dog Drive Upgrade
+SHOP_ROBOT_DOG_SPEED_DESC,로봇개 이동 속도 증가,Increases robot dog move speed
+SHOP_ROBOT_DOG_RANGE_NAME,로봇개 목 연장,Robot Dog Neck Extension
+SHOP_ROBOT_DOG_RANGE_DESC,로봇개 사거리 증가,Increases robot dog range

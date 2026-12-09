@@ -39,5 +39,5 @@ func test_hud_shows_first_hint_once() -> void:
 func test_hint_entries_have_text() -> void:
 	for id: String in HintDB.HINTS:
 		var h: Dictionary = HintDB.HINTS[id]
-		assert_false(str(h.get("text", "")).is_empty(), "%s 힌트 문구" % id)
+		assert_ne(HintDB.text(id), HintDB.text_key(id), "%s 힌트 문구 (번역)" % id)
 		assert_gt(float(h.get("duration", 0.0)), 0.0, "%s 표시 시간" % id)

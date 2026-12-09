@@ -34,9 +34,8 @@ func _ready() -> void:
 	v.add_theme_constant_override("separation", 12)
 	p.add_child(v)
 
-	v.add_child(UiKit.label("제조기 — 무기 제조", 26, Color(1, 0.8, 0.4)))
-	v.add_child(UiKit.label("현장 회수 자원으로 철거 장비를 제조합니다. 제조한 무기는 바로 장착됩니다. "
-		+ "무기에 마우스를 올리면 상세 효과가 보입니다.", 14, Color(0.7, 0.7, 0.7)))
+	v.add_child(UiKit.label(tr("UI_CRAFT_TITLE"), 26, Color(1, 0.8, 0.4)))
+	v.add_child(UiKit.label(tr("UI_CRAFT_GUIDE"), 14, Color(0.7, 0.7, 0.7)))
 	_grid = GridContainer.new()
 	_grid.columns = COLUMNS
 	_grid.add_theme_constant_override("h_separation", 12)
@@ -44,7 +43,7 @@ func _ready() -> void:
 	v.add_child(_grid)
 	for id: String in WeaponDB.ORDER:
 		var card := ItemCard.new(id, true)
-		card.set_title(WeaponDB.get_weapon(id)["name"])
+		card.set_title(WeaponDB.weapon_name(id))
 		card.set_preview_color(WeaponDB.get_weapon(id)["color"])
 		_set_card_model(card, WeaponDB.get_weapon(id))
 		card.hovered.connect(_on_card_hovered)
@@ -57,7 +56,7 @@ func _ready() -> void:
 	_res_label = UiKit.label("", 15)
 	_res_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bottom.add_child(_res_label)
-	var close_btn := UiKit.button("닫기 (Esc)", close)
+	var close_btn := UiKit.button(tr("UI_CLOSE_ESC"), close)
 	close_btn.custom_minimum_size = Vector2(160, 40)
 	bottom.add_child(close_btn)
 
@@ -95,7 +94,7 @@ func close() -> void:
 func refresh() -> void:
 	var res_parts: PackedStringArray = []
 	for id in Res.ALL:
-		res_parts.append("%s %d" % [Res.NAMES[id], GameState.get_res(id)])
+		res_parts.append("%s %d" % [Res.res_name(id), GameState.get_res(id)])
 	_res_label.text = "  ".join(res_parts)
 	for id: String in WeaponDB.ORDER:
 		_update_card(id)
@@ -108,11 +107,11 @@ func _update_card(id: String) -> void:
 	var card: ItemCard = _cards[id]
 	var w := WeaponDB.get_weapon(id)
 	if GameState.equipped_weapon == id:
-		card.set_action("장착 중", Callable(), true)
+		card.set_action(tr("UI_CRAFT_EQUIPPED"), Callable(), true)
 	elif GameState.owns_weapon(id):
-		card.set_action("장착", func() -> void: GameState.equip_weapon(id), false)
+		card.set_action(tr("UI_CRAFT_EQUIP"), func() -> void: GameState.equip_weapon(id), false)
 	else:
-		card.set_action("제조 (%s)" % Res.format_cost(w["cost"]), _on_craft_pressed.bind(id),
+		card.set_action(tr("UI_CRAFT_BUILD") % Res.format_cost(w["cost"]), _on_craft_pressed.bind(id),
 			not GameState.can_craft_weapon(id))
 
 
@@ -161,24 +160,24 @@ func _show_tooltip(card: ItemCard) -> void:
 	var id := card.item_id
 	var w := WeaponDB.get_weapon(id)
 	var harvest := ", ".join(PackedStringArray((w["harvest"] as Array).map(
-		func(r: String) -> String: return Res.NAMES[r])))
-	var sub := "티어 %d%s" % [int(w["tier"]), "  ·  곁가지" if bool(w.get("side", false)) else ""]
-	var effects := "%s\n채취: %s" % [UiKit.format_mods(w["mods"]), harvest]
+		func(r: String) -> String: return Res.res_name(r))))
+	var sub := tr("UI_CRAFT_TIER") % [int(w["tier"]), tr("UI_CRAFT_SIDE") if bool(w.get("side", false)) else ""]
+	var effects := tr("UI_CRAFT_EFFECTS") % [UiKit.format_mods(w["mods"]), harvest]
 	var cost := ""
 	var hint := ""
 	var hint_color := Color(0.5, 1.0, 0.6)
 	if GameState.equipped_weapon == id:
-		hint = "장착 중"
+		hint = tr("UI_CRAFT_EQUIPPED")
 	elif GameState.owns_weapon(id):
-		hint = "보유 — 누르면 장착"
+		hint = tr("UI_CRAFT_OWNED")
 	else:
-		cost = "요구 자원: %s" % Res.format_cost(w["cost"])
+		cost = tr("UI_CRAFT_COST") % Res.format_cost(w["cost"])
 		if GameState.can_craft_weapon(id):
-			hint = "누르면 제조"
+			hint = tr("UI_CRAFT_CLICK")
 		else:
-			hint = "자원 부족"
+			hint = tr("UI_NOT_ENOUGH_RES")
 			hint_color = Color(1.0, 0.5, 0.45)
-	_tooltip.show_at(card.get_global_rect(), w["name"], sub, w["desc"], effects, cost, hint, hint_color)
+	_tooltip.show_at(card.get_global_rect(), WeaponDB.weapon_name(id), sub, WeaponDB.weapon_desc(id), effects, cost, hint, hint_color)
 
 
 func _hide_tooltip() -> void:

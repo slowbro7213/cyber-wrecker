@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://d2jnsypwlnvti"
+
+[deps]
+
+files=["res://localization/weapons.ko.translation", "res://localization/weapons.en.translation"]
+
+source_file="res://localization/weapons.csv"
+dest_files=["res://localization/weapons.ko.translation", "res://localization/weapons.en.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

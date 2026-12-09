@@ -305,8 +305,8 @@ func _show_tooltip(key: String) -> void:
 		return
 	if key.begins_with("#"):
 		var lv := int(key.substr(1))
-		_tooltip.show_at(_placeholders[lv].get_global_rect(), "Level %d" % lv, "잠김",
-			"아직 준비되지 않은 단계입니다.", "", "", "", Color(0.6, 0.6, 0.6))
+		_tooltip.show_at(_placeholders[lv].get_global_rect(), tr("UI_SKILL_LEVEL") % lv,
+			tr("UI_SKILL_LOCKED"), tr("UI_SKILL_NOT_READY"), "", "", "", Color(0.6, 0.6, 0.6))
 		return
 	var node := SkillTreeDB.get_node_def(key)
 	var lv := SkillTreeDB.level_of(key)
@@ -315,29 +315,29 @@ func _show_tooltip(key: String) -> void:
 	var hint := ""
 	var hint_color := Color(0.5, 1.0, 0.6)
 	if GameState.has_skill(key):
-		status = "습득 완료"
-		hint = "습득 완료"
+		status = tr("UI_SKILL_ACQUIRED")
+		hint = status
 	elif not GameState.is_skill_unlocked(key):
-		status = "잠김"
+		status = tr("UI_SKILL_LOCKED")
 		var missing: PackedStringArray = []
 		for p: String in SkillTreeDB.parents_of(key):
 			if not GameState.has_skill(p):
 				missing.append("'%s'" % SkillTreeDB.skill_name(p))
-		hint = "선행 스킬 %s 습득 필요" % ", ".join(missing)
+		hint = tr("UI_SKILL_REQUIRES_PARENTS") % ", ".join(missing)
 		hint_color = Color(1.0, 0.5, 0.45)
 	elif GameState.can_buy_skill(key):
-		status = "습득 가능"
-		hint = "좌클릭으로 습득"
+		status = tr("UI_SKILL_AVAILABLE")
+		hint = tr("UI_SKILL_CLICK_TO_LEARN")
 	else:
-		status = "철거 경험치 부족"
-		hint = "철거 경험치 %d 필요 (보유 %.1f)" % [cost, GameState.demolition_xp]
+		status = tr("UI_SKILL_NO_XP")
+		hint = tr("UI_SKILL_XP_NEEDED") % [cost, GameState.demolition_xp]
 		hint_color = Color(1.0, 0.75, 0.4)
-	var sub := "Level %d  ·  %s" % [lv, status]
+	var sub := "%s  ·  %s" % [tr("UI_SKILL_LEVEL") % lv, status]
 	var names: PackedStringArray = []
 	for p: String in SkillTreeDB.parents_of(key):
 		names.append(SkillTreeDB.skill_name(p))
 	if not names.is_empty():
-		sub += "  ·  선행: %s" % ", ".join(names)
+		sub += "  ·  " + tr("UI_SKILL_PREREQ") % ", ".join(names)
 	_tooltip.show_at((_buttons[key] as Button).get_global_rect(), SkillTreeDB.skill_name(key), sub,
 		SkillTreeDB.skill_desc(key),
-		"효과: " + effect_text(node), "비용: 철거 경험치 %d" % cost, hint, hint_color)
+		tr("UI_SKILL_EFFECT") % effect_text(node), tr("UI_SKILL_COST") % cost, hint, hint_color)

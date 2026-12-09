@@ -1,6 +1,6 @@
 class_name ShopDB
 extends RefCounted
-## AI 부관에게 청구하는 아이템/모듈. 레벨제, 레벨당 mods 가 누적된다.
+## AI 부관에게 청구하는 아이템/모듈. 레벨제, 레벨당 mods 가 누적된다. 이름·설명은 localization/shop.csv.
 ## category:
 ##   "weapon"     → 무기 강화(엔딩 판정의 '무기강화' 축)
 ##   "automation" → 자동화(엔딩 판정의 '자동화' 축)
@@ -13,13 +13,11 @@ extends RefCounted
 const ORDER := ["battery_pack", "weapon_reinforce", "magnet_module", "auto_collector", "demolition_drone", "cutter_drone",
 	"radar_drone", "robot_dog", "robot_dog_damage", "robot_dog_speed", "robot_dog_range"]
 
-## 청구 서브탭 (표시 순서). 값 = 탭 이름
-const TABS := {"equipment": "장비 청구", "module": "모듈 청구", "device": "장치 청구"}
+## 청구 서브탭 (표시 순서). 탭 이름은 tab_name()
+const TABS := ["equipment", "module", "device"]
 
 const ITEMS := {
 	"battery_pack": {
-		"name": "배터리 팩 증설",
-		"desc": "최대 에너지 +25",
 		"tab": "module",
 		"category": "utility",
 		"max_level": 3,
@@ -28,8 +26,6 @@ const ITEMS := {
 		"mods": {"add": {"energy_max": 25}},
 	},
 	"weapon_reinforce": {
-		"name": "무기 강화",
-		"desc": "피해량 +1",
 		"tab": "module",
 		"category": "weapon",
 		"max_level": 3,
@@ -38,8 +34,6 @@ const ITEMS := {
 		"mods": {"add": {"damage": 1}},
 	},
 	"magnet_module": {
-		"name": "자력 수거 모듈",
-		"desc": "습득 반경 +2m",
 		"tab": "module",
 		"category": "utility",
 		"max_level": 3,
@@ -48,8 +42,6 @@ const ITEMS := {
 		"mods": {"add": {"pickup_radius": 2.0}},
 	},
 	"auto_collector": {
-		"name": "회수 드론",
-		"desc": "떨어진 자원을 거리와 무관하게 자동 회수",
 		"tab": "equipment",
 		"category": "automation",
 		"max_level": 1,
@@ -58,8 +50,6 @@ const ITEMS := {
 		"mods": {"add": {"auto_collect": 1.0}},
 	},
 	"demolition_drone": {
-		"name": "궤도 파쇄 드론",
-		"desc": "로봇 주위를 궤도 비행하며 작업 반경 안의 구조물을 자동으로 때려 부수는 드론 (최대 1기)",
 		"tab": "equipment",
 		"category": "automation",
 		"max_level": 1,
@@ -68,8 +58,6 @@ const ITEMS := {
 		"mods": {"add": {"drone_count": 1}},
 	},
 	"cutter_drone": {
-		"name": "커터 드론",
-		"desc": "궤도 파쇄 드론과 함께 돌며 구조물을 절단한다. 커터 드론이 부순 조각은 철근 드랍 확률 +30%p. (최대 1기)",
 		"tab": "equipment",
 		"category": "automation",
 		"max_level": 1,
@@ -78,8 +66,6 @@ const ITEMS := {
 		"mods": {"add": {"cutter_drone_count": 1}},
 	},
 	"radar_drone": {
-		"name": "레이더 드론",
-		"desc": "층의 구조물을 90% 이상 철거하면 기다리지 않고 바로 남은 잔해의 위치를 표시한다.",
 		"tab": "equipment",
 		"category": "utility",
 		"max_level": 1,
@@ -88,8 +74,6 @@ const ITEMS := {
 		"mods": {"add": {"radar_drone": 1}},
 	},
 	"robot_dog": {
-		"name": "로봇개",
-		"desc": "로봇 곁을 맴돌지 않고 작업층을 혼자 돌아다니며 닿는 구조물을 아무거나 물어뜯는다.",
 		"tab": "equipment",
 		"category": "automation",
 		"max_level": 1,
@@ -98,8 +82,6 @@ const ITEMS := {
 		"mods": {"add": {"robot_dog_count": 1}},
 	},
 	"robot_dog_damage": {
-		"name": "로봇개 턱 강화",
-		"desc": "로봇개 피해 비율 증가",
 		"tab": "equipment",
 		"category": "automation",
 		"requires": "robot_dog",
@@ -109,8 +91,6 @@ const ITEMS := {
 		"mods": {"add": {"robot_dog_damage_ratio": 0.2}},
 	},
 	"robot_dog_speed": {
-		"name": "로봇개 구동부 강화",
-		"desc": "로봇개 이동 속도 증가",
 		"tab": "equipment",
 		"category": "automation",
 		"requires": "robot_dog",
@@ -120,8 +100,6 @@ const ITEMS := {
 		"mods": {"add": {"robot_dog_speed": 1.0}},
 	},
 	"robot_dog_range": {
-		"name": "로봇개 목 연장",
-		"desc": "로봇개 사거리 증가",
 		"tab": "equipment",
 		"category": "automation",
 		"requires": "robot_dog",
@@ -131,6 +109,34 @@ const ITEMS := {
 		"mods": {"add": {"robot_dog_range": 0.5}},
 	},
 }
+
+
+## 번역 키 (localization/shop.csv)
+static func name_key(id: String) -> String:
+	return "SHOP_%s_NAME" % id.to_upper()
+
+
+static func desc_key(id: String) -> String:
+	return "SHOP_%s_DESC" % id.to_upper()
+
+
+static func tab_key(tab: String) -> String:
+	return "SHOP_TAB_%s" % tab.to_upper()
+
+
+## 현재 언어의 아이템 이름
+static func item_name(id: String) -> String:
+	return Loc.t(name_key(id))
+
+
+## 현재 언어의 아이템 설명
+static func item_desc(id: String) -> String:
+	return Loc.t(desc_key(id))
+
+
+## 현재 언어의 서브탭 이름
+static func tab_name(tab: String) -> String:
+	return Loc.t(tab_key(tab))
 
 
 static func get_item(id: String) -> Dictionary:

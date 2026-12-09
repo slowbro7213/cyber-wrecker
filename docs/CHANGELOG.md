@@ -6,6 +6,8 @@
 형식: `## YYYY-MM-DD` 아래에 `- [문서 §절] 무엇이 어떻게 바뀌었는지 (이유)`.
 
 ## 2026-12-09
+- [AGENTS.md §4.6, §4.3, §2.4 / DESIGN.md §1] 다국어를 표시 문구 전체로 넓혔다. 무기·청구·카드·기록물·엔딩·부관 대사·스탯·재질·자원·UI·힌트 문구를 영역별 CSV(weapons, shop, cards, lore, endings, adjutant, stats, ui)로 옮기고 DB의 `name`/`desc`/`title`/`body`/`text` 필드, `Balance.STAT_LABELS`/`MATERIAL_LABELS`, `Res.NAMES`, `GameSettings.MODE_NAMES`, `ShopDB.TABS` 값(탭 이름), `AdjutantLines.LINES`의 문장, `EndingResolver.ENDINGS`의 문구를 지웠다 (이전에는 스킬만 CSV였고 나머지는 한국어로 코드·DB에 있었다). 정적 조회 헬퍼 `Loc.t` 추가. 영문 무기명 "워해머"는 상표를 피해 "War Hammer"로 썼다.
+- [AGENTS.md §6.1] 번역 함정 행 정정: `.translation`은 gitignore 대상이라 커밋하지 않는다 (이전 문구는 "CSV와 `.translation`을 함께 커밋").
 - [AGENTS.md §9.1, §9.2 / tools/blender/README.md §1] blender-skills 위치를 프로젝트 `.claude/skills/` → PC의 사용자 skill 폴더(Claude Code `~/.claude/skills/`, Codex `~/.agents/skills/`)로 옮겼다. Codex도 같이 쓰게 되어서, 프로젝트에 링크나 복사본을 두지 않으려고. Codex MCP 등록(`.codex/config.toml`)을 추가하고 `.agents/`, `.codex/`를 gitignore에 넣었다.
 - [AGENTS.md §4.6 신설, §4.3, §2.4, §3, §6.1 / DESIGN.md §1, §4, §7] 다국어 도입. Godot 내장 번역(CSV)으로 스킬 이름·설명·해금 기능 문구의 한국어·영문을 `localization/skills.csv`에서 관리한다. 이전에는 `SkillTreeDB` 노드의 `name`/`desc` 필드와 `FEATURE_LABELS`에 한국어만 있었다 (DB에서 제거). 언어는 `GameSettings.locale`(기본 ko, 설정 화면에는 아직 없음). §2.4 용어표에 영문 열과 게임 용어 행 추가.
 - [STORY.md §7] 기록물 기기 "아이패드" → "태블릿" (실존 상표 금지, AGENTS.md §2.4). 게임 표시 문자열도 같이 바꿨다.

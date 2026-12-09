@@ -25,7 +25,7 @@ func _ready() -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 14)
 	p.add_child(v)
-	v.add_child(UiKit.label("영감 — 하나를 선택하십시오", 24, Color(1, 0.85, 0.3)))
+	v.add_child(UiKit.label(tr("UI_CARD_PICKER_TITLE"), 24, Color(1, 0.85, 0.3)))
 	_cards_box = HBoxContainer.new()
 	_cards_box.add_theme_constant_override("separation", 12)
 	v.add_child(_cards_box)
@@ -50,12 +50,12 @@ func _rebuild() -> void:
 	UiKit.clear(_cards_box)
 	for id in _offer:
 		var card := CardDB.get_card(id)
-		var b := UiKit.button("%s\n\n%s" % [card["name"], UiKit.format_mods(card["mods"])], _on_pick.bind(id))
+		var b := UiKit.button("%s\n\n%s" % [CardDB.card_name(id), UiKit.format_mods(card["mods"])], _on_pick.bind(id))
 		b.custom_minimum_size = Vector2(220, 160)
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_cards_box.add_child(b)
 	var cost := GameState.current_reroll_cost()
-	_reroll_btn.text = "리롤 (%s)" % Res.format_cost(cost)
+	_reroll_btn.text = tr("UI_CARD_REROLL") % Res.format_cost(cost)
 	_reroll_btn.disabled = not GameState.can_afford(cost)
 
 

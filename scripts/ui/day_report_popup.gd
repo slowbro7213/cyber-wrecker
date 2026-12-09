@@ -49,7 +49,7 @@ func _ready() -> void:
 	_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_line.custom_minimum_size.x = 788
 	v.add_child(_line)
-	_button = UiKit.button("캠프 복귀", close)
+	_button = UiKit.button(tr("UI_REPORT_BACK_TO_CAMP"), close)
 	_button.custom_minimum_size = Vector2(0, 48)
 	_button.add_theme_font_size_override("font_size", 18)
 	v.add_child(_button)
@@ -58,30 +58,30 @@ func _ready() -> void:
 
 ## report = GameState.day_report(), adjutant_line = 부관 한마디(없으면 숨김)
 func open(report: Dictionary, adjutant_line := "") -> void:
-	_title.text = "DAY %d 작업 결과" % int(report["day"])
+	_title.text = tr("UI_REPORT_TITLE") % int(report["day"])
 	UiKit.clear(_left)
 	UiKit.clear(_right)
 	_rows = {}
-	_section(_left, "철거")
-	_row(_left, "demolition", "이번 철거량", "+%.1f" % float(report["demolition"]), GAIN_COLOR)
-	_row(_left, "demolition_total", "누적 철거량", "%.1f" % float(report["demolition_total"]))
-	_row(_left, "xp_gained", "획득 철거 경험치", "+%.1f" % float(report["xp_gained"]), GAIN_COLOR)
-	_row(_left, "xp_total", "보유 철거 경험치", "%.1f" % float(report["xp_total"]))
-	_section(_left, "파괴한 조각 (합계 %d)" % int(report["pieces"]))
+	_section(_left, tr("UI_REPORT_SECTION_DEMOLITION"))
+	_row(_left, "demolition", tr("UI_REPORT_DEMOLITION"), "+%.1f" % float(report["demolition"]), GAIN_COLOR)
+	_row(_left, "demolition_total", tr("UI_REPORT_DEMOLITION_TOTAL"), "%.1f" % float(report["demolition_total"]))
+	_row(_left, "xp_gained", tr("UI_REPORT_XP_GAINED"), "+%.1f" % float(report["xp_gained"]), GAIN_COLOR)
+	_row(_left, "xp_total", tr("UI_REPORT_XP_TOTAL"), "%.1f" % float(report["xp_total"]))
+	_section(_left, tr("UI_REPORT_SECTION_PIECES") % int(report["pieces"]))
 	var broken: Dictionary = report["broken"]
 	for mat: String in Balance.MATERIAL_ORDER:
-		_row(_left, "broken_" + mat, Balance.MATERIAL_LABELS[mat], "%d개" % int(broken.get(mat, 0)))
-	_section(_right, "자원")
-	_right.add_child(_cell("습득", 17, HEADER_COLOR))
-	_right.add_child(_cell("보유", 17, HEADER_COLOR))
+		_row(_left, "broken_" + mat, Balance.material_label(mat), tr("UI_REPORT_COUNT") % int(broken.get(mat, 0)))
+	_section(_right, tr("UI_REPORT_SECTION_RES"))
+	_right.add_child(_cell(tr("UI_REPORT_GAINED"), 17, HEADER_COLOR))
+	_right.add_child(_cell(tr("UI_REPORT_HELD"), 17, HEADER_COLOR))
 	var res: Dictionary = report["resources"]
 	var held: Dictionary = report["resources_total"]
 	for id in Res.ALL:
 		var gained := int(res.get(id, 0))
-		_row(_right, "res_" + id, Res.NAMES[id], "+%d" % gained if gained > 0 else "-",
+		_row(_right, "res_" + id, Res.res_name(id), "+%d" % gained if gained > 0 else "-",
 			GAIN_COLOR if gained > 0 else NONE_COLOR)
 		_add_value(_right, "held_" + id, "%d" % int(held.get(id, 0)), VALUE_COLOR)
-	_line.text = "AI 부관: " + adjutant_line
+	_line.text = tr("UI_REPORT_ADJUTANT") % adjutant_line
 	_line.visible = not adjutant_line.is_empty()
 	visible = true
 	get_tree().paused = true

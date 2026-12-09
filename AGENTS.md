@@ -46,7 +46,7 @@
   - **에너지는 여전히 아껴야 할 자원이다.** 효율·비용 최적화는 이 세계의 기본 논리다.
 - **공간 대비.** 철거 대상 아파트는 2026년 무렵 국내 철근콘크리트 벽식 아파트가 낡은 모습이다 (구조·설비·마감이 그 시대). 2100년 기술은 플레이어 로봇, 캠프, 드론, 부관, 제조기, 기록물 기기에서 드러난다. 미래 기술을 아파트 구조나 마감에 섞지 않는다.
 - **분위기.** 음울한 디스토피아가 아니다. 극단적으로 나쁜 것은 최하층의 삶뿐이다. 낡음과 방치는 표현하되 공포·폐허물처럼 과장하지 않는다.
-- **용어 고정.** 같은 대상은 늘 같은 말로 쓴다 (한국어·영문 모두, 표시 문자열은 번역 CSV 또는 DB·라벨 테이블에서, §4.6).
+- **용어 고정.** 같은 대상은 늘 같은 말로 쓴다 (한국어·영문 모두, 표시 문자열은 번역 CSV에서, §4.6).
   | 대상 | 용어 | 영문 | 쓰지 않는 말 |
   |---|---|---|---|
   | 최상위 전략 AI | 초지능(ASI) | superintelligence (ASI) | 슈퍼 AI, 신 |
@@ -99,9 +99,9 @@ assets/         models/, textures/, materials/, shader/ — Git LFS (§9)
 ### 4.3 데이터 주도
 - 수치는 `Balance`에, 콘텐츠는 `scripts/data/*_db.gd`에 둔다. 하드코딩하지 않는다.
 - 새 무기·카드·스킬·아이템·기록물은 **DB에 항목만 추가해서** 동작해야 한다. `if id == "..."` 분기가 필요하면 데이터 스키마를 확장한다 (`category`, `harvest`, `type` 필드 등).
-- 스탯 효과는 `{"add": {...}, "mul": {...}}` 모디파이어. 새 스탯은 `Balance.BASE_STATS`, `STAT_LABELS`(필요하면 `STAT_MIN`)에 등록한다 (무결성 테스트가 잡는다).
+- 스탯 효과는 `{"add": {...}, "mul": {...}}` 모디파이어. 새 스탯은 `Balance.BASE_STATS`(필요하면 `STAT_MIN`)와 `localization/stats.csv`의 `STAT_<키>`에 등록한다 (무결성·번역 테스트가 잡는다).
 - DB를 `Resource`(.tres)로 옮기게 되면 조회 API(`get_weapon` 등)는 유지한다.
-- 표시 문자열은 번역 파일(§4.6)로 옮기는 중이다. 아직 옮기지 않은 것은 DB나 라벨 테이블에 모은다. 로직 비교에는 문자열 id 상수만 쓴다 (저장 JSON 호환).
+- 표시 문자열은 번역 CSV(§4.6)에 둔다. 코드·DB에 표시 문구를 쓰지 않는다 (개발용 로그·평면 데이터의 실 이름은 예외). 로직 비교에는 문자열 id 상수만 쓴다 (저장 JSON 호환).
 
 ### 4.4 재사용
 - 공통 기능은 헬퍼로: UI `UiKit`, 연출 `Fx`, 정적 상자 `StaticGeo`, 범위 조각 질의 `AttackController.query_pieces`. 비슷한 코드를 세 번째로 쓰면 추출한다.
@@ -117,11 +117,25 @@ assets/         models/, textures/, materials/, shader/ — Git LFS (§9)
 
 ### 4.6 다국어 (Godot 번역)
 - Godot 내장 번역(`TranslationServer`, CSV 번역 리소스)을 쓴다. 지원 언어는 `GameSettings.LOCALES`(ko, en)이고, 원본은 `localization/<영역>.csv`(열: `keys,ko,en`, UTF-8)다. `project.godot`의 `internationalization/locale/translations`에 등록한다.
-- **번역되는 문자열의 원본은 CSV 하나다.** DB에 같은 문구를 두지 않는다. DB는 id만 갖고, 키는 id에서 만든다. 스킬은 `SKILL_<ID>_NAME`, `SKILL_<ID>_DESC`, `SKILL_FEATURE_<기능>`이다 (`SkillTreeDB.name_key`/`desc_key`/`feature_key`).
-- 조회는 DB의 함수(`SkillTreeDB.skill_name`/`skill_desc`/`feature_label`)로 한다. 정적 함수에서는 `TranslationServer.translate(key)`, 노드에서는 `tr(key)`.
-- **새 항목을 추가하면 같은 작업에서 CSV에 모든 언어 행을 채운다.** 영문도 §2.4 용어표와 톤을 따른다. 빠진 언어와 남는 키는 `tests/unit/test_localization.gd`가 잡는다.
+- **번역되는 문자열의 원본은 CSV 하나다.** DB에 같은 문구를 두지 않는다. DB는 id만 갖고, 키는 id에서 만든다 (DB의 `*_key` 함수).
+
+  | CSV | 내용 | 키 |
+  |---|---|---|
+  | `skills` | 스킬 이름·설명·해금 기능 | `SKILL_<ID>_NAME`/`_DESC`, `SKILL_FEATURE_<기능>` |
+  | `weapons` | 무기 이름·설명 | `WEAPON_<ID>_NAME`/`_DESC` |
+  | `shop` | 청구 아이템 이름·설명, 서브탭 | `SHOP_<ID>_NAME`/`_DESC`, `SHOP_TAB_<탭>` |
+  | `cards` | 영감 카드 이름 | `CARD_<ID>_NAME` |
+  | `lore` | 기록물 제목·본문 | `LORE_<ID>_TITLE`/`_BODY` |
+  | `endings` | 엔딩 제목·본문 | `ENDING_<번호>_TITLE`/`_BODY` (id 대문자) |
+  | `adjutant` | 부관 대사 | `ADJUTANT_<이벤트>_<번호>` (`AdjutantLines.LINES`는 이벤트별 대사 수) |
+  | `stats` | 스탯·조각 재질·자원 이름 | `STAT_<키>`, `MATERIAL_<재질>`, `RES_<ID>`, `RES_FREE` |
+  | `ui` | UI 문구, 첫 힌트 | `UI_<화면>_<이름>`, `HINT_<ID>` |
+- 조회: DB 데이터는 DB 함수(`WeaponDB.weapon_name`, `ShopDB.item_name`, `Balance.stat_label`, `Res.res_name` 등), UI 문구는 노드에서 `tr("UI_...")`, 정적 함수에서 `Loc.t("UI_...")`. UI 키는 코드에 문자열 그대로 적는다 (테스트가 코드에서 `"UI_..."`를 찾아 CSV와 맞춘다).
+- 포맷 문자열(`%d`, `%s`, `%.1f`)은 언어마다 **같은 순서·개수**로 쓴다 (GDScript `%`는 위치 지정이 없다). 줄바꿈은 CSV에 `
+`으로 적는다 (가져오기가 풀어 준다).
+- **새 항목을 추가하면 같은 작업에서 CSV에 모든 언어 행을 채운다.** 영문도 §2.4 용어표와 톤을 따른다. 빠진 키·빈 칸·남는 키·영역 간 중복·언어 간 자리표시자 불일치는 `tests/unit/test_localization.gd`가 잡는다. 새 영역 CSV는 그 테스트의 `AREAS`와 `project.godot`에 등록한다.
 - 언어는 OS를 따르지 않고 `GameSettings.locale`(settings.cfg `[general] locale`, 기본 ko)을 `apply_locale()`로 적용한다. 테스트는 훅이 한국어로 고정한다.
-- 지금 번역 대상은 **스킬 이름·설명·해금 기능 문구뿐**이다. UI 전체를 옮기기 전까지 설정 화면에 언어 선택을 두지 않는다 (`TODO(기획)`). 다른 영역(무기·청구·카드·기록물·UI)을 옮길 때도 같은 방식(영역별 CSV)으로 한다.
+- 플레이어에게 보이는 문구는 모두 CSV로 옮겼다. 설정 화면의 언어 선택은 아직 없다 (`TODO(기획)`. 넣는다면 코드로 만든 UI가 문구를 한 번만 넣으므로 재시작 적용 또는 UI 재구성이 필요하다).
 
 ---
 
@@ -158,7 +172,7 @@ assets/         models/, textures/, materials/, shader/ — Git LFS (§9)
 | 실행 중 환경광 세기를 바꿔도 그대로 | 실행 중 바꿀 환경광은 하늘(`AMBIENT_SOURCE_SKY`) 대신 단색(`AMBIENT_SOURCE_COLOR`)을 쓴다 (`LightingRig`). |
 | 테스트가 실제 세이브/설정을 덮어씀 | GUT 훅(`tests/hooks/pre_run.gd`/post-run)이 `GameState.save_path`·`GameSettings.path`를 바꾸고 지운다. 훅을 거치지 않는 실행 경로를 만들지 않는다. |
 | GUT 테스트가 일시정지 중 멈춤 | `wait_seconds()`는 일시정지 동안 진행되지 않는다. `get_tree().create_timer(t).timeout`(process_always)을 쓴다. `wait_process_frames`/`wait_physics_frames`는 괜찮다. |
-| 번역 CSV를 고쳤는데 게임·테스트에 반영되지 않음 | `.translation`은 CSV 가져오기 결과물이다. 고친 뒤 `--import`를 돌리고, CSV와 `.translation`을 함께 커밋한다. |
+| 번역 CSV를 고쳤는데 게임·테스트에 반영되지 않음 | `.translation`은 CSV 가져오기 결과물이다. 고친 뒤 `--import`를 돌린다. 커밋은 CSV와 `.csv.import`만 한다 (`.translation`은 gitignore, 가져오기가 다시 만든다). |
 | 번역 리소스의 키 목록이 비어 있음 (`OptimizedTranslation does not store the message texts`) | 가져오기가 압축(`compress`)하므로 `get_message_list()`가 안 된다. 키 목록이 필요하면 CSV를 직접 읽는다 (`test_localization.gd`). |
 | 통합 테스트 순서 | `tests/integration/test_gameplay_loop.gd`는 main 씬 하나를 공유하는 순서 의존 흐름이다. 번호 순서를 지키고 `after_each`에서 일시정지를 해제한다. |
 

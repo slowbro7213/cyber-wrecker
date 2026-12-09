@@ -47,7 +47,7 @@ func _ready() -> void:
 	v.add_theme_constant_override("separation", 10)
 	p.add_child(v)
 
-	v.add_child(UiKit.label("AI 부관 — 정비 / 청구", 26, Color(1, 0.85, 0.3)))
+	v.add_child(UiKit.label(tr("UI_CAMP_TITLE"), 26, Color(1, 0.85, 0.3)))
 	_summary = UiKit.label("", 15, Color(0.75, 0.9, 1.0))
 	_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(_summary)
@@ -59,20 +59,19 @@ func _ready() -> void:
 	# 스킬트리: 스크롤 대신 휠/오른쪽 막대로 확대·축소, 확대 상태에서 드래그로 이동 (SkillTreeView).
 	# Level 1 이 맨 아래 → 안내 문구도 아래에 두고, 열 때는 최대 축소(트리 전체)로 보여 준다.
 	var skill_box := VBoxContainer.new()
-	skill_box.name = "스킬트리"
+	skill_box.name = tr("UI_CAMP_TAB_SKILLS")
 	skill_box.add_theme_constant_override("separation", 8)
 	tabs.add_child(skill_box)
 	_skill_view = SkillTreeView.new()
 	_skill_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	skill_box.add_child(_skill_view)
 	_skill_graph = _skill_view.graph
-	skill_box.add_child(UiKit.label("선행 스킬을 습득하면 이어진 다음 스킬이 열립니다. 노드에 마우스를 올리면 설명, 좌클릭하면 습득. "
-		+ "휠(또는 오른쪽 막대)로 확대/축소, 확대 상태에서는 드래그로 이동.", 14, Color(0.7, 0.7, 0.7)))
+	skill_box.add_child(UiKit.label(tr("UI_CAMP_SKILL_GUIDE"), 14, Color(0.7, 0.7, 0.7)))
 	# 탭 전환 시 노드·카드가 마우스 아래에서 사라지므로 설명창을 닫는다
 	tabs.tab_changed.connect(func(_t: int) -> void: _hide_tooltips())
 
 	_shop_tabs = TabContainer.new()
-	_shop_tabs.name = "청구"
+	_shop_tabs.name = tr("UI_CAMP_TAB_SHOP")
 	tabs.add_child(_shop_tabs)
 	for tab: String in ShopDB.TABS:
 		_shop_tabs.add_child(_build_shop_tab(tab))
@@ -84,8 +83,8 @@ func _ready() -> void:
 	_xp_label = UiKit.label("", 16)
 	_xp_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bottom.add_child(_xp_label)
-	bottom.add_child(UiKit.button("세이브 초기화", func() -> void: reset_requested.emit()))
-	_close_btn = UiKit.button("닫기 (Esc)", close)
+	bottom.add_child(UiKit.button(tr("UI_CAMP_RESET_SAVE"), func() -> void: reset_requested.emit()))
+	_close_btn = UiKit.button(tr("UI_CLOSE_ESC"), close)
 	_close_btn.custom_minimum_size = Vector2(180, 40)
 	bottom.add_child(_close_btn)
 
@@ -154,8 +153,8 @@ func close() -> void:
 func refresh() -> void:
 	var res_parts: PackedStringArray = []
 	for id in Res.ALL:
-		res_parts.append("%s %d" % [Res.NAMES[id], GameState.get_res(id)])
-	_xp_label.text = "철거 경험치 %.1f   |   %s" % [GameState.demolition_xp, "  ".join(res_parts)]
+		res_parts.append("%s %d" % [Res.res_name(id), GameState.get_res(id)])
+	_xp_label.text = tr("UI_CAMP_XP") % [GameState.demolition_xp, "  ".join(res_parts)]
 	_skill_graph.refresh()
 	for id: String in _shop_cards:
 		_update_shop_card(id)
@@ -186,11 +185,11 @@ func _hide_tooltips() -> void:
 ## 서브탭 하나: 항목 카드 행렬. 항목이 없으면 안내 문구.
 func _build_shop_tab(tab: String) -> Control:
 	var scroll := ScrollContainer.new()
-	scroll.name = ShopDB.TABS[tab]
+	scroll.name = ShopDB.tab_name(tab)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	var ids := ShopDB.items_in_tab(tab)
 	if ids.is_empty():
-		scroll.add_child(UiKit.label("청구할 수 있는 항목이 아직 없습니다.", 16, Color(0.6, 0.6, 0.6)))
+		scroll.add_child(UiKit.label(tr("UI_SHOP_EMPTY"), 16, Color(0.6, 0.6, 0.6)))
 		return scroll
 	var grid := GridContainer.new()
 	grid.columns = SHOP_COLUMNS
@@ -211,14 +210,14 @@ func _build_shop_tab(tab: String) -> Control:
 func _update_shop_card(id: String) -> void:
 	var card: ItemCard = _shop_cards[id]
 	var item := ShopDB.get_item(id)
-	card.set_title("%s\nLv.%d/%d" % [item["name"], GameState.item_level(id), int(item["max_level"])])
+	card.set_title("%s\nLv.%d/%d" % [ShopDB.item_name(id), GameState.item_level(id), int(item["max_level"])])
 	if GameState.is_item_maxed(id):
-		card.set_action("최대", Callable(), true)
+		card.set_action(tr("UI_SHOP_MAX"), Callable(), true)
 	elif not GameState.is_item_unlocked(id):
-		card.set_action("%s 필요" % ShopDB.get_item(ShopDB.required_item(id))["name"], Callable(), true)
+		card.set_action(tr("UI_SHOP_REQUIRES") % ShopDB.item_name(ShopDB.required_item(id)), Callable(), true)
 	else:
 		var cost := GameState.item_next_cost(id)
-		card.set_action("청구 (%s)" % Res.format_cost(cost), func() -> void: _purchase(GameState.buy_item(id)),
+		card.set_action(tr("UI_SHOP_BUY") % Res.format_cost(cost), func() -> void: _purchase(GameState.buy_item(id)),
 			not GameState.can_afford(cost))
 
 
@@ -241,20 +240,20 @@ func _show_shop_tooltip(card: ItemCard) -> void:
 	var id := card.item_id
 	var item := ShopDB.get_item(id)
 	var lvl := GameState.item_level(id)
-	var sub := "%s  ·  Lv.%d/%d" % [ShopDB.TABS[item["tab"]], lvl, int(item["max_level"])]
-	var effects := "레벨당 %s" % UiKit.format_mods(item["mods"])
+	var sub := "%s  ·  Lv.%d/%d" % [ShopDB.tab_name(item["tab"]), lvl, int(item["max_level"])]
+	var effects := tr("UI_SHOP_PER_LEVEL") % UiKit.format_mods(item["mods"])
 	var cost := ""
-	var hint := "최대 레벨"
+	var hint := tr("UI_SHOP_MAX_LEVEL")
 	var hint_color := Color(0.5, 1.0, 0.6)
 	if not GameState.is_item_maxed(id):
 		var next := GameState.item_next_cost(id)
-		cost = "청구 비용: %s" % Res.format_cost(next)
+		cost = tr("UI_SHOP_COST") % Res.format_cost(next)
 		if not GameState.is_item_unlocked(id):
-			hint = "먼저 %s 청구 필요" % ShopDB.get_item(ShopDB.required_item(id))["name"]
+			hint = tr("UI_SHOP_REQUIRES_FIRST") % ShopDB.item_name(ShopDB.required_item(id))
 			hint_color = Color(1.0, 0.5, 0.45)
 		elif GameState.can_afford(next):
-			hint = "누르면 청구"
+			hint = tr("UI_SHOP_CLICK_TO_BUY")
 		else:
-			hint = "자원 부족"
+			hint = tr("UI_NOT_ENOUGH_RES")
 			hint_color = Color(1.0, 0.5, 0.45)
-	_skill_tooltip.show_at(card.get_global_rect(), item["name"], sub, item["desc"], effects, cost, hint, hint_color)
+	_skill_tooltip.show_at(card.get_global_rect(), ShopDB.item_name(id), sub, ShopDB.item_desc(id), effects, cost, hint, hint_color)

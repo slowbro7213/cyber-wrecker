@@ -1,0 +1,19 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://dwmoep6igyybx"
+
+[deps]
+
+files=["res://localization/cards.ko.translation", "res://localization/cards.en.translation"]
+
+source_file="res://localization/cards.csv"
+dest_files=["res://localization/cards.ko.translation", "res://localization/cards.en.translation"]
+
+[params]
+
+compress=1
+delimiter=0
+unescape_keys=false
+unescape_translations=true

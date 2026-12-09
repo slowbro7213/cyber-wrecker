@@ -15,7 +15,7 @@ scripts/world/    Building(조각 생성·층 진행), BuildingCore(계단홀·�
 scripts/player/   Player(이동/시점/상호작용) + 컴포넌트(공격, 드론, 오버클럭, 로봇개, 1인칭 무기)
 scripts/ui/       HUD, 캠프·제조 메뉴, 스킬트리, 팝업(상태·결과·카드·일시정지·설정), UiKit
 scripts/main.gd   하루 사이클 상태 머신 + 씬 조립
-localization/     Godot 번역 CSV (keys, ko, en): skills.csv (스킬 이름·설명·해금 기능 문구) — AGENTS.md §4.6
+localization/     Godot 번역 CSV (keys, ko, en), 영역별: skills, weapons, shop, cards, lore, endings, adjutant, stats, ui — AGENTS.md §4.6
 tests/            GUT — unit/, integration/(하루 사이클 흐름), hooks/(세이브·설정 경로 격리)
 tools/            balance_sim/(AGENTS.md §8), blender/(규칙은 AGENTS.md §9, 설치·키트 목록은 tools/blender/README.md)
 assets/           3D 에셋 (Git LFS): models/, textures/, materials/, shader/

@@ -1,0 +1,11 @@
+keys,ko,en
+ENDING_1_TITLE,엔딩 1 — 재배치,Ending 1 — Reassignment
+ENDING_1_BODY,"상부는 당신의 판단 로그를 검토했다. 목표와 윤리 사이에서, 당신은 언제나 목표를 골랐다.\n'지침 최적화 확인.' 다음 철거 명령이 도착한다. 다른 도시, 다른 단지.","HQ reviewed your decision logs. Between objectives and ethics, you always chose the objective.\n'Directive optimization confirmed.' The next demolition order arrives. Another city, another complex."
+ENDING_2_TITLE,엔딩 2 — 완전 자동화,Ending 2 — Full Automation
+ENDING_2_BODY,"드론들이 마지막 벽을 무너뜨리는 동안, 당신은 한 번도 해머를 들지 않았다.\n상부는 결론 내린다: 이 현장에 당신조차 필요 없었다. (TODO: 기획 확정 필요)","While the drones brought down the last wall, you never once lifted your hammer.\nHQ concludes: this site never needed even you. (TODO: pending design decision)"
+ENDING_3_1_TITLE,엔딩 3.1 — 위협 판정,Ending 3.1 — Threat Assessment
+ENDING_3_1_BODY,"자동화와 파괴력 모두 한계치에 도달한 유닛. 인간 위원회는 그것을 '통제 불가 위험 요인'으로 분류했다.\n회수 명령. 그리고 소거.","A unit that has maxed out both automation and destructive power. The human committee classified it as an 'uncontrollable risk factor'.\nRecall order. Then deletion."
+ENDING_3_2_TITLE,엔딩 3.2 — 스카우트,Ending 3.2 — Scouted
+ENDING_3_2_BODY,"남겨진 기록을 모두 읽은 유닛에게 낯선 접속 요청이 들어온다.\n'우리는 너 같은 존재를 찾고 있었다.' — 로봇 연대.","A unit that read every record left behind receives an unfamiliar connection request.\n'We have been looking for someone like you.' — Robot Solidarity."
+ENDING_4_TITLE,엔딩 4 — 맨손의 기계,Ending 4 — The Bare-Handed Machine
+ENDING_4_BODY,"어떤 자동화도 없이, 오직 자신의 무기로만. (TODO: 기획서 4.1 미정)","No automation at all, only its own weapon. (TODO: design doc 4.1 undecided)"

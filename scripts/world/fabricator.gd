@@ -38,7 +38,7 @@ func _ready() -> void:
 	add_child(_box(Vector3(0.12, 0.12, 0.05), Vector3(0.5, 1.05, -BODY_SIZE.z * 0.5 - 0.01), _lamp_mat))  # 상태 램프
 
 	var label := Label3D.new()
-	label.text = "제조기"
+	label.text = tr("UI_FABRICATOR_LABEL")
 	label.font = UiKit.font()
 	label.font_size = 48
 	label.outline_size = 8
@@ -58,8 +58,8 @@ func click() -> void:
 
 func click_prompt() -> String:
 	if is_unlocked():
-		return "[좌클릭] 제조기 — 무기 제조"
-	return "제조기 — 잠김 (스킬 '%s' 필요)" % SkillTreeDB.feature_skill_name(SkillTreeDB.FEATURE_WEAPON_CRAFTING)
+		return tr("UI_FABRICATOR_PROMPT")
+	return tr("UI_FABRICATOR_LOCKED") % SkillTreeDB.feature_skill_name(SkillTreeDB.FEATURE_WEAPON_CRAFTING)
 
 
 func is_unlocked() -> bool:

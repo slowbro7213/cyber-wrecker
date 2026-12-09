@@ -99,63 +99,19 @@ const DROP_CHANCE_STATS := {
 	"rubber": "drop_chance_rubber",
 }
 
-## 조각 재질 표시 이름과 결과 화면 표시 순서
+## 조각 재질의 결과 화면 표시 순서. 표시 이름은 material_label()
 const MATERIAL_ORDER := ["ceiling", "wall", "window", "door"]
-const MATERIAL_LABELS := {"ceiling": "천장", "wall": "벽", "window": "창문", "door": "문"}
 
-const STAT_LABELS := {
-	"damage": "피해량",
-	"crit_chance": "치명타 확률",
-	"crit_mult": "치명타 배수",
-	"miss_chance": "빗맞을 확률",
-	"miss_damage_ratio": "빗나감 시 피해 비율",
-	"execute_chance": "일격 확률",
-	"pierce_ratio": "관통 피해 비율(바로 뒤 겹)",
-	"pierce_falloff": "뒤 겹 관통 배율(한 겹마다)",
-	"weak_spot_chance": "약점 발생 확률",
-	"attack_speed": "공격 속도",
-	"attack_radius": "공격 반경",
-	"attack_range": "사거리",
-	"move_speed": "이동 속도",
-	"energy_per_attack": "공격당 에너지",
-	"energy_max": "최대 에너지",
-	"energy_drain": "초당 에너지 소모",
-	"pickup_radius": "습득 반경",
-	"auto_collect": "자동 회수",
-	"drone_count": "궤도 파쇄 드론",
-	"drone_damage_ratio": "드론 피해 비율",
-	"drone_range": "드론 작업 반경",
-	"cutter_drone_count": "커터 드론",
-	"cutter_drone_rebar_bonus": "커터 드론 철근 드랍 가산",
-	"drone_miss_chance": "드론 빗맞을 확률",
-	"radar_drone": "레이더 드론",
-	"robot_dog_count": "로봇개",
-	"robot_dog_damage_ratio": "로봇개 피해 비율",
-	"robot_dog_speed": "로봇개 이동 속도",
-	"robot_dog_range": "로봇개 사거리",
-	"shockwave_chance": "충격파 발동 확률",
-	"shockwave_radius_mult": "충격파 범위 배율",
-	"shockwave_damage_ratio": "충격파 피해 비율",
-	"shockwave_pierce_ratio": "충격파 관통 피해 비율",
-	"resource_yield": "자원 획득 배율",
-	"drop_chance_rebar": "철근 드랍 확률",
-	"drop_chance_wood": "목재 드랍 확률",
-	"drop_chance_copper": "구리 드랍 확률",
-	"drop_chance_glass": "유리 드랍 확률",
-	"drop_chance_rubber": "고무 드랍 확률",
-	"luck_chance": "행운 발생 확률",
-	"luck_yield_mult": "행운 자원 배율",
-	"overclock_chance": "오버클럭 발동 확률",
-	"overclock_chance_ramp": "오버클럭 확률 증가(5타마다)",
-	"overclock_duration": "오버클럭 지속시간(초)",
-	"overclock_attack_speed": "오버클럭 공격 속도",
-	"overclock_attack_radius": "오버클럭 공격 반경",
-	"overclock_energy_per_attack": "오버클럭 공격당 에너지",
-	"weak_hit_radius_bonus": "약점 적중 시 공격 반경",
-	"weak_chain_radius": "약점 연쇄 반경",
-	"weak_chain_damage_ratio": "약점 연쇄 피해 비율",
-	"weak_chain_count": "약점 연쇄 최대 개수",
-}
+
+## 스탯 표시 이름 (localization/stats.csv 의 STAT_<키>). 번역이 없으면 키 그대로.
+static func stat_label(key: String) -> String:
+	return Loc.t("STAT_%s" % key.to_upper())
+
+
+## 조각 재질 표시 이름 (localization/stats.csv 의 MATERIAL_<재질>)
+static func material_label(material: String) -> String:
+	return Loc.t("MATERIAL_%s" % material.to_upper())
+
 
 ## 스탯 하한 (디버프 누적으로 0/음수가 되는 것 방지)
 const STAT_MIN := {

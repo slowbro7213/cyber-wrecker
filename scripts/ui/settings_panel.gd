@@ -25,7 +25,7 @@ func _ready() -> void:
 	v.add_theme_constant_override("separation", 14)
 	add_child(v)
 
-	var title := UiKit.label("설정", 26, Color(1, 0.85, 0.3))
+	var title := UiKit.label(tr("UI_SETTINGS"), 26, Color(1, 0.85, 0.3))
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(title)
 
@@ -35,20 +35,20 @@ func _ready() -> void:
 	grid.add_theme_constant_override("v_separation", 10)
 	v.add_child(grid)
 
-	grid.add_child(UiKit.label("화면 모드", 16))
+	grid.add_child(UiKit.label(tr("UI_SETTINGS_WINDOW_MODE"), 16))
 	_mode_option = OptionButton.new()
 	_mode_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for i in GameSettings.MODE_NAMES.size():
-		_mode_option.add_item(GameSettings.MODE_NAMES[i], i)
+	for i in GameSettings.MODE_KEYS.size():
+		_mode_option.add_item(tr(GameSettings.MODE_KEYS[i]), i)
 	_mode_option.item_selected.connect(func(_i: int) -> void: _update_enabled())
 	grid.add_child(_mode_option)
 
-	grid.add_child(UiKit.label("해상도", 16))
+	grid.add_child(UiKit.label(tr("UI_SETTINGS_RESOLUTION"), 16))
 	_res_option = OptionButton.new()
 	_res_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	grid.add_child(_res_option)
 
-	grid.add_child(UiKit.label("마우스 감도", 16))
+	grid.add_child(UiKit.label(tr("UI_SETTINGS_SENSITIVITY"), 16))
 	var sens_row := HBoxContainer.new()
 	sens_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sens_row.add_theme_constant_override("separation", 10)
@@ -80,10 +80,10 @@ func _ready() -> void:
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	buttons.add_theme_constant_override("separation", 12)
 	v.add_child(buttons)
-	var apply_btn := UiKit.button("적용", _on_apply)
+	var apply_btn := UiKit.button(tr("UI_SETTINGS_APPLY"), _on_apply)
 	apply_btn.custom_minimum_size = Vector2(140, 40)
 	buttons.add_child(apply_btn)
-	var back_btn := UiKit.button("뒤로", func() -> void: back_requested.emit())
+	var back_btn := UiKit.button(tr("UI_SETTINGS_BACK"), func() -> void: back_requested.emit())
 	back_btn.custom_minimum_size = Vector2(140, 40)
 	buttons.add_child(back_btn)
 
@@ -111,9 +111,9 @@ func _update_enabled() -> void:
 	_res_option.disabled = fullscreen
 	var lines: PackedStringArray = []
 	if fullscreen:
-		lines.append("전체 화면은 모니터 해상도를 사용합니다.")
+		lines.append(tr("UI_SETTINGS_FULLSCREEN_NOTE"))
 	if Engine.is_embedded_in_editor():
-		lines.append("에디터 내장 실행 중에는 화면 설정이 적용되지 않습니다.\n설정은 저장되며, 단독 창으로 실행하면 적용됩니다.")
+		lines.append(tr("UI_SETTINGS_EMBEDDED_NOTE"))
 	_note.text = "\n".join(lines)
 
 

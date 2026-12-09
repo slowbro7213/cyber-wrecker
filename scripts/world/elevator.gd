@@ -143,7 +143,7 @@ func _add_stop(f: int) -> void:
 	var panel := ClickPanel.new()
 	_stop_root.add_child(panel)
 	panel.position = Vector3(_panel_pos.x, y + 1.2, _panel_pos.y)
-	panel.setup(Vector3(0.2, 0.3, 0.06), Color(1.0, 0.75, 0.2), "[좌클릭] 엘리베이터 호출")
+	panel.setup(Vector3(0.2, 0.3, 0.06), Color(1.0, 0.75, 0.2), tr("UI_ELEVATOR_CALL"))
 	panel.clicked.connect(call_to.bind(f))
 	_call_panels[f] = panel
 
@@ -168,12 +168,12 @@ func _refresh() -> void:
 	if _car_panel == null or _stops.size() < 2:
 		return
 	if _moving:
-		_car_panel.prompt = "이동 중…"
+		_car_panel.prompt = tr("UI_ELEVATOR_MOVING")
 	elif stop_floor == _stops[-1]:
 		var down := _car_panel_target()
 		if down == 0:
-			_car_panel.prompt = "[좌클릭] %dF 로비로 내려가기" % (down + 1)
+			_car_panel.prompt = tr("UI_ELEVATOR_TO_LOBBY") % (down + 1)
 		else:
-			_car_panel.prompt = "[좌클릭] %dF 아래층으로 내려가기" % (down + 1)
+			_car_panel.prompt = tr("UI_ELEVATOR_DOWN") % (down + 1)
 	else:
-		_car_panel.prompt = "[좌클릭] %dF 작업층으로 올라가기" % (_stops[-1] + 1)
+		_car_panel.prompt = tr("UI_ELEVATOR_UP") % (_stops[-1] + 1)

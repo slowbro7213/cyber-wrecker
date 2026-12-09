@@ -33,7 +33,7 @@ enabled=PackedStringArray("res://addons/gut/plugin.cfg")
 
 [internationalization]
 
-locale/translations=PackedStringArray("res://localization/skills.ko.translation", "res://localization/skills.en.translation")
+locale/translations=PackedStringArray("res://localization/skills.ko.translation", "res://localization/skills.en.translation", "res://localization/weapons.ko.translation", "res://localization/weapons.en.translation", "res://localization/shop.ko.translation", "res://localization/shop.en.translation", "res://localization/cards.ko.translation", "res://localization/cards.en.translation", "res://localization/lore.ko.translation", "res://localization/lore.en.translation", "res://localization/endings.ko.translation", "res://localization/endings.en.translation", "res://localization/adjutant.ko.translation", "res://localization/adjutant.en.translation", "res://localization/stats.ko.translation", "res://localization/stats.en.translation", "res://localization/ui.ko.translation", "res://localization/ui.en.translation")
 locale/fallback="ko"
 
 [layer_names]

@@ -29,7 +29,7 @@ func setup(data: Dictionary) -> void:
 	add_child(mesh)
 
 	var label := Label3D.new()
-	label.text = "태블릿" if data["type"] == "tablet" else "메모"
+	label.text = tr("UI_LORE_TABLET") if data["type"] == "tablet" else tr("UI_LORE_NOTE")
 	label.font = UiKit.font()
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.pixel_size = 0.004
@@ -42,8 +42,8 @@ func setup(data: Dictionary) -> void:
 
 func prompt_text() -> String:
 	if entry["type"] == "tablet":
-		return "[E] 태블릿에 전력 공급 후 열람 (에너지 %d)" % int(Balance.TABLET_POWER_COST)
-	return "[E] 메모 읽기"
+		return tr("UI_LORE_TABLET_PROMPT") % int(Balance.TABLET_POWER_COST)
+	return tr("UI_LORE_NOTE_PROMPT")
 
 
 func interact() -> void:
