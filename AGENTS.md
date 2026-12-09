@@ -179,6 +179,7 @@ assets/         models/, textures/, materials/, shader/ — Git LFS (§9)
 | GUT 테스트가 일시정지 중 멈춤 | `wait_seconds()`는 일시정지 동안 진행되지 않는다. `get_tree().create_timer(t).timeout`(process_always)을 쓴다. `wait_process_frames`/`wait_physics_frames`는 괜찮다. |
 | 번역 CSV를 고쳤는데 게임·테스트에 반영되지 않음 | `.translation`은 CSV 가져오기 결과물이다. 고친 뒤 `--import`를 돌린다. 커밋은 CSV와 `.csv.import`만 한다 (`.translation`은 gitignore, 가져오기가 다시 만든다). |
 | 번역 리소스의 키 목록이 비어 있음 (`OptimizedTranslation does not store the message texts`) | 가져오기가 압축(`compress`)하므로 `get_message_list()`가 안 된다. 키 목록이 필요하면 CSV를 직접 읽는다 (`test_localization.gd`). |
+| GUT가 통과(종료 코드 0)인데 테스트 파일 하나가 통째로 안 돌았음 | 테스트 스크립트에 파싱 에러가 있으면 GUT는 그 파일을 건너뛰고 나머지만 돌린다 (종료 코드 0). 결과의 `Scripts` 개수와 출력의 `SCRIPT ERROR`/`Parse Error`를 확인한다. 흔한 원인은 타입 없는 값(`_main.hud` 등)에 `:=`. |
 | 통합 테스트 순서 | `tests/integration/test_gameplay_loop.gd`는 main 씬 하나를 공유하는 순서 의존 흐름이다. 번호 순서를 지키고 `after_each`에서 일시정지를 해제한다. |
 
 ### 6.2 게임 규칙 불변식 (상세: DESIGN.md §5~6)
@@ -200,7 +201,7 @@ assets/         models/, textures/, materials/, shader/ — Git LFS (§9)
    ```bash
    "C:/Program Files/Godot/Godot.exe" --headless --path . --import          # 클래스 캐시
    "C:/Program Files/Godot/Godot.exe" --headless --path . --quit-after 120  # 런타임 에러 확인
-   "C:/Program Files/Godot/Godot.exe" --headless --path . -s addons/gut/gut_cmdln.gd   # GUT, 종료 코드 0 = 통과
+   "C:/Program Files/Godot/Godot.exe" --headless --path . -s addons/gut/gut_cmdln.gd   # GUT, 종료 코드 0 = 통과 (파싱 에러 파일은 건너뛴다, §6.1)
    ```
 3. 밸런스에 영향을 주는 변경은 §8 절차를 따른다.
 4. 새 규칙이나 시스템에는 **GUT** 테스트를 추가한다 (`extends GutTest`, 파일·함수 모두 `test_` 접두사, `assert_*`). 순수 로직은 `tests/unit/`, 흐름은 `tests/integration/`. 테스트 결과 확인에 `print()`를 쓰지 않는다.
