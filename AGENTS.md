@@ -47,7 +47,7 @@
 | 4 | 자동화 0 + 무기강화 최대 | 기획 미정 (4.1) |
 
 ### 2.4 게임 시스템 (기획 원문 기준)
-- 캠프에서 하루를 시작한다. 게임을 시작하면 UI 없이 캠프에서 자유롭게 이동한다. 캠프 UI(스킬트리, 청구 탭 2개. 청구는 장비 / 모듈 / 장치 서브탭)는 **AI 부관을 조준하고 좌클릭할 때** 열린다. 무기 제조 UI는 부관 옆 **제조기**를 좌클릭하면 열리며, Level 2 스킬 '제조술'을 습득해야 해금된다. 청구와 무기 제조는 항목을 **행렬 카드**(미리보기 이미지/메시 자리 + 이름표 + 버튼·요구 자원)로 보여 주고, 상세 효과와 설명은 마우스오버 설명창에만 띄운다. 상태(스탯) 화면은 따로 뺀 **상태 팝업**이고, 아파트에 들어가기 전(캠프)에만 HUD 좌상단 [상태] 버튼(또는 Tab)으로 연다. 작업 중에는 버튼이 숨는다. 1층 로비문으로 들어가 로비 엘리베이터 앞(노란 표시)에 들어서면 하루가 시작되고, 아직 철거하지 않은 최고층(작업층)의 엘리베이터 앞으로 곧바로 이동한다 (출근 이동 시간 개념은 쓰지 않는다). 건물은 계단식(홀식)으로, 한 층에 2세대(판상형 1자 + 타워형 ㄴ자, 각 32평형 도면을 게임용으로 면적 약 2배·천장고 1.25배 과장)가 계단·엘리베이터 코어 양옆에 있다. 건물 안에서는 외벽·창이 뚫려도 밖으로 나가거나 떨어질 수 없다. 철거 순서는 **천장 → 벽 → 아래층**이다. 동 사이 경계는 울타리로 막혀 있다.
+- 캠프에서 하루를 시작한다. 게임을 시작하면 UI 없이 캠프에서 자유롭게 이동한다. 캠프 UI(스킬트리, 청구 탭 2개. 청구는 장비 / 모듈 / 장치 서브탭)는 **AI 부관을 조준하고 좌클릭할 때** 열린다. 무기 제조 UI는 부관 옆 **제조기**를 좌클릭하면 열리며, Level 2 스킬 '제조술'을 습득해야 해금된다. 청구와 무기 제조는 항목을 **행렬 카드**(미리보기: 모델(GLB)이 있으면 도는 3D 모델, 없으면 색 사각형 + 이름표 + 버튼·요구 자원)로 보여 주고, 상세 효과와 설명은 마우스오버 설명창에만 띄운다. 상태(스탯) 화면은 따로 뺀 **상태 팝업**이고, 아파트에 들어가기 전(캠프)에만 HUD 좌상단 [상태] 버튼(또는 Tab)으로 연다. 작업 중에는 버튼이 숨는다. 1층 로비문으로 들어가 로비 엘리베이터 앞(노란 표시)에 들어서면 하루가 시작되고, 아직 철거하지 않은 최고층(작업층)의 엘리베이터 앞으로 곧바로 이동한다 (출근 이동 시간 개념은 쓰지 않는다). 건물은 계단식(홀식)으로, 한 층에 2세대(판상형 1자 + 타워형 ㄴ자, 각 32평형 도면을 게임용으로 면적 약 2배·천장고 1.25배 과장)가 계단·엘리베이터 코어 양옆에 있다. 건물 안에서는 외벽·창이 뚫려도 밖으로 나가거나 떨어질 수 없다. 철거 순서는 **천장 → 벽 → 아래층**이다. 동 사이 경계는 울타리로 막혀 있다.
 - 공격: 사거리 안에서 마우스 포인터(화면 중앙)를 대고 있기만 하면 자동으로 공격한다. 캐주얼하고 빠르게 진행되지만 **실력 요소도 일부 있어야 한다**.
   - 조준점은 흰 점이고 **건물 밖에서도 항상 표시**된다 (좌클릭 대상을 조준하면 하늘색). 건물 안에서 사거리에 닿으면 장비의 공격 반경을 빨간 원으로 표시한다.
 - 천장/벽 HP 10. 부수면 철거량이 쌓이고 자원이 떨어진다. 근처로 가면 자동으로 습득된다. 이후 원거리에서도 자동 습득하는 아이템이 생긴다.
@@ -82,7 +82,7 @@ scripts/core/  Balance(수치), StatBlock(스탯 계산), Combat(피해/드랍),
 scripts/data/  *DB — 정적 데이터 정의 (무기/스킬/카드/상점/기록물/대사/힌트/엔딩/동 평면 BuildingPlanDB/세대 평면 UnitPlanDB/조각 키트 메쉬 InteriorModelDB)
 scripts/world/ Building, BuildingCore, Elevator, LightingRig, ClickPanel, StaticGeo, Destructible, SurfaceMaterials, InteriorDressing, Pickup, LoreItem, Fx, AdjutantNpc, Fabricator, LeftoverGuide
 scripts/player/Player, AttackController, DroneController, OverclockController, RobotDog, WeaponView(1인칭 무기 표시, WeaponDB `model`)
-scripts/ui/    Hud, Crosshair, CampMenu, StatusPopup, ItemCard, SkillTreeView, SkillTreeGraph, SkillTooltip, WeaponCraftMenu, DayReportPopup, CardPicker, TextPopup, UiKit
+scripts/ui/    Hud, Crosshair, CampMenu, StatusPopup, ItemCard, ModelPreview, SkillTreeView, SkillTreeGraph, SkillTooltip, WeaponCraftMenu, DayReportPopup, CardPicker, TextPopup, UiKit
 scripts/main.gd 하루 사이클 상태 머신 + 씬 조립
 tests/         GUT 테스트 — unit/(순수 로직), integration/(하루 사이클 흐름), hooks/(세이브·설정 경로 격리)
 tools/balance_sim/  밸런스 시뮬레이터 (개발 도구, 게임 빌드에 포함하지 않음) — §8

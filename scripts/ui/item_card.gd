@@ -3,7 +3,8 @@ extends PanelContainer
 ## 행렬(그리드)에 놓는 항목 카드: 위에 미리보기(이미지/모델 자리), 아래에 이름표 + 행동 버튼.
 ## 무기 제조(WeaponCraftMenu)와 부관 청구(CampMenu)가 같이 쓴다. 내용(이름·버튼 문구·설명)은 호출부가 넣는다.
 ## 상세 설명은 카드가 직접 그리지 않는다: 마우스를 올리면 hovered, 떠나면 unhovered 를 내고 호출부가 툴팁을 띄운다.
-## TODO(기획): 미리보기는 임시 색 사각형. 실제 이미지/모델 메시가 나오면 _preview 자리에 TextureRect/SubViewport 로 바꾼다.
+## 미리보기 바탕은 색 사각형이고, 모델이 있으면 set_preview_model 로 그 위에 3D 모델(ModelPreview)을 띄운다.
+## TODO(기획): 모델이 없는 항목은 아직 임시 색 사각형만 보인다.
 
 signal hovered(card: ItemCard)
 signal unhovered(card: ItemCard)
@@ -17,6 +18,7 @@ const WIDTH_SIDE_BY_SIDE := 360.0
 var item_id := ""
 
 var _preview: ColorRect
+var _model_preview: ModelPreview = null
 var _name_label: Label
 var _button: Button
 var _on_pressed := Callable()
@@ -76,6 +78,20 @@ func set_title(text: String) -> void:
 
 func set_preview_color(color: Color) -> void:
 	_preview.color = color
+
+
+## 미리보기 칸에 3D 모델을 띄운다 (색 사각형은 바탕으로 남는다). tilt = 모델 기울기 (ModelPreview).
+func set_preview_model(scene: PackedScene, tilt := Basis.IDENTITY) -> void:
+	if _model_preview != null:
+		_model_preview.queue_free()
+	_model_preview = ModelPreview.new(scene, tilt)
+	_preview.add_child(_model_preview)
+	_model_preview.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
+## 미리보기 모델 (없으면 null, 테스트용)
+func preview_model() -> ModelPreview:
+	return _model_preview
 
 
 ## 버튼 문구·동작·비활성. 비용은 문구에 넣는다 (예: "제조 (골재 150)").

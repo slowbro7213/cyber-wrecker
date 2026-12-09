@@ -8,6 +8,8 @@ extends CanvasLayer
 signal closed
 
 const COLUMNS := 3
+## 미리보기 모델 기울기: 무기 모델 규약(손잡이 = +Y, 머리 긴 축 = X, WeaponView)을 비스듬히 눕혀 카드 칸에 맞춘다.
+const PREVIEW_TILT := Vector3(0.0, 0.0, -1.15)  # 라디안 (약 -66°)
 
 var _grid: GridContainer
 var _cards := {}   # 무기 id → ItemCard
@@ -44,6 +46,7 @@ func _ready() -> void:
 		var card := ItemCard.new(id, true)
 		card.set_title(WeaponDB.get_weapon(id)["name"])
 		card.set_preview_color(WeaponDB.get_weapon(id)["color"])
+		_set_card_model(card, WeaponDB.get_weapon(id))
 		card.hovered.connect(_on_card_hovered)
 		card.unhovered.connect(_on_card_unhovered)
 		_grid.add_child(card)
@@ -127,6 +130,16 @@ func weapon_card(id: String) -> ItemCard:
 ## 설명창 (테스트용)
 func tooltip() -> SkillTooltip:
 	return _tooltip
+
+
+## WeaponDB "model"이 있는 무기는 카드 미리보기에 그 모델을 띄운다 (없으면 색 사각형만).
+func _set_card_model(card: ItemCard, w: Dictionary) -> void:
+	var path: String = w.get("model", "")
+	if path.is_empty():
+		return
+	var scene := load(path) as PackedScene
+	if scene != null:
+		card.set_preview_model(scene, Basis.from_euler(PREVIEW_TILT))
 
 
 func _on_craft_pressed(id: String) -> void:
