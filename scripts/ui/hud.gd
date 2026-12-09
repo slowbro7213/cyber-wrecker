@@ -63,6 +63,9 @@ func _ready() -> void:
 	top_left.add_child(_status_btn)
 	_info_label = UiKit.label("", 16)
 	top_left.add_child(_info_label)
+	# 캠프 조작 안내: 상태 줄 아래에 둔다 (화면 중앙 위에 두면 긴 문구가 상태 줄과 겹친다)
+	_hint_label = UiKit.label("", 16, UiKit.YELLOW)
+	top_left.add_child(_hint_label)
 	_root.add_child(top_left)
 	top_left.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT, Control.PRESET_MODE_MINSIZE, 16)
 
@@ -93,12 +96,6 @@ func _ready() -> void:
 	bottom.add_child(_energy_bar)
 	_root.add_child(bottom)
 	bottom.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 24)
-
-	_hint_label = UiKit.label("", 20, UiKit.YELLOW)
-	_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hint_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_root.add_child(_hint_label)
-	_hint_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 80)
 
 	_first_hint_label = UiKit.label("", 20, UiKit.YELLOW)
 	_first_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -259,6 +256,7 @@ func _process(_delta: float) -> void:
 		prompt = player.nearby_interactable.prompt_text()
 	_prompt_label.text = prompt
 	_hint_label.text = hint_text
+	_hint_label.visible = not hint_text.is_empty()
 
 
 ## 층 철거 완료 / 보너스 문구 (보이지 않으면 "")
