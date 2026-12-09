@@ -59,6 +59,7 @@ CAMP(캠프 자유 이동) ─[1층 로비 엘리베이터 앞 진입 = 하루 �
   모든 항목은 고르거나 슬라이더를 움직이는 즉시 반영·저장한다 ([적용] 버튼 없이 [뒤로]만 있다). 창 적용(가운데 정렬)은 화면 모드·해상도를 바꿀 때만 한다. 반영할 때마다 `EventBus.settings_applied`를 보낸다. 게임 시작 시에도 적용한다. 언어를 바꾸면 고정 문구는 바로 바뀌고, 조합 문구는 다음 갱신(메뉴를 열 때, 매 프레임 HUD) 때 바뀐다. 이미 뜬 부관 로그·연출 글자는 그대로다. 언어·감도·밝기·볼륨은 내장 실행에서도 적용된다. 기본값은 개발용 **2560×1440 창 모드**(`GameSettings.DEFAULT_*` = project.godot의 `window_width/height_override`). 저장된 해상도가 모니터에 안 들어가면 들어가는 것 중 가장 큰 것으로 바꾼다.
 
 - **터미널 UI**: Sarasa Term K 고정폭 글꼴(`assets/fonts/SarasaTermK-Regular.ttf`, OFL)을 사용한다. 한·영 2:1 고정폭이고, 한글 완성형 전체·라틴·기호만 남긴 서브셋이다(`tools/fonts/subset_font.py`, 다른 언어를 추가하면 범위를 넓혀 다시 만든다). 시스템 글꼴 대체는 꺼 두어 OS마다 같게 보이고, 게임에 나오는 모든 글자가 글꼴에 있는지는 `test_font_coverage.gd`가 검사한다. 공용 테마(`UiKit.theme()`)는 `UiKit.install_theme()`이 Godot 기본 테마에 합쳐 CanvasLayer 아래 HUD·메뉴·팝업까지 적용된다. 한글은 띄어쓰기 단위로 줄을 바꾼다: `LineBreakLanguage`(main의 자식)가 글자 노드(Label, Button, RichTextLabel, Label3D 등)의 `language`에 ICU 태그 `ko@lw=phrase`를 넣는다 (기본 규칙은 음절마다 끊는다). 한 줄보다 긴 낱말은 `AUTOWRAP_WORD_SMART`가 낱말 안에서 끊는다. AI 부관 대사, 기록물·엔딩 팝업과 스킬 설명창은 검은색 무테 직사각형이다. 흰색은 일반 정보, 노란색은 주의·선택 가능, 초록색은 완료·습득, 빨간색은 오류·부족 상태에 쓴다.
+- **오픈소스 라이선스**는 일시정지 메뉴에서 스크롤로 열람한다. 타이틀이나 엔딩에서도 `scenes/open_source_licenses_screen.tscn`을 자식으로 추가한 뒤 `open()`으로 열 수 있다. 닫으면 이전 일시정지 상태와 마우스 모드가 복원된다. Sarasa Term K의 고지와 SIL Open Font License 1.1 전문은 `assets/fonts/OFL-SarasaGothic.txt` 원문을 읽어 표시한다. 배포 프리셋의 비리소스 포함 필터에는 이 파일 경로와 추가된 원문 파일 경로를 넣는다.
 
 ## 5. 건물 / 철거 진행
 

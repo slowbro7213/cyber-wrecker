@@ -6,6 +6,7 @@
 형식: `## YYYY-MM-DD` 아래에 `- [문서 §절] 무엇이 어떻게 바뀌었는지 (이유)`.
 
 ## 2026-12-09
+- [DESIGN.md §4 / AGENTS.md §7] 일시정지 메뉴에 재사용 가능한 오픈소스 라이선스 씬을 연결하고 Sarasa Term K 고지를 등록했다 (사용자 요청). 이전에는 글꼴 고지가 저장소 파일에만 있었고 신규 오픈소스 등록 지침이 없었다.
 - [DESIGN.md §6 조준·스윙] 이동 중 무기 들썩임(`WeaponBob`)을 추가했다 (사용자 요청). 이전에는 걸어도 무기가 고정돼 있었다.
 - [DESIGN.md §9] 모닝스타에 3D 모델을 붙였다 (사용자 요청, `assets/models/weapons/morningstar.glb`). 이전에는 오함마만 모델이 있었다.
 - [DESIGN.md §4 / AGENTS.md §6.1] 한글 줄바꿈을 띄어쓰기 단위로 바꿨다 (사용자 요청). 이전에는 Godot 기본 규칙대로 음절 사이에서도 줄이 바뀌었다 (예: "위/해"). `LineBreakLanguage`가 글자 노드에 ICU 태그 `ko@lw=phrase`를 넣는다.

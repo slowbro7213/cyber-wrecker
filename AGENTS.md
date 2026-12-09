@@ -209,6 +209,7 @@ assets/         models/, textures/, materials/, shader/ — Git LFS (§9)
    - 문서 본문에는 현재 상태만 적는다. 문서(이 문서, `docs/`, `tools/blender/README.md`)의 **내용**을 바꾸면 이유와 이전 값을 [docs/CHANGELOG.md](docs/CHANGELOG.md) 맨 위 날짜 항목에 같은 작업에서 남긴다. 오탈자·서식 수정은 제외한다. CHANGELOG.md도 git으로 관리하며 문서 변경과 같은 커밋에 넣는다. 작업 전에 읽을 필요는 없다.
 7. 커밋과 푸시는 사용자가 요청할 때만 한다.
 8. 3D 모델링 작업은 **blender-skills**로 검토하고 계획한 뒤 §9를 따른다.
+9. 오픈소스 코드·글꼴·에셋을 프로젝트에 추가할 때는 같은 작업에서 원본 저작권 고지와 라이선스 전문을 보관하고, [오픈소스 라이선스 씬](scenes/open_source_licenses_screen.tscn)에 표시되도록 `OpenSourceLicenseDB.ENTRIES`에 이름과 파일 경로를 등록한다. 게임에 배포하는 항목의 고지 파일은 내보내기에도 포함한다.
 
 ---
 

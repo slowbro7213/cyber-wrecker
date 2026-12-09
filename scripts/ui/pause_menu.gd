@@ -7,10 +7,14 @@ extends CanvasLayer
 signal resumed
 signal quit_requested
 
+const LICENSES_SCREEN := preload("res://scenes/open_source_licenses_screen.tscn")
+
 var _main_panel: PanelContainer
 var _settings_panel: SettingsPanel
 var _resume_btn: Button
 var _settings_btn: Button
+var _licenses_btn: Button
+var _licenses_screen: OpenSourceLicensesScreen
 
 
 func _ready() -> void:
@@ -45,6 +49,8 @@ func _ready() -> void:
 	v.add_child(_resume_btn)
 	_settings_btn = _menu_button("UI_SETTINGS", show_settings)
 	v.add_child(_settings_btn)
+	_licenses_btn = _menu_button("UI_OPEN_SOURCE_LICENSES", _show_licenses)
+	v.add_child(_licenses_btn)
 	v.add_child(_menu_button("UI_PAUSE_QUIT", func() -> void: quit_requested.emit()))
 
 	_settings_panel = SettingsPanel.new()
@@ -53,11 +59,15 @@ func _ready() -> void:
 	_settings_panel.back_requested.connect(show_main)
 	_settings_panel.visible = false
 
+	_licenses_screen = LICENSES_SCREEN.instantiate() as OpenSourceLicensesScreen
+	add_child(_licenses_screen)
+	_licenses_screen.closed.connect(_on_licenses_screen_closed)
+
 	visible = false
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not visible or not event.is_action_pressed("ui_cancel"):
+	if not visible or _licenses_screen.visible or not event.is_action_pressed("ui_cancel"):
 		return
 	get_viewport().set_input_as_handled()
 	if _settings_panel.visible:
@@ -86,6 +96,7 @@ func is_settings_open() -> bool:
 func close() -> void:
 	if not visible:
 		return
+	_licenses_screen.close()
 	visible = false
 	get_tree().paused = false
 	resumed.emit()
@@ -102,6 +113,16 @@ func show_main() -> void:
 	_settings_panel.visible = false
 	_main_panel.visible = true
 	(_settings_btn if from_settings else _resume_btn).grab_focus()
+
+
+func _show_licenses() -> void:
+	_main_panel.hide()
+	_licenses_screen.open()
+
+
+func _on_licenses_screen_closed() -> void:
+	_main_panel.show()
+	_licenses_btn.grab_focus()
 
 
 ## 팝업 바깥(dim) 좌/우클릭 → 이어하기
