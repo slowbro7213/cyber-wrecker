@@ -107,24 +107,69 @@ func test_settings_panel_has_gameplay_video_audio_tabs() -> void:
 	assert_true(panel.tabs().get_child(2).is_ancestor_of(panel._volume_slider), "볼륨은 오디오 탭")
 
 
-func test_settings_panel_applies_language_brightness_volume() -> void:
+func test_settings_panel_apply_button_applies_language_and_volume() -> void:
 	var panel := SettingsPanel.new()
 	add_child_autofree(panel)
 	panel.sync_from_settings()
 	watch_signals(EventBus)
 	panel._locale_option.select(GameSettings.LOCALES.find("en"))
-	panel._brightness_slider.value = 1.3
 	panel._volume_slider.value = 0.25
 	assert_eq(TranslationServer.get_locale(), "ko", "적용 전에는 그대로")
+	assert_eq(GameSettings.master_volume, GameSettings.DEFAULT_MASTER_VOLUME, "볼륨도 적용 전에는 그대로")
 	panel._on_apply()
 	assert_eq(GameSettings.locale, "en")
 	assert_eq(TranslationServer.get_locale(), "en", "적용하면 바로 언어 전환")
-	assert_almost_eq(GameSettings.brightness, 1.3, 0.0001)
 	assert_almost_eq(GameSettings.master_volume, 0.25, 0.0001)
 	assert_signal_emitted(EventBus, "settings_applied")
 	GameSettings.reset_to_defaults()
 	GameSettings.load_settings()
 	assert_eq(GameSettings.locale, "en", "저장됨")
+
+
+func test_video_settings_apply_immediately_without_apply_button() -> void:
+	var panel := SettingsPanel.new()
+	add_child_autofree(panel)
+	panel.sync_from_settings()
+	watch_signals(EventBus)
+	panel._brightness_slider.value = 1.3
+	assert_almost_eq(GameSettings.brightness, 1.3, 0.0001, "밝기는 움직이는 즉시 반영")
+	assert_signal_emitted(EventBus, "settings_applied", "밝기를 읽는 노드에 알림")
+	panel._mode_option.select(GameSettings.MODE_FULLSCREEN)
+	panel._mode_option.item_selected.emit(GameSettings.MODE_FULLSCREEN)
+	assert_eq(GameSettings.window_mode, GameSettings.MODE_FULLSCREEN, "화면 모드는 고르는 즉시 반영")
+	assert_true(panel._res_option.disabled, "전체 화면이면 해상도 선택 막힘")
+	var res_index: int = panel._resolutions.find(Vector2i(1280, 720))
+	panel._res_option.select(res_index)
+	panel._res_option.item_selected.emit(res_index)
+	assert_eq(GameSettings.resolution, Vector2i(1280, 720), "해상도는 고르는 즉시 반영")
+	GameSettings.reset_to_defaults()
+	GameSettings.load_settings()
+	assert_almost_eq(GameSettings.brightness, 1.3, 0.0001, "바로 저장됨")
+	assert_eq(GameSettings.window_mode, GameSettings.MODE_FULLSCREEN, "바로 저장됨")
+	assert_eq(GameSettings.resolution, Vector2i(1280, 720), "바로 저장됨")
+
+
+func test_video_change_does_not_commit_unapplied_gameplay_settings() -> void:
+	var panel := SettingsPanel.new()
+	add_child_autofree(panel)
+	panel.sync_from_settings()
+	panel._locale_option.select(GameSettings.LOCALES.find("en"))   # [적용] 안 누름
+	panel._brightness_slider.value = 0.8
+	assert_eq(GameSettings.locale, "ko", "언어는 [적용] 전이라 그대로")
+	GameSettings.reset_to_defaults()
+	GameSettings.load_settings()
+	assert_eq(GameSettings.locale, "ko", "저장에도 안 들어감")
+
+
+func test_sync_from_settings_does_not_commit() -> void:
+	GameSettings.set_brightness(0.8)
+	var panel := SettingsPanel.new()
+	add_child_autofree(panel)
+	watch_signals(EventBus)
+	panel.sync_from_settings()
+	assert_almost_eq(panel._brightness_slider.value, 0.8, 0.0001, "슬라이더가 현재 값으로 동기화")
+	assert_signal_not_emitted(EventBus, "settings_applied", "동기화만으로는 반영·저장하지 않음")
+	assert_false(FileAccess.file_exists(GameSettings.path), "설정 파일을 쓰지 않음")
 
 
 func test_lighting_rig_follows_brightness_setting() -> void:

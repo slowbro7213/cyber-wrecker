@@ -2,7 +2,8 @@ class_name SettingsPanel
 extends PanelContainer
 ## 설정 화면 패널. 탭: 게임플레이(언어, 마우스 감도) / 비디오(화면 모드, 해상도, 밝기) / 오디오(마스터 볼륨).
 ## 다른 메뉴에 그대로 끼워 쓸 수 있는 재사용 컴포넌트.
-## [적용] 시 GameSettings 에 반영·저장·적용하고 EventBus.settings_applied 발신. [뒤로] 시 back_requested 발신.
+## 비디오 탭 항목은 바꾸는 즉시 반영·저장한다. 게임플레이·오디오 탭은 [적용] 시 반영·저장한다.
+## 반영할 때마다 EventBus.settings_applied 발신. [뒤로] 시 back_requested 발신.
 ## 고정 문구는 번역 키를 그대로 넣어 Godot 자동 번역에 맡긴다 (언어를 바꾸면 바로 바뀐다).
 
 signal back_requested
@@ -20,6 +21,7 @@ var _brightness_slider: HSlider
 var _volume_slider: HSlider
 var _note: Label
 var _resolutions: Array[Vector2i] = []
+var _syncing := false   # sync_from_settings 중에는 위젯 신호로 설정을 바꾸지 않는다
 
 
 func _ready() -> void:
@@ -59,6 +61,7 @@ func _ready() -> void:
 
 ## 표시 직전 호출: 현재 GameSettings 값으로 위젯 동기화
 func sync_from_settings() -> void:
+	_syncing = true
 	_locale_option.select(maxi(GameSettings.LOCALES.find(GameSettings.locale), 0))
 	_sens_slider.value = GameSettings.mouse_sensitivity
 	_mode_option.select(GameSettings.window_mode)
@@ -73,6 +76,7 @@ func sync_from_settings() -> void:
 	_res_option.select(selected)
 	_brightness_slider.value = GameSettings.brightness
 	_volume_slider.value = GameSettings.master_volume
+	_syncing = false
 	_update_enabled()
 	_tabs.current_tab = TAB_GAMEPLAY
 	_locale_option.grab_focus()
@@ -98,12 +102,14 @@ func _build_video_tab() -> void:
 	_mode_option = OptionButton.new()
 	for i in GameSettings.MODE_KEYS.size():
 		_mode_option.add_item(GameSettings.MODE_KEYS[i], i)
-	_mode_option.item_selected.connect(func(_i: int) -> void: _update_enabled())
+	_mode_option.item_selected.connect(_on_mode_selected)
 	_add_row(grid, "UI_SETTINGS_WINDOW_MODE", _mode_option)
 	_res_option = OptionButton.new()
+	_res_option.item_selected.connect(_on_resolution_selected)
 	_add_row(grid, "UI_SETTINGS_RESOLUTION", _res_option)
 	_brightness_slider = _add_slider_row(grid, "UI_SETTINGS_BRIGHTNESS", GameSettings.BRIGHTNESS_MIN,
 		GameSettings.BRIGHTNESS_MAX, GameSettings.BRIGHTNESS_STEP, "%.0f%%", 100.0)
+	_brightness_slider.value_changed.connect(_on_brightness_changed)
 	_note = UiKit.label("", 13, Color(0.7, 0.7, 0.7))
 	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	(grid.get_parent() as Control).add_child(_note)
@@ -180,17 +186,45 @@ func _update_enabled() -> void:
 	_note.visible = not lines.is_empty()
 
 
+## [적용]: 게임플레이·오디오 탭 (비디오 탭은 이미 반영돼 있다)
 func _on_apply() -> void:
 	GameSettings.set_locale(GameSettings.LOCALES[maxi(_locale_option.selected, 0)])
 	GameSettings.set_mouse_sensitivity(_sens_slider.value)
-	GameSettings.window_mode = _mode_option.selected
-	if _res_option.selected >= 0 and _res_option.selected < _resolutions.size():
-		GameSettings.resolution = _resolutions[_res_option.selected]
-	GameSettings.set_brightness(_brightness_slider.value)
 	GameSettings.set_master_volume(_volume_slider.value)
 	GameSettings.save_settings()
 	GameSettings.apply_locale()
 	GameSettings.apply_audio()
-	GameSettings.apply(get_window())
 	_update_enabled()   # 안내 문구는 tr() 로 만든 글이라 언어가 바뀌면 다시 만든다
+	EventBus.settings_applied.emit()
+
+
+func _on_mode_selected(index: int) -> void:
+	_update_enabled()
+	if _syncing:
+		return
+	GameSettings.window_mode = index
+	_commit_video(true)
+
+
+func _on_resolution_selected(index: int) -> void:
+	if _syncing or index < 0 or index >= _resolutions.size():
+		return
+	GameSettings.resolution = _resolutions[index]
+	_commit_video(true)
+
+
+func _on_brightness_changed(value: float) -> void:
+	if _syncing:
+		return
+	GameSettings.set_brightness(value)
+	_commit_video(false)
+
+
+## 비디오 항목 즉시 반영: 저장 → (화면 모드·해상도면) 창에 적용 → 밝기 등을 읽는 노드에 알림.
+## 창 적용은 창을 가운데로 옮기므로 밝기 슬라이더에서는 하지 않는다.
+## 저장은 이미 반영된 값(GameSettings)만 쓰므로 [적용] 전의 게임플레이·오디오 위젯 값은 들어가지 않는다.
+func _commit_video(apply_window: bool) -> void:
+	GameSettings.save_settings()
+	if apply_window:
+		GameSettings.apply(get_window())
 	EventBus.settings_applied.emit()
