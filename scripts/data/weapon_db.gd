@@ -74,6 +74,8 @@ const WEAPONS := {
 		},
 		"harvest": ["aggregate", "rebar"],
 		"color": Color(0.55, 0.3, 0.2),
+		"model": "res://assets/models/weapons/massive_breaker.glb",
+		"model_scale": 0.6,
 		"attack_motion": "res://resources/attack_motion/thrust.tres",
 	},
 }
