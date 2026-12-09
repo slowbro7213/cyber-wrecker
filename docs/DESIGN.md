@@ -13,7 +13,7 @@ scripts/data/     *_db.gd 정적 데이터: 무기, 스킬트리, 영감 카드,
 scripts/world/    Building(조각 생성·층 진행), BuildingCore(계단홀·계단·엘리베이터), Destructible(조각·겹),
                   표면·꾸미기, 자원, 캠프(부관·제조기), 조명, 연출
 scripts/player/   Player(이동/시점/상호작용) + 컴포넌트(공격, 드론, 오버클럭, 로봇개, 1인칭 무기)
-scripts/ui/       HUD, 캠프·제조 메뉴, 스킬트리, 팝업(상태·결과·카드·일시정지·설정), UiKit
+scripts/ui/       HUD, 캠프·제조 메뉴, 스킬트리, 팝업(상태·결과·카드·일시정지·설정), UiKit, LineBreakLanguage(한글 줄바꿈)
 scripts/main.gd   하루 사이클 상태 머신 + 씬 조립
 localization/     Godot 번역 CSV (keys, ko, en), 영역별: skills, weapons, shop, cards, lore, endings, adjutant, stats, ui — AGENTS.md §4.6
 tests/            GUT — unit/, integration/(하루 사이클 흐름), hooks/(세이브·설정 경로 격리)
@@ -58,7 +58,7 @@ CAMP(캠프 자유 이동) ─[1층 로비 엘리베이터 앞 진입 = 하루 �
 
   모든 항목은 고르거나 슬라이더를 움직이는 즉시 반영·저장한다 ([적용] 버튼 없이 [뒤로]만 있다). 창 적용(가운데 정렬)은 화면 모드·해상도를 바꿀 때만 한다. 반영할 때마다 `EventBus.settings_applied`를 보낸다. 게임 시작 시에도 적용한다. 언어를 바꾸면 고정 문구는 바로 바뀌고, 조합 문구는 다음 갱신(메뉴를 열 때, 매 프레임 HUD) 때 바뀐다. 이미 뜬 부관 로그·연출 글자는 그대로다. 언어·감도·밝기·볼륨은 내장 실행에서도 적용된다. 기본값은 개발용 **2560×1440 창 모드**(`GameSettings.DEFAULT_*` = project.godot의 `window_width/height_override`). 저장된 해상도가 모니터에 안 들어가면 들어가는 것 중 가장 큰 것으로 바꾼다.
 
-- **터미널 UI**: Sarasa Term K 고정폭 글꼴(`assets/fonts/SarasaTermK-Regular.ttf`, OFL)을 사용한다. 한·영 2:1 고정폭이고, 한글 완성형 전체·라틴·기호만 남긴 서브셋이다(`tools/fonts/subset_font.py`, 다른 언어를 추가하면 범위를 넓혀 다시 만든다). 시스템 글꼴 대체는 꺼 두어 OS마다 같게 보이고, 게임에 나오는 모든 글자가 글꼴에 있는지는 `test_font_coverage.gd`가 검사한다. 공용 테마(`UiKit.theme()`)는 `UiKit.install_theme()`이 Godot 기본 테마에 합쳐 CanvasLayer 아래 HUD·메뉴·팝업까지 적용된다. AI 부관 대사, 기록물·엔딩 팝업과 스킬 설명창은 검은색 무테 직사각형이다. 흰색은 일반 정보, 노란색은 주의·선택 가능, 초록색은 완료·습득, 빨간색은 오류·부족 상태에 쓴다.
+- **터미널 UI**: Sarasa Term K 고정폭 글꼴(`assets/fonts/SarasaTermK-Regular.ttf`, OFL)을 사용한다. 한·영 2:1 고정폭이고, 한글 완성형 전체·라틴·기호만 남긴 서브셋이다(`tools/fonts/subset_font.py`, 다른 언어를 추가하면 범위를 넓혀 다시 만든다). 시스템 글꼴 대체는 꺼 두어 OS마다 같게 보이고, 게임에 나오는 모든 글자가 글꼴에 있는지는 `test_font_coverage.gd`가 검사한다. 공용 테마(`UiKit.theme()`)는 `UiKit.install_theme()`이 Godot 기본 테마에 합쳐 CanvasLayer 아래 HUD·메뉴·팝업까지 적용된다. 한글은 띄어쓰기 단위로 줄을 바꾼다: `LineBreakLanguage`(main의 자식)가 글자 노드(Label, Button, RichTextLabel, Label3D 등)의 `language`에 ICU 태그 `ko@lw=phrase`를 넣는다 (기본 규칙은 음절마다 끊는다). 한 줄보다 긴 낱말은 `AUTOWRAP_WORD_SMART`가 낱말 안에서 끊는다. AI 부관 대사, 기록물·엔딩 팝업과 스킬 설명창은 검은색 무테 직사각형이다. 흰색은 일반 정보, 노란색은 주의·선택 가능, 초록색은 완료·습득, 빨간색은 오류·부족 상태에 쓴다.
 
 ## 5. 건물 / 철거 진행
 

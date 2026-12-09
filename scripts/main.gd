@@ -51,6 +51,7 @@ func _ready() -> void:
 	GameSettings.apply_audio()
 	GameSettings.apply(get_window())
 	UiKit.install_theme()
+	add_child(LineBreakLanguage.new())   # 한글 줄바꿈을 띄어쓰기 단위로
 	_build_environment()
 	_build_site()
 
