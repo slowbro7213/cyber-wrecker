@@ -1,7 +1,7 @@
 extends GutTest
 ## 라이선스 씬은 일시정지 메뉴와 독립 호출에서 같은 고지를 보여 준다.
 
-const FONT_NOTICE := "res://assets/fonts/OFL-SarasaGothic.txt"
+const FONT_NOTICE := "res://assets/fonts/OFL-Unifont.txt"
 const SCREEN_PATH := "res://scenes/open_source_licenses_screen.tscn"
 
 
@@ -20,13 +20,13 @@ func test_pause_menu_shows_font_notice_and_returns_to_paused_menu() -> void:
 		return
 	entry.pressed.emit()
 	var notice := FileAccess.get_file_as_string(FONT_NOTICE)
-	assert_string_contains(notice, "Renzhi Li")
+	assert_string_contains(notice, "Roman Czyborra")
 	var texts: Array[String] = []
 	for child in menu.find_children("*", "Label", true, false):
 		var label := child as Label
 		if label.is_visible_in_tree():
 			texts.append(label.text)
-	assert_has(texts, "Sarasa Term K")
+	assert_has(texts, "GNU Unifont")
 	assert_has(texts, notice)
 	assert_true(get_tree().paused)
 

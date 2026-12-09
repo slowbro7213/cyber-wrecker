@@ -6,7 +6,7 @@ const WHITE := Color(0.95, 0.95, 0.95)
 const YELLOW := Color(1.0, 0.85, 0.35)
 const GREEN := Color(0.51, 1.0, 0.62)
 const RED := Color(1.0, 0.45, 0.45)
-const TERMINAL_FONT := preload("res://assets/fonts/SarasaTermK-Regular.ttf")
+const TERMINAL_FONT := preload("res://assets/fonts/unifont-18.0.02.otf")
 
 static var _theme: Theme
 

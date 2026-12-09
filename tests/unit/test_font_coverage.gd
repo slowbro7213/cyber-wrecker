@@ -1,5 +1,5 @@
 extends GutTest
-## UI 글꼴(서브셋, tools/fonts/subset_font.py)이 게임에 나오는 모든 글자를 가지고 있는지.
+## UI 글꼴이 게임에 나오는 모든 글자를 가지고 있는지.
 ## 대상: 번역 CSV 전체와 scripts/ 의 문자열 리터럴(포맷 기호 "·", "×" 등).
 
 const CSV_DIR := "res://localization/"
