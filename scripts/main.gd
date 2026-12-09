@@ -48,6 +48,7 @@ func _ready() -> void:
 	_setup_input()
 	GameSettings.load_settings()
 	GameSettings.apply_locale()
+	GameSettings.apply_audio()
 	GameSettings.apply(get_window())
 	get_window().theme = UiKit.theme()
 	_build_environment()
@@ -171,7 +172,7 @@ func _enter_camp(summary: String) -> void:
 	lighting.set_indoor(false)
 	hud.visible = true
 	hud.set_status_button_visible(true)
-	hud.hint_text = tr("UI_CAMP_HINT")
+	hud.hint_text = "UI_CAMP_HINT"
 	camp_menu.set_summary(summary)
 	hud.push_log(summary.get_slice("\n", 0))
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -457,7 +458,7 @@ func _build_site() -> void:
 	_static_box(Vector3(3, 0.8, 16), Vector3(0.8, 1.6, 0.8), Color(0.2, 0.6, 0.9))
 	# 로비문 간판 (건물 앞면 중앙). 하루 시작 트리거는 로비 안 엘리베이터 앞 (_build_lobby_trigger)
 	var label := Label3D.new()
-	label.text = tr("UI_LOBBY_SIGN")
+	label.text = "UI_LOBBY_SIGN"
 	label.font = UiKit.font()
 	label.font_size = 64
 	label.outline_size = 10
@@ -482,7 +483,7 @@ func _build_lobby_trigger() -> void:
 	marker.position = spot + Vector3(0, 0.03, 0)
 	add_child(marker)
 	var label := Label3D.new()
-	label.text = tr("UI_LOBBY_TRIGGER")
+	label.text = "UI_LOBBY_TRIGGER"
 	label.font = UiKit.font()
 	label.font_size = 40
 	label.outline_size = 8

@@ -177,6 +177,17 @@ func test_text_follows_locale() -> void:
 	assert_eq(WeaponDB.weapon_name("sledgehammer"), "오함마")
 
 
+## 고정 문구는 키를 그대로 넣는다: Label·Button 이 현재 언어로 자동 번역해 그린다 (언어 전환 즉시 반영).
+func test_key_text_is_auto_translated_by_controls() -> void:
+	for locale: String in LOCALES:
+		TranslationServer.set_locale(locale)
+		var by_key := UiKit.label("UI_SETTINGS_MASTER_VOLUME", 16)
+		var by_text := UiKit.label(tr("UI_SETTINGS_MASTER_VOLUME"), 16)
+		add_child_autofree(by_key)
+		add_child_autofree(by_text)
+		assert_eq(by_key.get_minimum_size(), by_text.get_minimum_size(), "%s: 키를 넣은 라벨이 번역문 크기로 그려진다" % locale)
+
+
 func test_locale_setting_defaults_and_rejects_unknown() -> void:
 	assert_eq(GameSettings.locale, "ko", "기본 언어 한국어")
 	GameSettings.set_locale("en")

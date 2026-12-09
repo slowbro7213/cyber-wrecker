@@ -47,6 +47,9 @@ func _ready() -> void:
 	environment.glow_hdr_threshold = 0.9
 	environment.glow_bloom = 0.05
 	_enable_forward_plus_effects()
+	environment.adjustment_enabled = true
+	apply_brightness()
+	EventBus.settings_applied.connect(apply_brightness)
 	var we := WorldEnvironment.new()
 	we.environment = environment
 	add_child(we)
@@ -57,6 +60,11 @@ func _ready() -> void:
 	sun.directional_shadow_max_distance = 60.0
 	add_child(sun)
 	_apply()
+
+
+## 설정의 화면 밝기(GameSettings.brightness)를 3D 화면에 적용한다. UI 에는 영향이 없다.
+func apply_brightness() -> void:
+	environment.adjustment_brightness = GameSettings.brightness
 
 
 ## 실내(작업 중) 조명이면 true.

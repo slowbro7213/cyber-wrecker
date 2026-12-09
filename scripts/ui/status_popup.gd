@@ -27,7 +27,7 @@ func _ready() -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
 	p.add_child(v)
-	v.add_child(UiKit.label(tr("UI_STATUS_TITLE"), 26, Color(1, 0.85, 0.3)))
+	v.add_child(UiKit.label("UI_STATUS_TITLE", 26, Color(1, 0.85, 0.3)))
 
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -45,7 +45,7 @@ func _ready() -> void:
 	var bottom := HBoxContainer.new()
 	bottom.alignment = BoxContainer.ALIGNMENT_END
 	v.add_child(bottom)
-	var close_btn := UiKit.button(tr("UI_CLOSE_ESC_TAB"), close)
+	var close_btn := UiKit.button("UI_CLOSE_ESC_TAB", close)
 	close_btn.custom_minimum_size = Vector2(180, 40)
 	bottom.add_child(close_btn)
 

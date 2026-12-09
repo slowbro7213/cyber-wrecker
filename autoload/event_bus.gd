@@ -31,3 +31,4 @@ signal overclock_ended
 signal weak_chain_triggered(origin: Vector3, targets: Array[Vector3])   # 약점 연쇄: 조준점 → 연쇄로 맞은 약점들
 signal execute_triggered(world_pos: Vector3)   # 일격: 조각이 피해량과 상관없이 즉시 파괴됨
 signal luck_triggered(world_pos: Vector3, yield_mult: float)   # 행운: 부서진 조각의 습득 자원 × yield_mult
+signal settings_applied   # 설정 화면에서 [적용] — 밝기 등 설정값을 읽는 노드가 다시 적용한다

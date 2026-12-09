@@ -51,7 +51,12 @@ CAMP(캠프 자유 이동) ─[1층 로비 엘리베이터 앞 진입 = 하루 �
 - **REPORT**: 에너지가 0이 되면 대기 중인 영감 카드를 먼저 모두 고르게 한 뒤 저장하고 `DayReportPopup`을 띄운다(일시정지). 내용은 `GameState.day_report()`: 이번·누적 철거량, 획득·보유 철거 경험치, 재질별 파괴 수(천장/벽/창문/문, 겹 단위), 자원마다 이번 습득량 | 현재 보유량. [캠프 복귀] → CAMP.
 - 영감 카드와 기록물 열람은 모달이고 게임을 일시정지한다. 영감 카드는 작업 도중 조건을 채워도 HUD 로그만 띄우고, 하루가 끝날 때 결과 팝업 직전에 고른다 (효과도 그때부터).
 - ESC(자유 이동 중) → `PauseMenu`: SceneTree 전체 일시정지. [게임 이어하기], [설정], [게임 종료](저장 후 종료).
-- **설정**(`SettingsPanel`, `GameSettings`, `user://settings.cfg`, 세이브와 분리): 화면 모드(창 / 전체 화면), 해상도(창 모드만, 모니터 사용 가능 영역에 들어가는 것만), 마우스 감도(0.1~3.0). 언어(`locale`, ko/en, 기본 ko)는 settings.cfg에만 있고 화면에는 없다 (번역이 스킬뿐이라서, `apply_locale`). [적용] 즉시 반영·저장, 게임 시작 시 적용. 마우스 감도는 내장 실행에서도 적용된다. 기본값은 개발용 **2560×1440 창 모드**(`GameSettings.DEFAULT_*` = project.godot의 `window_width/height_override`). 저장된 해상도가 모니터에 안 들어가면 들어가는 것 중 가장 큰 것으로 바꾼다.
+- **설정**(`SettingsPanel`, `GameSettings`, `user://settings.cfg`, 세이브와 분리). 탭 세 개:
+  - 게임플레이: 언어(`locale`, 한국어/English, 기본 ko, `apply_locale`), 마우스 감도(0.1~3.0)
+  - 비디오: 화면 모드(창 / 전체 화면), 해상도(창 모드만, 모니터 사용 가능 영역에 들어가는 것만), 밝기(50~150%, 3D 화면의 `Environment.adjustment_brightness`를 `LightingRig`가 적용, UI는 그대로)
+  - 오디오: 마스터 볼륨(0~100%, Master 버스, 0이면 음소거, `apply_audio`). 아직 게임에 소리는 없다.
+
+  [적용] 즉시 반영·저장하고 `EventBus.settings_applied`를 보낸다. 게임 시작 시에도 적용한다. 언어를 바꾸면 고정 문구는 바로 바뀌고, 조합 문구는 다음 갱신(메뉴를 열 때, 매 프레임 HUD) 때 바뀐다. 이미 뜬 부관 로그·연출 글자는 그대로다. 언어·감도·밝기·볼륨은 내장 실행에서도 적용된다. 기본값은 개발용 **2560×1440 창 모드**(`GameSettings.DEFAULT_*` = project.godot의 `window_width/height_override`). 저장된 해상도가 모니터에 안 들어가면 들어가는 것 중 가장 큰 것으로 바꾼다.
 
 ## 5. 건물 / 철거 진행
 

@@ -55,7 +55,7 @@ func _ready() -> void:
 	var top_left := VBoxContainer.new()
 	top_left.add_theme_constant_override("separation", 8)
 	top_left.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_status_btn = UiKit.button(tr("UI_HUD_STATUS_BUTTON"), func() -> void: status_requested.emit())
+	_status_btn = UiKit.button("UI_HUD_STATUS_BUTTON", func() -> void: status_requested.emit())
 	_status_btn.custom_minimum_size = Vector2(120, 36)
 	_status_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_status_btn.focus_mode = Control.FOCUS_NONE
@@ -115,7 +115,7 @@ func _ready() -> void:
 	_log_box.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 16)
 
 	EventBus.adjutant_message.connect(push_log)
-	_overclock_label = UiKit.label(tr(OVERCLOCK_TEXT), 34, Color(1, 0.45, 0.2))
+	_overclock_label = UiKit.label(OVERCLOCK_TEXT, 34, Color(1, 0.45, 0.2))
 	_overclock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_overclock_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_overclock_label.visible = false
@@ -123,7 +123,7 @@ func _ready() -> void:
 	_overclock_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 170)
 
 	# 남은 잔해 안내 (LeftoverGuide): 화면 중상단, 안내가 켜져 있는 동안 계속
-	_leftover_label = UiKit.label(tr(LEFTOVER_TEXT), 28, Color(1, 0.75, 0.2))
+	_leftover_label = UiKit.label(LEFTOVER_TEXT, 28, Color(1, 0.75, 0.2))
 	_leftover_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_leftover_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_leftover_label.visible = false
@@ -218,9 +218,9 @@ func is_leftover_text_visible() -> bool:
 	return _leftover_label.visible
 
 
-## 계단 막이 안내 문구 (보이지 않으면 "")
+## 계단 막이 안내 문구 (보이지 않으면 ""). 라벨에는 키가 들어 있고 화면에는 자동 번역된 글이 보인다.
 func stair_text() -> String:
-	return _stair_label.text if _stair_label.visible else ""
+	return tr(_stair_label.text) if _stair_label.visible else ""
 
 
 func _process(_delta: float) -> void:
@@ -259,7 +259,7 @@ func _process(_delta: float) -> void:
 
 ## 층 철거 완료 / 보너스 문구 (보이지 않으면 "")
 func floor_text() -> String:
-	return _floor_label.text if _floor_label.visible else ""
+	return tr(_floor_label.text) if _floor_label.visible else ""
 
 
 ## 아래층으로 내려가기를 기다리는 안내를 지운다 (하루가 끝날 때 등)
@@ -274,7 +274,7 @@ func _on_floor_cleared(_floor_index: int) -> void:
 		return
 	if _floor_tween != null:
 		_floor_tween.kill()
-	_floor_label.text = tr(FLOOR_CLEARED_TEXT)
+	_floor_label.text = FLOOR_CLEARED_TEXT
 	_floor_label.modulate.a = 1.0
 	_floor_label.visible = true
 
@@ -282,7 +282,7 @@ func _on_floor_cleared(_floor_index: int) -> void:
 func _on_floor_descended(_floor_index: int) -> void:
 	if _floor_tween != null:
 		_floor_tween.kill()
-	_floor_label.text = tr(FLOOR_BONUS_TEXT)
+	_floor_label.text = FLOOR_BONUS_TEXT
 	_floor_label.modulate.a = 1.0
 	_floor_label.visible = true
 	_floor_tween = _floor_label.create_tween()
@@ -292,7 +292,7 @@ func _on_floor_descended(_floor_index: int) -> void:
 
 
 func _on_stair_block_changed(floor_index: int, inside: bool) -> void:
-	_stair_label.text = tr(STAIR_LOBBY_TEXT if floor_index == 0 else STAIR_WORK_TEXT)
+	_stair_label.text = STAIR_LOBBY_TEXT if floor_index == 0 else STAIR_WORK_TEXT
 	_stair_label.visible = inside
 
 

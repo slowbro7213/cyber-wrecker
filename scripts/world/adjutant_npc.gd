@@ -39,7 +39,7 @@ func _ready() -> void:
 	_head.add_child(_box(Vector3(0.32, 0.06, 0.02), Vector3(0, 0.03, -0.185), eye_mat))
 
 	var label := Label3D.new()
-	label.text = tr("UI_ADJUTANT_LABEL")
+	label.text = "UI_ADJUTANT_LABEL"
 	label.font = UiKit.font()
 	label.font_size = 48
 	label.outline_size = 8

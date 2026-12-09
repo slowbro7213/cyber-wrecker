@@ -25,7 +25,7 @@ func _ready() -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 14)
 	p.add_child(v)
-	v.add_child(UiKit.label(tr("UI_CARD_PICKER_TITLE"), 24, Color(1, 0.85, 0.3)))
+	v.add_child(UiKit.label("UI_CARD_PICKER_TITLE", 24, Color(1, 0.85, 0.3)))
 	_cards_box = HBoxContainer.new()
 	_cards_box.add_theme_constant_override("separation", 12)
 	v.add_child(_cards_box)

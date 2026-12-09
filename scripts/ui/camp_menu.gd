@@ -47,7 +47,7 @@ func _ready() -> void:
 	v.add_theme_constant_override("separation", 10)
 	p.add_child(v)
 
-	v.add_child(UiKit.label(tr("UI_CAMP_TITLE"), 26, Color(1, 0.85, 0.3)))
+	v.add_child(UiKit.label("UI_CAMP_TITLE", 26, Color(1, 0.85, 0.3)))
 	_summary = UiKit.label("", 15, Color(0.75, 0.9, 1.0))
 	_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(_summary)
@@ -59,19 +59,19 @@ func _ready() -> void:
 	# 스킬트리: 스크롤 대신 휠/오른쪽 막대로 확대·축소, 확대 상태에서 드래그로 이동 (SkillTreeView).
 	# Level 1 이 맨 아래 → 안내 문구도 아래에 두고, 열 때는 최대 축소(트리 전체)로 보여 준다.
 	var skill_box := VBoxContainer.new()
-	skill_box.name = tr("UI_CAMP_TAB_SKILLS")
+	skill_box.name = "UI_CAMP_TAB_SKILLS"
 	skill_box.add_theme_constant_override("separation", 8)
 	tabs.add_child(skill_box)
 	_skill_view = SkillTreeView.new()
 	_skill_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	skill_box.add_child(_skill_view)
 	_skill_graph = _skill_view.graph
-	skill_box.add_child(UiKit.label(tr("UI_CAMP_SKILL_GUIDE"), 14, Color(0.7, 0.7, 0.7)))
+	skill_box.add_child(UiKit.label("UI_CAMP_SKILL_GUIDE", 14, Color(0.7, 0.7, 0.7)))
 	# 탭 전환 시 노드·카드가 마우스 아래에서 사라지므로 설명창을 닫는다
 	tabs.tab_changed.connect(func(_t: int) -> void: _hide_tooltips())
 
 	_shop_tabs = TabContainer.new()
-	_shop_tabs.name = tr("UI_CAMP_TAB_SHOP")
+	_shop_tabs.name = "UI_CAMP_TAB_SHOP"
 	tabs.add_child(_shop_tabs)
 	for tab: String in ShopDB.TABS:
 		_shop_tabs.add_child(_build_shop_tab(tab))
@@ -83,8 +83,8 @@ func _ready() -> void:
 	_xp_label = UiKit.label("", 16)
 	_xp_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bottom.add_child(_xp_label)
-	bottom.add_child(UiKit.button(tr("UI_CAMP_RESET_SAVE"), func() -> void: reset_requested.emit()))
-	_close_btn = UiKit.button(tr("UI_CLOSE_ESC"), close)
+	bottom.add_child(UiKit.button("UI_CAMP_RESET_SAVE", func() -> void: reset_requested.emit()))
+	_close_btn = UiKit.button("UI_CLOSE_ESC", close)
 	_close_btn.custom_minimum_size = Vector2(180, 40)
 	bottom.add_child(_close_btn)
 
@@ -124,7 +124,7 @@ func skill_view() -> SkillTreeView:
 func shop_tab_titles() -> PackedStringArray:
 	var out: PackedStringArray = []
 	for i in _shop_tabs.get_tab_count():
-		out.append(_shop_tabs.get_tab_title(i))
+		out.append(tr(_shop_tabs.get_tab_title(i)))   # 제목은 키, 화면에는 번역문
 	return out
 
 
@@ -185,11 +185,11 @@ func _hide_tooltips() -> void:
 ## 서브탭 하나: 항목 카드 행렬. 항목이 없으면 안내 문구.
 func _build_shop_tab(tab: String) -> Control:
 	var scroll := ScrollContainer.new()
-	scroll.name = ShopDB.tab_name(tab)
+	scroll.name = ShopDB.tab_key(tab)   # 탭 제목은 번역 키 (TabContainer 자동 번역)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	var ids := ShopDB.items_in_tab(tab)
 	if ids.is_empty():
-		scroll.add_child(UiKit.label(tr("UI_SHOP_EMPTY"), 16, Color(0.6, 0.6, 0.6)))
+		scroll.add_child(UiKit.label("UI_SHOP_EMPTY", 16, Color(0.6, 0.6, 0.6)))
 		return scroll
 	var grid := GridContainer.new()
 	grid.columns = SHOP_COLUMNS

@@ -49,7 +49,7 @@ func _ready() -> void:
 	_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_line.custom_minimum_size.x = 788
 	v.add_child(_line)
-	_button = UiKit.button(tr("UI_REPORT_BACK_TO_CAMP"), close)
+	_button = UiKit.button("UI_REPORT_BACK_TO_CAMP", close)
 	_button.custom_minimum_size = Vector2(0, 48)
 	_button.add_theme_font_size_override("font_size", 18)
 	v.add_child(_button)

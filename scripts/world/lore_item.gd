@@ -29,7 +29,7 @@ func setup(data: Dictionary) -> void:
 	add_child(mesh)
 
 	var label := Label3D.new()
-	label.text = tr("UI_LORE_TABLET") if data["type"] == "tablet" else tr("UI_LORE_NOTE")
+	label.text = "UI_LORE_TABLET" if data["type"] == "tablet" else "UI_LORE_NOTE"  # 키 (Label3D 자동 번역)
 	label.font = UiKit.font()
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.pixel_size = 0.004

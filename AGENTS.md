@@ -131,11 +131,14 @@ assets/         models/, textures/, materials/, shader/ — Git LFS (§9)
   | `stats` | 스탯·조각 재질·자원 이름 | `STAT_<키>`, `MATERIAL_<재질>`, `RES_<ID>`, `RES_FREE` |
   | `ui` | UI 문구, 첫 힌트 | `UI_<화면>_<이름>`, `HINT_<ID>` |
 - 조회: DB 데이터는 DB 함수(`WeaponDB.weapon_name`, `ShopDB.item_name`, `Balance.stat_label`, `Res.res_name` 등), UI 문구는 노드에서 `tr("UI_...")`, 정적 함수에서 `Loc.t("UI_...")`. UI 키는 코드에 문자열 그대로 적는다 (테스트가 코드에서 `"UI_..."`를 찾아 CSV와 맞춘다).
+- **언어는 실행 중에 바뀐다** (설정 화면). 그래서:
+  - 고정 문구(제목, 버튼, 탭 이름, 옵션 항목, `Label3D`)는 `tr()` 없이 **키를 그대로** 넣는다. Control·`Label3D`가 자동 번역해 그리고 언어가 바뀌면 다시 그린다. 이런 라벨의 글을 읽는 테스트용 함수는 `tr(label.text)`를 돌려준다 (`Hud.floor_text` 등).
+  - 포맷·조합 문구는 `tr()`로 만들고 메뉴를 열 때나 갱신할 때 다시 만든다. 만든 글을 들고 있는 노드는 `NOTIFICATION_TRANSLATION_CHANGED`에서 다시 만든다 (`Elevator`).
 - 포맷 문자열(`%d`, `%s`, `%.1f`)은 언어마다 **같은 순서·개수**로 쓴다 (GDScript `%`는 위치 지정이 없다). 줄바꿈은 CSV에 `
 `으로 적는다 (가져오기가 풀어 준다).
 - **새 항목을 추가하면 같은 작업에서 CSV에 모든 언어 행을 채운다.** 영문도 §2.4 용어표와 톤을 따른다. 빠진 키·빈 칸·남는 키·영역 간 중복·언어 간 자리표시자 불일치는 `tests/unit/test_localization.gd`가 잡는다. 새 영역 CSV는 그 테스트의 `AREAS`와 `project.godot`에 등록한다.
 - 언어는 OS를 따르지 않고 `GameSettings.locale`(settings.cfg `[general] locale`, 기본 ko)을 `apply_locale()`로 적용한다. 테스트는 훅이 한국어로 고정한다.
-- 플레이어에게 보이는 문구는 모두 CSV로 옮겼다. 설정 화면의 언어 선택은 아직 없다 (`TODO(기획)`. 넣는다면 코드로 만든 UI가 문구를 한 번만 넣으므로 재시작 적용 또는 UI 재구성이 필요하다).
+- 플레이어에게 보이는 문구는 모두 CSV에 있다. 언어 선택은 설정 > 게임플레이에 있고, 선택 목록의 언어 이름(`GameSettings.LOCALE_NAMES`)은 번역하지 않는다.
 
 ---
 

@@ -31,7 +31,7 @@ func _ready() -> void:
 	_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_body.custom_minimum_size.x = 590
 	v.add_child(_body)
-	_button = UiKit.button(tr("UI_CLOSE"), _close)
+	_button = UiKit.button("UI_CLOSE", _close)
 	v.add_child(_button)
 	visible = false
 

@@ -143,7 +143,7 @@ func _add_stop(f: int) -> void:
 	var panel := ClickPanel.new()
 	_stop_root.add_child(panel)
 	panel.position = Vector3(_panel_pos.x, y + 1.2, _panel_pos.y)
-	panel.setup(Vector3(0.2, 0.3, 0.06), Color(1.0, 0.75, 0.2), tr("UI_ELEVATOR_CALL"))
+	panel.setup(Vector3(0.2, 0.3, 0.06), Color(1.0, 0.75, 0.2), "UI_ELEVATOR_CALL")
 	panel.clicked.connect(call_to.bind(f))
 	_call_panels[f] = panel
 
@@ -157,6 +157,11 @@ func _on_car_panel_clicked() -> void:
 ## 카 안 버튼을 누르면 갈 층
 func _car_panel_target() -> int:
 	return _stops[-2] if stop_floor == _stops[-1] else _stops[-1]
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready():
+		_refresh()   # 카 안 버튼 문구는 tr() 로 만든 글이라 언어가 바뀌면 다시 만든다
 
 
 func _refresh() -> void:

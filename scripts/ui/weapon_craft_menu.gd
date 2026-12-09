@@ -34,8 +34,8 @@ func _ready() -> void:
 	v.add_theme_constant_override("separation", 12)
 	p.add_child(v)
 
-	v.add_child(UiKit.label(tr("UI_CRAFT_TITLE"), 26, Color(1, 0.8, 0.4)))
-	v.add_child(UiKit.label(tr("UI_CRAFT_GUIDE"), 14, Color(0.7, 0.7, 0.7)))
+	v.add_child(UiKit.label("UI_CRAFT_TITLE", 26, Color(1, 0.8, 0.4)))
+	v.add_child(UiKit.label("UI_CRAFT_GUIDE", 14, Color(0.7, 0.7, 0.7)))
 	_grid = GridContainer.new()
 	_grid.columns = COLUMNS
 	_grid.add_theme_constant_override("h_separation", 12)
@@ -43,7 +43,6 @@ func _ready() -> void:
 	v.add_child(_grid)
 	for id: String in WeaponDB.ORDER:
 		var card := ItemCard.new(id, true)
-		card.set_title(WeaponDB.weapon_name(id))
 		card.set_preview_color(WeaponDB.get_weapon(id)["color"])
 		_set_card_model(card, WeaponDB.get_weapon(id))
 		card.hovered.connect(_on_card_hovered)
@@ -56,7 +55,7 @@ func _ready() -> void:
 	_res_label = UiKit.label("", 15)
 	_res_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bottom.add_child(_res_label)
-	var close_btn := UiKit.button(tr("UI_CLOSE_ESC"), close)
+	var close_btn := UiKit.button("UI_CLOSE_ESC", close)
 	close_btn.custom_minimum_size = Vector2(160, 40)
 	bottom.add_child(close_btn)
 
@@ -106,6 +105,7 @@ func refresh() -> void:
 func _update_card(id: String) -> void:
 	var card: ItemCard = _cards[id]
 	var w := WeaponDB.get_weapon(id)
+	card.set_title(WeaponDB.weapon_name(id))   # 언어가 바뀌었을 수 있어 열 때마다
 	if GameState.equipped_weapon == id:
 		card.set_action(tr("UI_CRAFT_EQUIPPED"), Callable(), true)
 	elif GameState.owns_weapon(id):

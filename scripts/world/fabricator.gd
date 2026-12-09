@@ -38,7 +38,7 @@ func _ready() -> void:
 	add_child(_box(Vector3(0.12, 0.12, 0.05), Vector3(0.5, 1.05, -BODY_SIZE.z * 0.5 - 0.01), _lamp_mat))  # 상태 램프
 
 	var label := Label3D.new()
-	label.text = tr("UI_FABRICATOR_LABEL")
+	label.text = "UI_FABRICATOR_LABEL"
 	label.font = UiKit.font()
 	label.font_size = 48
 	label.outline_size = 8
