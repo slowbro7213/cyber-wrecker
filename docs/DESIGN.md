@@ -110,7 +110,7 @@ CAMP(캠프 자유 이동) ─[1층 로비 엘리베이터 앞 진입 = 하루 �
 
 ## 6. 전투
 
-- **조준·스윙**: 화면 중앙 레이가 사거리 안의 현재 층 조각에 닿으면 빨간 원(공격 반경 투영)을 그리고 휘두르기를 시작한다 (`Player.start_swing` → `WeaponView.play_swing`). 1회 = 들어 올리기(`SWING_WINDUP_RATIO` 65%) → 내려치기(`SWING_STRIKE_RATIO` 15%) → 되돌리기, 주기 1 / `attack_speed`. 내려친 순간(`Balance.swing_impact_delay`) 그때의 조준점으로 에너지 소모·판정·피해 (사용자 결정). 조준이 빠졌거나 에너지가 없으면 헛스윙(소모·피해 없음). 초당 타격 수는 그대로이고, 첫 타 지연은 시뮬레이터의 `work_efficiency`에 포함된다.
+- **조준·스윙**: 화면 중앙 레이가 사거리 안의 현재 층 조각에 닿으면 빨간 원(공격 반경 투영)을 그리고 휘두르기를 시작한다 (`Player.start_swing` → `WeaponView.play_swing`). 1회 = 들어 올리기(`SWING_WINDUP_RATIO` 65%) → 내려치기(`SWING_STRIKE_RATIO` 15%) → 되돌리기, 주기 1 / `attack_speed`. 내려친 순간(`Balance.swing_impact_delay`) 그때의 조준점으로 에너지 소모·판정·피해 (사용자 결정). 조준이 빠졌거나 에너지가 없으면 헛스윙(소모·피해 없음). 초당 타격 수는 그대로이고, 첫 타 지연은 시뮬레이터의 `work_efficiency`에 포함된다. 바닥을 걷는 동안에는 무기가 걸음에 맞춰 들썩인다 (`WeaponBob`, 스윙과 겹쳐 적용, 연출 전용).
 - 반경 안 조각 중 카메라 쪽에서 드러난 겹에 피해를 준다. 치명타·빗맞음은 조각마다 따로 굴린다.
 - **빗맞음**: `miss_chance`(기본 10%, `Combat.roll_miss`). 빗나간 조각은 피해·약점 변화 없이 회색 "빗나감!"(`EventBus.hit_missed` → `Fx.miss_text`), 에너지는 소모. `miss_damage_ratio`(스킬)가 있으면 빗나간 조각에도 기본 피해 × 비율(최소 1, 치명타 없음, `Combat.miss_damage`, 플레이어만). 약점을 맞힌 주 타격은 확률 절반(`WEAK_SPOT_MISS_MULT`). 드론·로봇개는 별도 스탯 `drone_miss_chance`(기본 15%, `Combat.roll_drone_miss`).
 - **약점** (실력 요소, 임시 제안): 약점 없는 조각을 조준점으로 직접 때리면 `weak_spot_chance`(기본 5%) 확률로 맞은 면에 주황 약점이 생긴다 (`Combat.roll_weak_spot`). 조준점이 약점 반경 안이면 확정 치명타이고, 맞을 때마다 약점이 이동한다. 범위에 휘말린 조각·드론으로는 생기지 않는다. 처음 나타나면 HUD 안내를 한 번 띄운다 (`HintDB`, `GameState.hints_seen`).

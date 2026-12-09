@@ -124,6 +124,7 @@ func _physics_process(delta: float) -> void:
 		velocity.x = 0.0
 		velocity.z = 0.0
 	move_and_slide()
+	weapon_view.set_motion(Vector2(velocity.x, velocity.z).length() if is_on_floor() else 0.0)
 	_update_aim_clickable()
 	# 외벽을 부수고 떨어진 경우 복귀
 	if global_position.y < fall_limit_y:

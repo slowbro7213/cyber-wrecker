@@ -19,6 +19,7 @@ const STRIKE_OFFSET := Vector3(-0.04, -0.08, -0.12)
 const CANCEL_TIME := 0.15
 
 var _visual: Node3D = null
+var _bob: WeaponBob
 var _pivot: Node3D
 var _tween: Tween = null
 var _rest_position := Vector3.ZERO
@@ -26,8 +27,10 @@ var _rest_position := Vector3.ZERO
 
 func _ready() -> void:
 	_rest_position = position
+	_bob = WeaponBob.new()
+	add_child(_bob)
 	_pivot = Node3D.new()
-	add_child(_pivot)
+	_bob.add_child(_pivot)
 	refresh()
 	EventBus.progression_changed.connect(refresh)
 
@@ -61,6 +64,11 @@ func play_swing(cycle: float) -> void:
 	_tween_pose(RAISE_ANGLE, RAISE_OFFSET, windup, Tween.TRANS_SINE, Tween.EASE_IN_OUT)
 	_tween_pose(STRIKE_ANGLE, STRIKE_OFFSET, strike, Tween.TRANS_CUBIC, Tween.EASE_IN)
 	_tween_pose(0.0, Vector3.ZERO, recover, Tween.TRANS_SINE, Tween.EASE_OUT)
+
+
+## 이번 프레임의 수평 이동 속도 (m/s, 공중이면 0). 이동 중 들썩임에 쓴다.
+func set_motion(speed: float) -> void:
+	_bob.set_motion(speed)
 
 
 ## 휘두르기를 멈추고 제자리로.

@@ -6,6 +6,7 @@
 형식: `## YYYY-MM-DD` 아래에 `- [문서 §절] 무엇이 어떻게 바뀌었는지 (이유)`.
 
 ## 2026-12-09
+- [DESIGN.md §6 조준·스윙] 이동 중 무기 들썩임(`WeaponBob`)을 추가했다 (사용자 요청). 이전에는 걸어도 무기가 고정돼 있었다.
 - [DESIGN.md §9] 모닝스타에 3D 모델을 붙였다 (사용자 요청, `assets/models/weapons/morningstar.glb`). 이전에는 오함마만 모델이 있었다.
 - [DESIGN.md §4 / AGENTS.md §6.1] 한글 줄바꿈을 띄어쓰기 단위로 바꿨다 (사용자 요청). 이전에는 Godot 기본 규칙대로 음절 사이에서도 줄이 바뀌었다 (예: "위/해"). `LineBreakLanguage`가 글자 노드에 ICU 태그 `ko@lw=phrase`를 넣는다.
 - [DESIGN.md §4 / AGENTS.md §3·§6.1] UI 글꼴을 D2Coding에서 Sarasa Term K(서브셋, `tools/fonts/subset_font.py`)로 바꿨다 (리눅스 터미널 느낌의 아트 일관성, 사용자 결정). 공용 테마를 `get_window().theme` 대신 Godot 기본 테마에 합치도록 바꿨다. 이전에는 CanvasLayer에서 테마 상속이 끊겨 HUD·메뉴·팝업이 D2Coding이 아닌 Godot 기본 글꼴과 기본 스타일로 그려졌다. 글꼴의 시스템 대체를 끄고 글자 포함 검사 테스트를 추가했다.
