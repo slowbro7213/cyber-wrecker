@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="SwingStyle" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/player/swing_style.gd" id="1_swing"]
+
+[resource]
+script = ExtResource("1_swing")
+hold_rotation = Vector3(75, 0, 0)
+hold_roll = 0.0
+raise_rotation = Vector3(0, -5, -60)
+raise_offset = Vector3(0.06, 0.1, 0.05)
+strike_rotation = Vector3(0, 92, -62)
+strike_offset = Vector3(-0.22, 0.08, 0)
+follow_rotation = Vector3(0, 100, -62)
+follow_offset = Vector3(-0.24, 0.08, 0)
+follow_ratio = 0.2
