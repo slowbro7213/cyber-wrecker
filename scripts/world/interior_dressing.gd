@@ -22,7 +22,7 @@ static func dress_wall_piece(piece: Destructible, entry: Dictionary) -> void:
 		var names := InteriorModelDB.opening_models(entry["span"], along)
 		if not names.is_empty():
 			var facing: float = sides[0] if not sides.is_empty() else 1.0
-			var xf := Transform3D(_basis(on_x, facing), Vector3(0.0, -h * 0.5, 0.0))
+			var xf := Transform3D(facing_basis(on_x, facing), Vector3(0.0, -h * 0.5, 0.0))
 			piece.use_model(mesh(names[0]), xf, damaged_swaps())
 			for i in range(1, names.size()):
 				piece.add_decor(mesh(names[i]), xf)
@@ -38,7 +38,7 @@ static func dress_wall_piece(piece: Destructible, entry: Dictionary) -> void:
 			var ceiling_local := Balance.CEILING_HEIGHT - (float(entry["y0"]) + float(entry["y1"])) * 0.5
 			var pos := Vector3(0.0, ceiling_local, 0.0) + normal * side * half
 			piece.add_decor(mesh(InteriorModelDB.CROWN_MOLDING),
-				Transform3D(_basis(on_x, side) * stretch, pos))
+				Transform3D(facing_basis(on_x, side) * stretch, pos))
 
 
 ## 벽의 어느 쪽이 세대 안(실내)인지. +1 = 벽 법선(+z 또는 +x) 쪽, -1 = 반대쪽. 외벽이면 한쪽만 나온다.
@@ -85,7 +85,7 @@ static func damaged_swaps() -> Dictionary:
 	return _swaps
 
 
-## 메쉬 +X 를 벽 방향, +Z(실내 쪽)를 side 방향으로 돌리는 회전
-static func _basis(on_x: bool, side: float) -> Basis:
+## 메쉬 +X 를 벽 방향, +Z(실내 쪽)를 side 방향으로 돌리는 회전 (FacadeShell 도 쓴다)
+static func facing_basis(on_x: bool, side: float) -> Basis:
 	var angle := (0.0 if side > 0.0 else PI) if on_x else side * PI * 0.5
 	return Basis(Vector3.UP, angle)

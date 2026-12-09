@@ -9,9 +9,9 @@ Godot 4.7 / GDScript / Forward+ (D3D12). 모든 씬 노드는 코드로 조립�
 autoload/         EventBus(전역 시그널 허브), GameState(영속 상태 + 규칙 + 저장/로드)
 scripts/core/     순수 로직: Balance(모든 수치), StatBlock, Combat(피해/드랍), Overclock, LeftoverReveal, Layers, GameSettings
 scripts/data/     *_db.gd 정적 데이터: 무기, 스킬트리, 영감 카드, 청구 품목, 기록물, 부관 대사, 힌트, 엔딩 판정,
-                  동 평면(BuildingPlanDB), 세대 평면(UnitPlanDB), 조각 키트 메쉬(InteriorModelDB)
+                  동 평면(BuildingPlanDB), 세대 평면(UnitPlanDB), 조각 키트 메쉬(InteriorModelDB), 외관(FacadeDB)
 scripts/world/    Building(조각 생성·층 진행), BuildingCore(계단홀·계단·엘리베이터), Destructible(조각·겹),
-                  표면·꾸미기, 자원, 캠프(부관·제조기), 조명, 연출
+                  표면·꾸미기, 외피 외관(FacadeShell·FacadeLayout), 자원, 캠프(부관·제조기), 조명, 연출
 scripts/player/   Player(이동/시점/상호작용) + 컴포넌트(공격, 드론, 오버클럭, 로봇개, 1인칭 무기)
 scripts/ui/       HUD, 캠프·제조 메뉴, 스킬트리, 팝업(상태·결과·카드·일시정지·설정), UiKit, LineBreakLanguage(한글 줄바꿈)
 scripts/main.gd   하루 사이클 상태 머신 + 씬 조립
@@ -82,13 +82,19 @@ CAMP(캠프 자유 이동) ─[1층 로비 엘리베이터 앞 진입 = 하루 �
   | 세대 안 칸막이벽 (`INTERIOR_WALL_LAYERS` 2) | 양쪽 | 각 겹의 실내면 내장, 맞붙은 면 골조 |
   | 문·창 | 1겹 | 키트 메쉬 |
   - 벽 종류는 중심선 양옆이 세대 안인지로 판정한다 (`Building._classify_wall`). 표면 표는 `Building.WALL_SKINS`/`CEILING_SKINS`, 머티리얼은 `SurfaceMaterials`(interior_surface 셰이더의 face 세트로 한 방향 면만 마감).
-  - 겹 밖 구조 표면: 코어 홀 벽 = 민트 도장 + 징두리(건물 바깥 면만 외벽 마감), 홀 슬래브·계단 = 테라조 + 천장재, 아래층 외피 = 외벽 마감, 승강장 문·카 바닥 = 도장 강판. 클릭 버튼과 캠프는 단색.
+  - 겹 밖 구조 표면: 코어 홀 벽 = 민트 도장 + 징두리(건물 바깥 면만 외벽 마감), 홀 슬래브·계단 = 테라조 + 천장재, 아래층 외피 = 외관(아래 "외관"), 승강장 문·카 바닥 = 도장 강판. 클릭 버튼과 캠프는 단색.
   - 외벽·코어에 닿는 벽의 맨 윗줄 조각은 위층 바닥(`FLOOR_HEIGHT`)까지 올린다. 슬래브가 벽 중심선까지만 덮어서, 이렇게 해야 천장 겹을 깨도 외벽 위로 하늘이 보이지 않는다. 칸막이벽은 `CEILING_HEIGHT`까지.
   - 밸런스는 자리 단위로 유지한다 (사용자 결정): 겹 HP(`Balance.layer_hp`, 10 → 4/3/3, 5 → 5/5), 철거량·자원 × 1/겹 수(`Destructible.share`). 범위 타격은 **보는 쪽에서 드러난 겹에만** 들어가고 (사용자 결정, `query_pieces`의 `viewpoint`), 겹을 깨고 남은 피해는 바로 뒤 겹으로 넘어간다 (이월이 없으면 피해가 큰 후반 무기가 한 타에 한 겹만 깨서 진행이 몇 배 느려진다).
 - **조각 꾸미기**(`InteriorDressing`, 메쉬 정의 `InteriorModelDB`): 벽 조각의 자식으로 interior 키트 메쉬를 붙이고, **조각이 파괴되면 같이 사라진다.** 충돌·조준 판정은 상자 그대로다.
   - 문·창 조각은 상자 대신 메쉬로 그리고(`Destructible.use_model`) 문틀은 장식(`add_decor`)이다. 폭은 조각 폭이고(긴 개구부는 조각 2개), 실내 쪽(`BuildingPlanDB.unit_at`)을 향한다.
   - 손상(HP 절반 이하) 때는 표면 재질만 바꾼다 (`InteriorModelDB.DAMAGED_SWAPS`).
   - 천장 몰딩: 맨 윗줄 벽 조각의 내장 마감 겹, 실내 쪽 면마다 한 번 (`InteriorDressing.finish_sides`).
+- **외관**(`FacadeDB` 데이터, `FacadeLayout` 배치 계산, `FacadeShell` 그리기, apartment 키트): 사용자 결정으로 외피 층에만 키트를 쓴다. 작업층 외벽은 조각 그대로이고 색 띠만 같다.
+  - 색 띠: 외벽 조각마다 조각 중심으로 고른다 (`FacadeDB.band_for`, `wall_layout` 항목의 `band`). 세대·면별 색(A 크림, B 회색, 옆면 밝은 회색), 거실 전창 둘레 강조 띠(갈색), 코어 바깥 면은 진갈색(`CORE_BAND`, `BuildingCore`). 띠 경계 = 조각 경계라 작업층과 외피가 이어진다. 색은 `SurfaceMaterials`의 `band`(키트 `MAT_Panel_*` 색)로 입힌다.
+  - 외피(`FacadeShell.rebuild`, 외피를 낮출 때마다): 외벽 바깥 겹 조각 자리마다 바깥 면을 그리고(층 종류별 메쉬 1개를 MultiMesh로), 창 조각 자리에는 작업층과 같은 내피 키트 창 메쉬를 놓는다. 창 너머는 어두운 상자, 볼록 모서리는 두께 절반 기둥으로 메운다.
+  - 저층부(`STONE_FLOORS` = 2): 1층·2층은 석재(1층 화강석 걸레받이), 코어 바깥 면도 석재로 덮는다. 2층 위에 석재 코니스(외곽선 변마다 늘여 놓음 + 모서리 모듈). 상가는 없다 (사용자 결정: 주거 로비).
+  - 공동현관: 1층 코어 로비문 앞에 키트 포털(문 없음, 안쪽 폭이 로비문보다 넓다). 포털 기둥만 충돌이 있다. 로비 간판(Label3D)은 포털 위.
+  - 외피 층이 조각 층이 되면(내려감) 그 층의 외관은 조각으로 바뀐다. 1·2층 석재와 포털은 그 층들이 외피일 때만 보인다.
 - **철거 완료**: 현재 층(2세대 합계)의 조각을 **모두** 부숴야 한다 (`FLOOR_CLEAR_RATIO` 1.0, 사용자 결정). **현재 층 조각만** 공격할 수 있다.
 - **아래층으로는 직접 내려간다** (사용자 결정). 마지막 층이 아니면:
   1. `GameState.mark_floor_cleared()`(`floor_clear_pending`, 저장됨)로 기다림 상태. `current_floor`는 그대로라 공격 대상이 없다. HUD 중상단 "철거 완료, 아래층으로 이동하세요"(`Hud.FLOOR_CLEARED_TEXT`), 남은 잔해 안내는 끈다.
@@ -100,7 +106,7 @@ CAMP(캠프 자유 이동) ─[1층 로비 엘리베이터 앞 진입 = 하루 �
 - **남은 잔해 안내**: 현재 층의 `LEFTOVER_REVEAL_RATIO`(90%) 이상을 부순 뒤 `LEFTOVER_REVEAL_DELAY`(작업 시간 5초)가 지나면 남은 조각을 하이라이트(`Destructible.set_highlighted`, `leftover_highlight.gdshader`, 깊이 검사 없음)하고 HUD에 "남은 잔해까지 마무리하세요!". 규칙 `LeftoverReveal`, 표시 `LeftoverGuide`. 층이 바뀌거나 하루가 끝나면 끄고 다시 센다 (`EventBus.leftover_reveal_changed`). **레이더 드론**(`radar_drone` 스탯)이 있으면 대기 없이 안내한다 (어깨 위 표시용, 때리지 않는다).
 - **저장**: `current_floor` + 현재 층의 `destroyed_ids` (+ `floor_clear_pending`). 윗층은 생성하지 않는다.
   - 마이그레이션 (`SAVE_VERSION`, `GameState.from_dict`): v1→v2 파괴 기록만 버림, v2→v3 6층 → 35층(철거한 층 수 유지, 층 번호·조각 id 이동), v3→v4 1세대 → 2세대(파괴 기록만 버림), v4→v5 겹 구조(부서진 조각 id마다 `_0`~`_2`를 붙여 모든 겹을 부서진 것으로).
-- **층 스트리밍**: 조각은 현재 층과 바로 아래층(발밑 슬래브)만 만든다(`Building.LIVE_FLOORS` = 2, 층당 858조각). 그 아래는 세대마다 외피 상자(`_shell`)이고 코어는 1층까지 비어 있다. 한 층을 한 프레임에 만들면 수십 ms 멈칫해서, 새 아래층은 `STREAM_BUDGET_MSEC`씩 여러 프레임에 나눠 만들고(`_stream_step`, `is_streaming()`), 다 만든 뒤에 외피를 한 층 낮춘다(`_on_floors_ready`). 처음 생성(`build`, 로드 포함)은 두 층을 바로 만든다. 철거한 층은 `_alive`·`_totals`에서도 지운다. 기록물은 그 층을 만들 때 배치한다.
+- **층 스트리밍**: 조각은 현재 층과 바로 아래층(발밑 슬래브)만 만든다(`Building.LIVE_FLOORS` = 2, 층당 858조각). 그 아래는 세대마다 외피 충돌 상자(`_shell`) + 외관(`FacadeShell`)이고 코어는 1층까지 비어 있다. 한 층을 한 프레임에 만들면 수십 ms 멈칫해서, 새 아래층은 `STREAM_BUDGET_MSEC`씩 여러 프레임에 나눠 만들고(`_stream_step`, `is_streaming()`), 다 만든 뒤에 외피를 한 층 낮춘다(`_on_floors_ready`). 처음 생성(`build`, 로드 포함)은 두 층을 바로 만든다. 철거한 층은 `_alive`·`_totals`에서도 지운다. 기록물은 그 층을 만들 때 배치한다.
 
 ## 6. 전투
 

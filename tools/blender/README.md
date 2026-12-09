@@ -22,18 +22,18 @@
 - `godot_import.py`: Godot 헤드리스 가져오기 뒤에 돌려서 `.import`를 고친다 (AGENTS.md §9.3)
 
 ## 3. apartment 키트 (`apartment_kit/`)
-- 참조: 2020년대 국내 고층 아파트 외관. 수직 색 띠 패널 + 가로 줄눈, 짙은 알루미늄 창, 저층부 라임스톤 석재와 상가, 옥상 크라운.
-- 모듈 21개 (`apartment_kit.glb`, 합계 약 1.1k 삼각형):
-  - 일반층(2층~) `SM_Apt_Facade_*`: `Wall_2p8m`, `Wall_1p4m`, `WindowLarge`, `WindowDouble`, `WindowSmall`, `WindowSmallVent`, `Vent`, `Corner`, `Pilaster`(색 띠 경계의 수직 리브)
-  - 로비(1층) `SM_Apt_Lobby_*`: `Wall`(석재 + 화강석 걸레받이), `Storefront`(상가 유리 + 간판 띠), `Entrance`(유리문 + 캐노피), `Column`(필로티), `Corner`, `Cornice`·`Cornice_Corner`(로비 위 석재 띠, 2층 바닥에 놓는다)
+- 참조: 2020년대 국내 고층 아파트 외관. 수직 색 띠 패널 + 가로 줄눈과 띠 사이 어두운 줄눈, 짙은 알루미늄 창, 창 열을 감싼 밝은 프레임, 세로로 쌓인 실외기실 루버, 2개 층(로비 + 그 위층) 라임스톤 석재 포디움과 상가, 짙은 금속 포털의 공동현관, 옥상 크라운.
+- 층 구성: 로비(1층) → 포디움(2층, 석재) → 코니스(포디움 위, 3층 바닥) → 일반층 패널 → 옥상. 로비 위층은 패널이 아니라 석재이고 개구부가 깊다.
+- 모듈 31개 (`apartment_kit.glb`, 합계 약 1.9k 삼각형):
+  - 일반층 `SM_Apt_Facade_*`: `Wall_2p8m`, `Wall_1p4m`, `WindowLarge`, `WindowDouble`, `WindowSmall`, `WindowSmallVent`, `Vent`, `WindowBay`(흰 프레임 날개벽 + 창대 띠, 층마다 쌓으면 세로 줄이 이어진다), `ACLouver`(실외기실 루버, 층마다 쌓으면 어두운 세로 띠), `Corner`, `Pilaster`(색 띠 경계의 수직 리브), `BandJoint`(색 띠 경계의 어두운 줄눈, 모듈 경계선에 놓는다)
+  - 포디움(로비 위층) `SM_Apt_Podium_*`: `Wall`(석재 + 아래 그림자 줄눈), `Window`(깊은 창 + 석재 창대), `Terrace`(1.2m 돌출 석재 틀 + 유리 난간 + 전면 유리, 소핏 조명), `Overhang`(1.4m 캔틸레버 석재 박스, 어두운 하부 소핏 + 조명)
+  - 로비(1층) `SM_Apt_Lobby_*`: `Wall`(석재 + 화강석 걸레받이), `Storefront`(상가 유리 + 간판 띠), `Entrance`(유리문 + 캐노피), `EntrancePortal`(공동현관: 1.2m 돌출 짙은 금속 포털, 슬랫 띠 + 빈 간판 판, 소핏 조명, 인터폰. 문 없음, 안쪽 폭 2.54m·높이 2.7m로 코어 로비문(2.52m × `DOOR_HEIGHT`)보다 크다), `PortalDoors_2p54m`(포털 안 미닫이 유리문 + 옆창, 미리보기용), `Louver`(석재 벽의 주차장·기계실 급기 루버), `Column`(필로티), `Corner`(포디움 모서리에도 쓴다), `Cornice`·`Cornice_Corner`(석재 띠, 포디움 위에 놓는다)
   - 옥상 `SM_Apt_Roof_*`: `Parapet`·`Parapet_Corner`, `Crown`·`Crown_Corner`(옥상 크라운 프레임), `MachineRoom`(승강기 기계실)
-- 재질 9종: `MAT_Panel_{Cream,Gray,Brown,DarkBrown}`, `MAT_Stone_{Limestone,Granite}`, `MAT_Concrete_Raw`, `MAT_Metal_Frame`, `MAT_Glass_Window`
+- 재질 15종: 띠 색 `MAT_Panel_{Cream,LightGray,Gray,Brown,DarkBrown}`(배치마다 바꾸는 색), 고정 색 `MAT_Trim_White`(창 프레임), `MAT_Stone_{Limestone,Granite}`, `MAT_Concrete_Raw`, `MAT_Metal_Frame`, `MAT_Metal_Dark`(포털·루버·소핏·줄눈), `MAT_Glass_Window`, `MAT_Glass_Rail`(반투명), `MAT_Sign_Blank`(글자 없는 간판 판), `MAT_Light_Downlight`(발광)
+  - 간판 판에는 글자가 없다. 동 번호·단지명 표기는 정해지지 않았다 (실존 단지명·브랜드는 쓰지 않는다).
 - 텍스처 3세트: `PanelSiding`(2.8 × 3.075m, 줄눈이 모듈 경계·층 경계와 맞는다), `Limestone`(같은 크기, 6단 반장 엇쌓기), `Concrete`(3 × 3m, 거푸집 줄눈과 폼타이 구멍). `texgen.py`가 numpy로 만들며 주기 노이즈라 이음매가 없다.
-- 다시 빌드: `blender --background --factory-startup --python tools/blender/apartment_kit/build_kit.py -- [--preview <png>] [--skip-textures] [--size 2048]`
-- **게임 연동은 아직 없다.** `Building`은 여전히 상자 조각과 외피를 코드로 만든다. 연동하려면 정해야 할 것이 있다:
-  - 외벽 조각에 모듈을 씌울지, 외피(`_shell`)만 모듈로 바꿀지
-  - 평면의 개구부 위치를 창 모듈과 맞출지
-  - 조각이 부서질 때 해당 외피 모듈을 같이 지울지
+- 다시 빌드: `blender --background --factory-startup --python tools/blender/apartment_kit/build_kit.py -- [--preview <png>] [--skip-textures] [--size 2048]`. `--preview`는 거리 전경(`<png>`)과 로비·포디움 근경(`<png 이름>_podium.png`) 두 장을 렌더한다.
+- 게임 연동: 외피 층(작업층 아래)만 ([DESIGN.md](../../docs/DESIGN.md) §5 "외관"). 평면 외벽 길이가 모듈 폭(2.8m)의 배수가 아니라서 외벽 면은 `FacadeShell`이 조각 자리마다 그리고 키트의 띠 색 재질·석재 재질·텍스처를 쓴다. 메쉬로 쓰는 모듈은 `Lobby_Cornice`·`Cornice_Corner`(길이에 맞춰 늘임), `Facade_BandJoint`, `Lobby_EntrancePortal`뿐이다. 창은 평면 개구부에 맞춰 interior 키트 창을 쓴다. 나머지 모듈(창 모듈, 테라스, 캔틸레버, 루버, 옥상 등)은 미리보기·이후 작업용이다.
 
 ## 4. interior 키트 (`interior_kit/`)
 - 참조: 낡은 국내 복도식·계단식 아파트의 공용부와 세대 내부. 위는 흰색·연한 청색, 아래는 회색으로 칠한 2단 벽(징두리 띠 + 걸레받이), 벗겨진 페인트, 텍스(흡음) 천장판, 테라조 계단참, 철문, 노출 배관·전선관, 방범 창살.

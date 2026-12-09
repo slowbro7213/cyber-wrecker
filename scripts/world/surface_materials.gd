@@ -26,8 +26,9 @@ const UNIT_SLAB := MAT_DIR + "interior/MAT_Int_Slab_Unit.tres"
 ## 계단홀(코어) 벽·바닥
 const CORE_WALL := MAT_DIR + "interior/MAT_Int_Wall_PlasterMint.tres"
 const CORE_SLAB := MAT_DIR + "interior/MAT_Int_Floor_Terrazzo.tres"
-## 외벽 마감 (외관 키트 ORM 머티리얼의 텍스처를 face 세트로 쓴다)
+## 외벽 마감 (외관 키트 ORM 머티리얼의 텍스처를 face 세트로 쓴다). 색은 띠 재질(band)의 albedo_color
 const FACADE := MAT_DIR + "apartment/MAT_Panel_Cream.tres"
+const FACADE_DIR := MAT_DIR + "apartment/"
 ## 외벽 텍스처 한 장의 월드 크기 (외관 키트 모듈 폭 × 층고, tools/blender/apartment_kit/texgen.py)
 const FACADE_TILE := Vector2(2.8, 3.075)
 
@@ -40,14 +41,15 @@ var _cache := {}
 
 
 ## skin 머티리얼. face_dir 는 facade/finish 의 마감 면이 향하는 월드 방향 (그 외 skin 은 무시).
-func get_material(skin: String, face_dir: Vector3, damaged: bool) -> Material:
-	var key := "%s|%s|%s" % [skin, str(face_dir), str(damaged)]
+## band 는 외벽 마감(facade, facade_all, core_facade)의 색 띠 재질 이름 (FacadeDB, 빈 값 = FACADE 색).
+func get_material(skin: String, face_dir: Vector3, damaged: bool, band: String = "") -> Material:
+	var key := "%s|%s|%s|%s" % [skin, str(face_dir), str(damaged), band]
 	if not _cache.has(key):
-		_cache[key] = _build(skin, face_dir, damaged)
+		_cache[key] = _build(skin, face_dir, damaged, band)
 	return _cache[key]
 
 
-func _build(skin: String, face_dir: Vector3, damaged: bool) -> Material:
+func _build(skin: String, face_dir: Vector3, damaged: bool, band: String) -> Material:
 	match skin:
 		"bare_wall":
 			return _load(BARE_WALL, damaged)
@@ -55,18 +57,18 @@ func _build(skin: String, face_dir: Vector3, damaged: bool) -> Material:
 			return _load(BARE_SLAB, damaged)
 		"facade":
 			var m := _dup(BARE_WALL, damaged)
-			_set_facade(m, "face")
+			_set_facade(m, "face", band)
 			_enable_face(m, face_dir)
 			return m
 		"facade_all":
 			var m := _dup(BARE_WALL, damaged)
-			_set_facade(m, "side")
+			_set_facade(m, "side", band)
 			return m
 		"core_wall":
 			return load(CORE_WALL) as ShaderMaterial
 		"core_facade":
 			var m := (load(CORE_WALL) as ShaderMaterial).duplicate() as ShaderMaterial
-			_set_facade(m, "face")
+			_set_facade(m, "face", band)
 			_enable_face(m, face_dir)
 			m.set_shader_parameter("trim_on_face", false)   # 징두리·걸레받이는 홀 쪽(도장)에
 			return m
@@ -109,13 +111,16 @@ static func _copy_set(dst: ShaderMaterial, src: ShaderMaterial, from_set: String
 			dst.set_shader_parameter("%s_%s" % [to_set, p], v)
 
 
-## 외벽 마감 텍스처를 to_set 세트(side 또는 face)에 넣는다
-static func _set_facade(m: ShaderMaterial, to_set: String) -> void:
+## 외벽 마감 텍스처를 to_set 세트(side 또는 face)에 넣는다. 색은 band 재질(없으면 FACADE)의 albedo_color
+static func _set_facade(m: ShaderMaterial, to_set: String, band: String = "") -> void:
 	var src := load(FACADE) as BaseMaterial3D
 	m.set_shader_parameter(to_set + "_albedo", src.albedo_texture)
 	m.set_shader_parameter(to_set + "_normal", src.normal_texture)
 	m.set_shader_parameter(to_set + "_orm", (src as ORMMaterial3D).orm_texture if src is ORMMaterial3D else null)
-	m.set_shader_parameter(to_set + "_tint", src.albedo_color)
+	var tint := src.albedo_color
+	if not band.is_empty():
+		tint = (load(FACADE_DIR + band + ".tres") as BaseMaterial3D).albedo_color
+	m.set_shader_parameter(to_set + "_tint", tint)
 	m.set_shader_parameter(to_set + "_tile", FACADE_TILE)
 
 

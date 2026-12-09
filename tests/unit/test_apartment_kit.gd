@@ -7,8 +7,9 @@ const KIT_PATH := "res://assets/models/apartment/apartment_kit.glb"
 const MATERIAL_DIR := "res://assets/materials/apartment/"
 const EPS := 0.011
 ## 한 층 높이, 모듈 폭(2.8m)을 쓰는 모듈 (이름 접두사)
-const FLOOR_TALL := ["SM_Apt_Facade_", "SM_Apt_Lobby_Wall", "SM_Apt_Lobby_Storefront",
-	"SM_Apt_Lobby_Entrance", "SM_Apt_Lobby_Column", "SM_Apt_Lobby_Corner"]
+const FLOOR_TALL := ["SM_Apt_Facade_", "SM_Apt_Podium_", "SM_Apt_Lobby_Wall",
+	"SM_Apt_Lobby_Storefront", "SM_Apt_Lobby_Entrance", "SM_Apt_Lobby_Louver",
+	"SM_Apt_Lobby_Column", "SM_Apt_Lobby_Corner"]
 
 var _meshes: Dictionary = {}
 
@@ -23,8 +24,12 @@ func before_all() -> void:
 	root.free()
 
 
-func test_kit_has_lobby_typical_and_roof_modules() -> void:
+func test_kit_has_lobby_podium_typical_and_roof_modules() -> void:
 	for name: String in ["SM_Apt_Facade_Wall_2p8m", "SM_Apt_Facade_WindowLarge_2p8m",
+			"SM_Apt_Facade_WindowBay_2p8m", "SM_Apt_Facade_ACLouver_2p8m",
+			"SM_Apt_Facade_BandJoint", "SM_Apt_Podium_Wall_2p8m", "SM_Apt_Podium_Window_2p8m",
+			"SM_Apt_Podium_Terrace_2p8m", "SM_Apt_Podium_Overhang_2p8m",
+			"SM_Apt_Lobby_EntrancePortal_2p8m", "SM_Apt_Lobby_Louver_2p8m",
 			"SM_Apt_Facade_Corner", "SM_Apt_Lobby_Wall_2p8m", "SM_Apt_Lobby_Entrance_2p8m",
 			"SM_Apt_Lobby_Cornice_2p8m", "SM_Apt_Roof_Parapet_2p8m", "SM_Apt_Roof_Crown_2p8m"]:
 		assert_true(_meshes.has(name), "모듈 %s" % name)
