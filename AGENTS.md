@@ -81,7 +81,7 @@ autoload/      EventBus(시그널 허브), GameState(영속 상태·규칙·저�
 scripts/core/  Balance(수치), StatBlock(스탯 계산), Combat(피해/드랍), Overclock(오버클럭 발동 규칙), LeftoverReveal(남은 잔해 안내 규칙)  ← 순수 로직, 노드 비의존
 scripts/data/  *DB — 정적 데이터 정의 (무기/스킬/카드/상점/기록물/대사/힌트/엔딩/동 평면 BuildingPlanDB/세대 평면 UnitPlanDB/조각 키트 메쉬 InteriorModelDB)
 scripts/world/ Building, BuildingCore, Elevator, LightingRig, ClickPanel, StaticGeo, Destructible, SurfaceMaterials, InteriorDressing, Pickup, LoreItem, Fx, AdjutantNpc, Fabricator, LeftoverGuide
-scripts/player/Player, AttackController, DroneController, OverclockController, RobotDog
+scripts/player/Player, AttackController, DroneController, OverclockController, RobotDog, WeaponView(1인칭 무기 표시, WeaponDB `model`)
 scripts/ui/    Hud, Crosshair, CampMenu, StatusPopup, ItemCard, SkillTreeView, SkillTreeGraph, SkillTooltip, WeaponCraftMenu, DayReportPopup, CardPicker, TextPopup, UiKit
 scripts/main.gd 하루 사이클 상태 머신 + 씬 조립
 tests/         GUT 테스트 — unit/(순수 로직), integration/(하루 사이클 흐름), hooks/(세이브·설정 경로 격리)
@@ -363,6 +363,7 @@ G="C:/Program Files/Godot/Godot.exe"
 | `assets/materials/<세트>/MAT_*.tres` | Godot 재질. 텍스처가 있으면 `ORMMaterial3D`, 없으면 `StandardMaterial3D`, 월드 투영 표면은 `ShaderMaterial` |
 | `assets/shader/*.gdshader` | 세트가 공유하는 셰이더 (예: `interior_surface.gdshader`) |
 | `tools/blender/<세트>/` | 빌드 스크립트 (개발 도구, 내보내기 대상에서 제외) |
+| `assets/models/weapons/<무기 id>.glb` | 1인칭 무기 모델 (Blender에서 따로 만든 원본을 복사, 텍스처 내장). `WeaponDB`의 `model`/`model_scale`로 연결하고, 축 규약은 `WeaponView` 주석 |
 
 - 이름은 `.claude/skills/references/naming-conventions.md`를 따른다: 메쉬 `SM_`, 재질 `MAT_`, 텍스처 `T_`, Blender 컬렉션 `COL_`, 카메라 `CAM_`, 조명 `LGT_`. 미리보기 전용 오브젝트는 `PRV_`이고 내보내지 않는다.
 

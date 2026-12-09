@@ -14,7 +14,7 @@ var camera: Camera3D
 var attack: AttackController
 var drones: DroneController
 var overclock: OverclockController
-var weapon_view: MeshInstance3D
+var weapon_view: WeaponView
 var headlamp: SpotLight3D
 
 var controls_enabled := false
@@ -56,10 +56,9 @@ func _ready() -> void:
 	headlamp.visible = false
 	camera.add_child(headlamp)
 
-	weapon_view = MeshInstance3D.new()
+	weapon_view = WeaponView.new()
 	camera.add_child(weapon_view)
 	weapon_view.position = Vector3(0.38, -0.32, -0.55)
-	_refresh_weapon_view()
 
 	attack = AttackController.new()
 	add_child(attack)
@@ -72,8 +71,6 @@ func _ready() -> void:
 	drones = DroneController.new()
 	add_child(drones)
 	drones.setup(self)
-
-	EventBus.progression_changed.connect(_refresh_weapon_view)
 
 
 func set_active(active: bool, is_working: bool) -> void:
@@ -150,10 +147,7 @@ func add_shake(amount: float) -> void:
 
 
 func play_swing(crit: bool) -> void:
-	var tw := create_tween()
-	weapon_view.rotation = Vector3.ZERO
-	tw.tween_property(weapon_view, "rotation:x", deg_to_rad(-70), 0.05)
-	tw.tween_property(weapon_view, "rotation:x", 0.0, 0.12)
+	weapon_view.play_swing()
 	add_shake(0.5 if crit else 0.2)
 
 
@@ -192,14 +186,3 @@ func _update_aim_clickable() -> void:
 	if col is CollisionObject3D and ((col as CollisionObject3D).collision_layer & Layers.CLICKABLE) != 0 and col.has_method("click"):
 		aim_clickable = col
 
-
-func _refresh_weapon_view() -> void:
-	var w := WeaponDB.get_weapon(GameState.equipped_weapon)
-	var tier := int(w["tier"])
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(0.1 + tier * 0.03, 0.12 + tier * 0.03, 0.5 + tier * 0.08)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = w["color"]
-	mat.metallic = 0.6
-	mesh.material = mat
-	weapon_view.mesh = mesh

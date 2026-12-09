@@ -14,6 +14,16 @@ func test_weapon_resources_valid() -> void:
 	assert_eq(bad, [], "무기 채취/비용 자원 유효")
 
 
+func test_weapon_models_load() -> void:
+	var bad: Array = []
+	for id in WeaponDB.WEAPONS:
+		var path: String = WeaponDB.WEAPONS[id].get("model", "")
+		if path != "" and not (load(path) is PackedScene):
+			bad.append("%s.model %s" % [id, path])
+	assert_eq(bad, [], "무기 모델 경로가 씬으로 로드됨")
+	assert_true(WeaponDB.get_weapon(WeaponDB.DEFAULT_WEAPON).has("model"), "기본 무기(오함마)는 모델이 있음")
+
+
 func test_modifier_stat_keys_registered() -> void:
 	var all_mods: Array = []
 	for id in WeaponDB.WEAPONS:
