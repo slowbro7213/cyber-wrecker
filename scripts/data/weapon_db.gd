@@ -57,6 +57,8 @@ const WEAPONS := {
 		},
 		"harvest": ["aggregate", "rebar"],
 		"color": Color(0.85, 0.6, 0.1),
+		"model": "res://assets/models/weapons/hammer_drill.glb",
+		"model_scale": 0.6,
 	},
 	"massive_breaker": {
 		"tier": 3,
