@@ -1,32 +1,20 @@
 class_name SkillTreeGraph
 extends Control
 ## 스킬트리 노드 그래프 (캠프 메뉴 스킬트리 탭). Level 1 루트가 맨 아래, 위로 갈수록 레벨이 올라간다 (아래에서 위로 읽는다).
-## - 노드는 모서리가 둥근 네모 버튼(글자 없음, 스킬명은 설명창에만). 상태(습득/습득 가능/경험치 부족/잠김)는 색으로 구분한다.
-##   TODO(기획): 노드 안에 스킬 아이콘 표시 (아이콘 리소스 미정).
+## - ASCII 상태 기호를 사용하고 스킬명은 설명창에 표시한다.
 ## - 선행 → 노드는 꺾은선으로 잇는다. 선행이 여러 개면 선도 여러 개다. 노드는 첫 선행(parents[0]) 위에 배치하고,
 ##   두 레벨 이상 아래의 선행에서 오는 선은 열 사이 빈 통로로 돌아 올라간다. 마우스를 올리면 SkillTooltip 에 설명·효과·비용을 띄운다.
 ## - 데이터는 SkillTreeDB, 상태 변경은 GameState API(buy_skill)만 쓴다.
 ## - 스킬이 없는 레벨(~ SkillTreeDB.MAX_LEVEL)은 잠긴 빈 칸("미정")으로 그린다.
 
-const NODE_SIZE := Vector2(72, 72)   # 정사각형 (추후 아이콘)
+const NODE_SIZE := Vector2(72, 72)
 const COL_W := 104.0
 const ROW_H := 112.0
 const LABEL_W := 76.0
 const TOP := 12.0
-const CORNER := 12
-const PADDING := 8
-
-const C_OWNED := [Color(0.14, 0.32, 0.2), Color(0.45, 0.9, 0.55), Color(0.85, 1.0, 0.88)]
-const C_BUYABLE := [Color(0.27, 0.23, 0.07), Color(1.0, 0.85, 0.3), Color(1.0, 0.95, 0.8)]
-const C_POOR := [Color(0.12, 0.14, 0.18), Color(0.5, 0.56, 0.66), Color(0.8, 0.83, 0.88)]
-const C_LOCKED := [Color(0.08, 0.08, 0.09), Color(0.26, 0.26, 0.29), Color(0.45, 0.45, 0.48)]
-const EDGE_ON := Color(0.45, 0.9, 0.55)
-const EDGE_OPEN := Color(0.75, 0.75, 0.72)
-const EDGE_OFF := Color(0.3, 0.3, 0.33)
-## 마우스를 올린 노드의 선행 노드 강조: 배경을 살짝 밝히고 테두리를 흰색 쪽으로 당긴다. 이어지는 선도 살짝 밝힌다.
-const PARENT_BG_LIGHTEN := 0.15
-const PARENT_BORDER_TO_WHITE := 0.55
-const PARENT_EDGE_LIGHTEN := 0.35
+const EDGE_FONT_SIZE := 20
+const EDGE_OFF := Color(0.52, 0.52, 0.52)
+const LOCKED := Color(0.68, 0.68, 0.68)
 
 ## true 면 노드 클릭(습득)을 무시한다. 보기 창(SkillTreeView)이 드래그를 끝낸 놓기에서 잠깐 켠다.
 var press_blocked := false
@@ -45,13 +33,13 @@ func _ready() -> void:
 	var cols := columns()
 	custom_minimum_size = Vector2(LABEL_W + cols * COL_W, TOP * 2.0 + SkillTreeDB.MAX_LEVEL * ROW_H - (ROW_H - NODE_SIZE.y))
 	for lv in range(1, SkillTreeDB.MAX_LEVEL + 1):
-		var l := UiKit.label("Level %d" % lv, 17)
+		var l := UiKit.label(tr("UI_SKILL_LEVEL") % lv, 17)
 		l.position = Vector2(4, _row_y(lv - 1) + NODE_SIZE.y * 0.5 - 12.0)
 		add_child(l)
 		_level_labels.append(l)
 	for node in SkillTreeDB.all_nodes():
 		var id: String = node["id"]
-		var b := _make_button(_node_rect(_slots[id]))   # 글자 없음: 이름은 설명창에만 (노드는 추후 아이콘)
+		var b := _make_button(_node_rect(_slots[id]))
 		b.pressed.connect(_on_node_pressed.bind(id))
 		b.mouse_entered.connect(_on_node_hovered.bind(id))
 		b.mouse_exited.connect(_on_node_unhovered.bind(id))
@@ -69,15 +57,37 @@ func _draw() -> void:
 	for node in SkillTreeDB.all_nodes():
 		var id: String = node["id"]
 		for parent: String in SkillTreeDB.parents_of(id):
-			var col := EDGE_OFF
+			var color := EDGE_OFF
 			if GameState.has_skill(id):
-				col = EDGE_ON
+				color = UiKit.GREEN
 			elif GameState.has_skill(parent):
-				col = EDGE_OPEN
-			if id == _hover:   # 마우스를 올린 노드로 들어오는 선
-				draw_polyline(edge_points(parent, id), col.lightened(PARENT_EDGE_LIGHTEN), 4.0)
-			else:
-				draw_polyline(edge_points(parent, id), col, 3.0)
+				color = UiKit.WHITE
+			if id == _hover:
+				color = UiKit.YELLOW
+			_draw_edge(edge_points(parent, id), color)
+
+
+func _draw_edge(points: PackedVector2Array, color: Color) -> void:
+	var font := UiKit.font()
+	var advance := font.get_string_size("-", HORIZONTAL_ALIGNMENT_LEFT, -1, EDGE_FONT_SIZE).x
+	var baseline := (font.get_ascent(EDGE_FONT_SIZE) - font.get_descent(EDGE_FONT_SIZE)) * 0.5
+	var offset := Vector2(-advance * 0.5, baseline)
+	var start := points[0]
+	for i in range(1, points.size()):
+		var end := points[i]
+		var distance := start.distance_to(end)
+		if is_zero_approx(distance):
+			continue
+		var glyph := "|" if is_equal_approx(start.x, end.x) else "-"
+		var steps := maxi(1, roundi(distance / advance))
+		for step in range(steps):
+			var center := start.lerp(end, (float(step) + 0.5) / steps)
+			draw_string(font, center + offset, glyph,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, EDGE_FONT_SIZE, color)
+		if i < points.size() - 1:
+			draw_string(font, end + offset, "+",
+				HORIZONTAL_ALIGNMENT_LEFT, -1, EDGE_FONT_SIZE, color)
+		start = end
 
 
 ## 선행(아래) 윗변 → 노드(위) 아랫변 꺾은선. 바로 아래 레벨이 아니면 열 사이 통로로 돌아간다 (노드를 가로지르지 않게).
@@ -129,15 +139,15 @@ func setup(tooltip: SkillTooltip) -> void:
 ## GameState 변화 반영: 노드 색, 선 색, 열려 있는 툴팁 내용
 func refresh() -> void:
 	for id: String in _buttons:
-		_apply_style(_buttons[id], _state_colors(id), _highlighted.has(id))
+		_style_node(id)
 	for lv: int in _placeholders:
-		_apply_style(_placeholders[lv], C_LOCKED)
+		_apply_style(_placeholders[lv], "[ ]", LOCKED)
 	for i in _level_labels.size():
 		var open := false
 		if i < SkillTreeDB.LEVELS.size():
 			for node in SkillTreeDB.LEVELS[i]["nodes"]:
 				open = open or GameState.is_skill_unlocked(node["id"])
-		_level_labels[i].add_theme_color_override("font_color", Color(1, 0.85, 0.3) if open else Color(0.45, 0.45, 0.48))
+		_level_labels[i].add_theme_color_override("font_color", UiKit.YELLOW if open else LOCKED)
 	queue_redraw()
 	if not _hover.is_empty():
 		_show_tooltip(_hover)
@@ -233,39 +243,29 @@ func _make_button(rect: Rect2) -> Button:
 	return b
 
 
-## [배경, 테두리, 글자] 색
-func _state_colors(id: String) -> Array:
+func _style_node(id: String) -> void:
+	var button: Button = _buttons[id]
+	var is_highlighted := _highlighted.has(id)
 	if GameState.has_skill(id):
-		return C_OWNED
-	if not GameState.is_skill_unlocked(id):
-		return C_LOCKED
-	return C_BUYABLE if GameState.can_buy_skill(id) else C_POOR
+		_apply_style(button, "[+]", UiKit.GREEN, is_highlighted)
+	elif not GameState.is_skill_unlocked(id):
+		_apply_style(button, "[-]", LOCKED, is_highlighted)
+	elif GameState.can_buy_skill(id):
+		_apply_style(button, "[>]", UiKit.YELLOW, is_highlighted)
+	else:
+		_apply_style(button, "[!]", UiKit.RED, is_highlighted)
 
 
-func _apply_style(b: Button, colors: Array, highlight := false) -> void:
-	var bg: Color = colors[0]
-	var border: Color = colors[1]
-	if highlight:
-		bg = bg.lightened(PARENT_BG_LIGHTEN)
-		border = border.lerp(Color.WHITE, PARENT_BORDER_TO_WHITE)
-	var normal := _box(bg, border)
-	var hover := _box(bg.lightened(0.12), border)
-	for st in ["normal", "focus", "disabled"]:
-		b.add_theme_stylebox_override(st, normal)
-	b.add_theme_stylebox_override("hover", hover)
-	b.add_theme_stylebox_override("pressed", hover)
-	for st in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_disabled_color"]:
-		b.add_theme_color_override(st, colors[2])
-
-
-static func _box(bg: Color, border: Color) -> StyleBoxFlat:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = bg
-	sb.border_color = border
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(CORNER)
-	sb.set_content_margin_all(PADDING)
-	return sb
+func _apply_style(button: Button, glyph: String, color: Color, is_highlighted := false) -> void:
+	button.text = glyph
+	button.add_theme_font_size_override("font_size", 34)
+	var background := Color(0.18, 0.18, 0.18) if is_highlighted else Color.BLACK
+	button.add_theme_stylebox_override("normal", UiKit.terminal_box(background, 0))
+	var hover := UiKit.terminal_box(Color(0.15, 0.14, 0.08), 0)
+	button.add_theme_stylebox_override("hover", hover)
+	button.add_theme_stylebox_override("pressed", hover)
+	for style in ["font_color", "font_hover_color", "font_pressed_color"]:
+		button.add_theme_color_override(style, color)
 
 
 func _on_node_pressed(id: String) -> void:
@@ -291,7 +291,7 @@ func _set_highlight(key: String) -> void:
 	_highlighted = next
 	for id: String in changed:
 		if _buttons.has(id):
-			_apply_style(_buttons[id], _state_colors(id), _highlighted.has(id))
+			_style_node(id)
 	queue_redraw()
 
 
@@ -313,7 +313,7 @@ func _show_tooltip(key: String) -> void:
 	var cost := int(node["cost"])
 	var status := ""
 	var hint := ""
-	var hint_color := Color(0.5, 1.0, 0.6)
+	var hint_color := UiKit.GREEN
 	if GameState.has_skill(key):
 		status = tr("UI_SKILL_ACQUIRED")
 		hint = status
@@ -324,14 +324,14 @@ func _show_tooltip(key: String) -> void:
 			if not GameState.has_skill(p):
 				missing.append("'%s'" % SkillTreeDB.skill_name(p))
 		hint = tr("UI_SKILL_REQUIRES_PARENTS") % ", ".join(missing)
-		hint_color = Color(1.0, 0.5, 0.45)
+		hint_color = UiKit.RED
 	elif GameState.can_buy_skill(key):
 		status = tr("UI_SKILL_AVAILABLE")
 		hint = tr("UI_SKILL_CLICK_TO_LEARN")
 	else:
 		status = tr("UI_SKILL_NO_XP")
 		hint = tr("UI_SKILL_XP_NEEDED") % [cost, GameState.demolition_xp]
-		hint_color = Color(1.0, 0.75, 0.4)
+		hint_color = UiKit.RED
 	var sub := "%s  ·  %s" % [tr("UI_SKILL_LEVEL") % lv, status]
 	var names: PackedStringArray = []
 	for p: String in SkillTreeDB.parents_of(key):

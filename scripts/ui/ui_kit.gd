@@ -2,15 +2,18 @@ class_name UiKit
 extends RefCounted
 ## 코드 기반 UI 생성 헬퍼 + 공용 테마/포맷터.
 
-static var _font: SystemFont
+const WHITE := Color(0.95, 0.95, 0.95)
+const YELLOW := Color(1.0, 0.85, 0.35)
+const GREEN := Color(0.51, 1.0, 0.62)
+const RED := Color(1.0, 0.45, 0.45)
+const TERMINAL_FONT := preload("res://assets/fonts/D2Coding-Regular.ttf")
+
 static var _theme: Theme
 
 
+## Returns the bundled Korean and Latin monospace font.
 static func font() -> Font:
-	if _font == null:
-		_font = SystemFont.new()
-		_font.font_names = PackedStringArray(["Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR", "Noto Sans KR", "sans-serif"])
-	return _font
+	return TERMINAL_FONT
 
 
 static func theme() -> Theme:
@@ -18,6 +21,16 @@ static func theme() -> Theme:
 		_theme = Theme.new()
 		_theme.default_font = font()
 		_theme.default_font_size = 16
+		_theme.set_stylebox("panel", "PanelContainer", terminal_box())
+		_theme.set_stylebox("normal", "Button", terminal_box(Color.BLACK, 6))
+		var active := terminal_box(Color(0.15, 0.14, 0.08), 6)
+		_theme.set_stylebox("hover", "Button", active)
+		_theme.set_stylebox("pressed", "Button", active)
+		_theme.set_stylebox("disabled", "Button", terminal_box(Color.BLACK, 6))
+		_theme.set_color("font_color", "Button", WHITE)
+		_theme.set_color("font_hover_color", "Button", YELLOW)
+		_theme.set_color("font_pressed_color", "Button", GREEN)
+		_theme.set_color("font_disabled_color", "Button", Color(0.62, 0.62, 0.62))
 	return _theme
 
 
@@ -39,13 +52,17 @@ static func button(text: String, on_pressed: Callable, disabled := false) -> But
 	return b
 
 
-static func panel(bg := Color(0.06, 0.07, 0.09, 0.92)) -> PanelContainer:
+## Creates a square-cornered, borderless terminal background.
+static func terminal_box(bg := Color.BLACK, margin := 14) -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = bg
+	box.set_content_margin_all(margin)
+	return box
+
+
+static func panel(bg := Color.BLACK, margin := 14) -> PanelContainer:
 	var p := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = bg
-	sb.set_corner_radius_all(6)
-	sb.set_content_margin_all(14)
-	p.add_theme_stylebox_override("panel", sb)
+	p.add_theme_stylebox_override("panel", terminal_box(bg, margin))
 	return p
 
 

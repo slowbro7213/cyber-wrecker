@@ -77,7 +77,7 @@ func _ready() -> void:
 	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bottom.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	bottom.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_prompt_label = UiKit.label("", 18, Color(1, 0.9, 0.5))
+	_prompt_label = UiKit.label("", 18, UiKit.YELLOW)
 	_prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	bottom.add_child(_prompt_label)
 	_energy_label = UiKit.label("", 14)
@@ -87,19 +87,20 @@ func _ready() -> void:
 	_energy_bar.custom_minimum_size = Vector2(420, 18)
 	_energy_bar.show_percentage = false
 	var fill := StyleBoxFlat.new()
-	fill.bg_color = Color(0.2, 0.85, 0.45)
+	fill.bg_color = UiKit.GREEN
 	_energy_bar.add_theme_stylebox_override("fill", fill)
+	_energy_bar.add_theme_stylebox_override("background", UiKit.terminal_box(Color.BLACK, 0))
 	bottom.add_child(_energy_bar)
 	_root.add_child(bottom)
 	bottom.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 24)
 
-	_hint_label = UiKit.label("", 20, Color(1, 0.85, 0.3))
+	_hint_label = UiKit.label("", 20, UiKit.YELLOW)
 	_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_root.add_child(_hint_label)
 	_hint_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 80)
 
-	_first_hint_label = UiKit.label("", 20, Color(1, 0.85, 0.3))
+	_first_hint_label = UiKit.label("", 20, UiKit.YELLOW)
 	_first_hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_first_hint_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_first_hint_label.visible = false
@@ -115,7 +116,7 @@ func _ready() -> void:
 	_log_box.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 16)
 
 	EventBus.adjutant_message.connect(push_log)
-	_overclock_label = UiKit.label(OVERCLOCK_TEXT, 34, Color(1, 0.45, 0.2))
+	_overclock_label = UiKit.label(OVERCLOCK_TEXT, 34, UiKit.RED)
 	_overclock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_overclock_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_overclock_label.visible = false
@@ -123,7 +124,7 @@ func _ready() -> void:
 	_overclock_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP, Control.PRESET_MODE_MINSIZE, 170)
 
 	# 남은 잔해 안내 (LeftoverGuide): 화면 중상단, 안내가 켜져 있는 동안 계속
-	_leftover_label = UiKit.label(LEFTOVER_TEXT, 28, Color(1, 0.75, 0.2))
+	_leftover_label = UiKit.label(LEFTOVER_TEXT, 28, UiKit.YELLOW)
 	_leftover_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_leftover_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_leftover_label.visible = false
@@ -134,7 +135,7 @@ func _ready() -> void:
 	EventBus.leftover_reveal_changed.connect(_on_leftover_reveal_changed)
 
 	# 계단 막이 안내 (BuildingCore): 화면 중상단, 계단 앞 구역에 있는 동안
-	_stair_label = UiKit.label("", 28, Color(1, 0.75, 0.2))
+	_stair_label = UiKit.label("", 28, UiKit.YELLOW)
 	_stair_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_stair_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_stair_label.visible = false
@@ -143,7 +144,7 @@ func _ready() -> void:
 	EventBus.stair_block_changed.connect(_on_stair_block_changed)
 
 	# 층 철거 완료 안내 (남은 잔해 문구와 같은 자리, 철거 완료 시점에는 남은 잔해 문구가 꺼진다)
-	_floor_label = UiKit.label("", 28, Color(0.55, 1.0, 0.6))
+	_floor_label = UiKit.label("", 28, UiKit.GREEN)
 	_floor_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_floor_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_floor_label.visible = false
@@ -178,16 +179,19 @@ func press_status_button() -> void:
 func push_log(text: String) -> void:
 	if text.is_empty():
 		return
-	var l := UiKit.label(tr("UI_HUD_LOG") % text, 15, Color(0.6, 0.9, 1.0))
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size.x = LOG_WIDTH
-	_log_box.add_child(l)
+	var panel := UiKit.panel(Color.BLACK, 8)
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var line := UiKit.label(tr("UI_HUD_LOG") % text, 15, UiKit.WHITE)
+	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(line)
+	_log_box.add_child(panel)
 	while _log_box.get_child_count() > LOG_LINES:
 		_log_box.get_child(0).free()
-	var tw := l.create_tween()
-	tw.tween_interval(LOG_LIFETIME)
-	tw.tween_property(l, "modulate:a", 0.0, 1.0)
-	tw.tween_callback(l.queue_free)
+	var tween := panel.create_tween()
+	tween.tween_interval(LOG_LIFETIME)
+	tween.tween_property(panel, "modulate:a", 0.0, 1.0)
+	tween.tween_callback(panel.queue_free)
 
 
 ## 처음 보는 힌트면 잠시 띄운다. 이미 본 힌트는 무시한다.

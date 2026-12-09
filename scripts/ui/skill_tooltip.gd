@@ -16,25 +16,19 @@ var _hint: Label
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.05, 0.06, 0.08, 1.0)
-	sb.border_color = Color(1, 0.85, 0.3, 0.8)
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(10)
-	sb.set_content_margin_all(16)
-	add_theme_stylebox_override("panel", sb)
+	add_theme_stylebox_override("panel", UiKit.terminal_box(Color.BLACK, 16))
 	custom_minimum_size.x = WIDTH
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 8)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(v)
-	_title = _line(v, 22, Color(1, 0.85, 0.3))
-	_sub = _line(v, 14, Color(0.65, 0.68, 0.72))
+	_title = _line(v, 22, UiKit.YELLOW)
+	_sub = _line(v, 14, UiKit.WHITE)
 	_desc = _line(v, 16, Color(0.92, 0.92, 0.9))
 	var sep := HSeparator.new()
 	sep.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(sep)
-	_effects = _line(v, 16, Color(0.6, 0.9, 1.0))
+	_effects = _line(v, 16, UiKit.GREEN)
 	_cost = _line(v, 15, Color(0.85, 0.85, 0.85))
 	_hint = _line(v, 15, Color(0.5, 1.0, 0.6))
 	visible = false

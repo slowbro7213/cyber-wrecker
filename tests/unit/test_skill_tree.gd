@@ -408,13 +408,13 @@ func test_graph_states_and_tooltip() -> void:
 	assert_gt(g.node_rect("heavy_blow").position.y, g.node_rect("overclock").position.y, "레벨이 오를수록 위")
 	assert_gt(g.node_rect("actuator_stability").position.y, g.node_rect("swarm_collapse").position.y,
 		"최대 레벨(Level 12)이 맨 위")
-	# 모든 레벨에 스킬이 있으면 빈 칸이 없다. 빈 레벨이 생기면 그 칸은 글자 없이 만들어진다.
+	# 모든 레벨에 스킬이 있으면 빈 칸이 없다. 빈 레벨에는 빈 터미널 슬롯 기호를 표시한다.
 	for lv in range(1, SkillTreeDB.MAX_LEVEL + 1):
 		if lv <= SkillTreeDB.LEVELS.size():
 			assert_null(g.placeholder_button(lv), "스킬이 있는 Level %d 에는 빈 칸 없음" % lv)
 		else:
 			assert_not_null(g.placeholder_button(lv), "빈 Level %d 칸 생성" % lv)
-			assert_eq(g.placeholder_button(lv).text, "", "미정 칸도 글자 없음")
+			assert_eq(g.placeholder_button(lv).text, "[ ]", "미정 슬롯")
 	# 선행 연결선이 다른 노드를 가로지르지 않음 (여러 레벨을 건너는 선은 열 사이 통로로)
 	for node in SkillTreeDB.all_nodes():
 		var id: String = node["id"]
@@ -428,8 +428,8 @@ func test_graph_states_and_tooltip() -> void:
 						continue
 					assert_false(g.node_rect(oid).grow(-1.0).intersects(seg, true),
 						"선 %s → %s 가 노드 %s 를 가로지르지 않음" % [p, id, oid])
-	for node in SkillTreeDB.all_nodes():
-		assert_eq(g.node_button(node["id"]).text, "", "%s 노드에는 스킬명 글자 없음 (추후 아이콘)" % node["id"])
+	assert_eq(g.node_button("actuator_stability").text, "[!]")
+	assert_eq(g.node_button("battery_cell").text, "[-]")
 
 	g.node_button("battery_cell").mouse_entered.emit()
 	assert_true(tip.visible, "마우스오버 → 설명창")
@@ -452,11 +452,10 @@ func test_graph_states_and_tooltip() -> void:
 		"선행 3개 모두 강조")
 	for p: String in g.highlighted_parents():
 		var sb := g.node_button(p).get_theme_stylebox("normal") as StyleBoxFlat
-		var base := SkillTreeGraph._box(g._state_colors(p)[0], g._state_colors(p)[1])
-		assert_gt(sb.bg_color.v, base.bg_color.v, "%s 배경이 살짝 밝아짐" % p)
-		assert_ne(sb.border_color, base.border_color, "%s 테두리 강조" % p)
+		assert_gt(sb.bg_color.v, plain.v, "%s 배경 강조" % p)
+		assert_eq(sb.get_border_width(SIDE_LEFT), 0, "%s 무테 유지" % p)
 	var other := g.node_button("battery_cell").get_theme_stylebox("normal") as StyleBoxFlat
-	assert_eq(other.border_color, (g._state_colors("battery_cell")[1] as Color), "선행이 아닌 노드는 그대로")
+	assert_eq(other.bg_color, plain, "선행이 아닌 노드는 강조하지 않음")
 	g.node_button("stress_mapping").mouse_exited.emit()
 	assert_true(g.highlighted_parents().is_empty(), "마우스가 나가면 강조 해제")
 	assert_eq((g.node_button("kinetic_buffer").get_theme_stylebox("normal") as StyleBoxFlat).bg_color, plain,
@@ -467,10 +466,13 @@ func test_graph_states_and_tooltip() -> void:
 
 	# 좌클릭 습득 → 자식 개방, 열린 설명창 내용 갱신
 	GameState.add_demolition(10.0)
+	g.refresh()
+	assert_eq(g.node_button("actuator_stability").text, "[>]")
 	g.node_button("actuator_stability").mouse_entered.emit()
 	g.node_button("actuator_stability").pressed.emit()
 	assert_true(GameState.has_skill("actuator_stability"), "노드 좌클릭 → 습득")
 	g.refresh()
+	assert_eq(g.node_button("actuator_stability").text, "[+]")
 	assert_string_contains(tip.body_text(), "습득 완료", "설명창이 습득 상태로 갱신")
 	assert_true(GameState.is_skill_unlocked("battery_cell"), "자식 개방")
 	g.node_button("overclock").pressed.emit()
