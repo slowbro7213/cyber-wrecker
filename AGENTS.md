@@ -152,6 +152,7 @@ assets/         models/, textures/, materials/, shader/ — Git LFS (§9)
 4. 새 규칙이나 시스템에는 **GUT** 테스트를 추가한다 (`extends GutTest`, 파일·함수 모두 `test_` 접두사, `assert_*`). 순수 로직은 `tests/unit/`, 흐름은 `tests/integration/`. 테스트 결과 확인에 `print()`를 쓰지 않는다.
 5. 시각적인 변경은 `--write-movie <scratch>/shot.png --fixed-fps 30 --quit-after N`으로 프레임을 캡처해서 확인한다. 임시 스크립트는 작업 후 삭제한다.
 6. 구조나 동작이 바뀌면 DESIGN.md를, 규칙이 바뀌면 이 문서를 갱신한다. 같은 사실을 두 문서에 중복해서 적지 않는다.
+   - 문서 본문에는 현재 상태만 적는다. 문서(이 문서, `docs/`, `tools/blender/README.md`)의 **내용**을 바꾸면 이유와 이전 값을 [docs/CHANGELOG.md](docs/CHANGELOG.md) 맨 위 날짜 항목에 같은 작업에서 남긴다. 오탈자·서식 수정은 제외한다. CHANGELOG.md도 git으로 관리하며 문서 변경과 같은 커밋에 넣는다. 작업 전에 읽을 필요는 없다.
 7. 커밋과 푸시는 사용자가 요청할 때만 한다.
 8. 3D 모델링 작업은 **blender-skills**로 검토하고 계획한 뒤 §9를 따른다.
 

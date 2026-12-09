@@ -1,7 +1,7 @@
 # CyberWrecker — 시스템 설계 (프로토타입 뼈대)
 
 Godot 4.7 / GDScript / Forward+ (D3D12). 모든 씬 노드는 코드로 조립한다(`scenes/main.tscn`은 진입점만).
-이 문서는 **현재 동작**을 적는다. 규칙·작업 절차는 [AGENTS.md](../AGENTS.md), 세계관은 [STORY.md](STORY.md). 수치의 원본은 `Balance`와 각 DB이고, 여기 적은 수치는 이해를 돕는 예시다. 변경 이력은 git log에 남기고 여기 쌓지 않는다.
+이 문서는 **현재 동작**을 적는다. 규칙·작업 절차는 [AGENTS.md](../AGENTS.md), 세계관은 [STORY.md](STORY.md). 수치의 원본은 `Balance`와 각 DB이고, 여기 적은 수치는 이해를 돕는 예시다. 변경 이력은 [CHANGELOG.md](CHANGELOG.md)에 남기고 여기 쌓지 않는다.
 
 ## 1. 폴더 구조
 
