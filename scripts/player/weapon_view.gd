@@ -20,6 +20,8 @@ var _roll: Node3D   # 손잡이 축 굴림 (AttackMotion.hold_roll, 동작하는
 var _tween: Tween = null
 var _rest_position := Vector3.ZERO
 var _motion: AttackMotion
+## 앞 공격 동작이 아직 이어지는 중인지 (찌르기: 박힌 채). 이때 오는 공격은 AttackMotion.chain_poses 로 잇는다.
+var _is_engaged := false
 
 
 func _ready() -> void:
@@ -42,6 +44,7 @@ func refresh() -> void:
 	var w := WeaponDB.get_weapon(GameState.equipped_weapon)
 	var motion_path: String = w.get("attack_motion", DEFAULT_MOTION)
 	_motion = load(motion_path) as AttackMotion
+	_is_engaged = false
 	_roll.rotation_degrees = Vector3(0.0, 0.0, _motion.hold_roll)
 	var path: String = w.get("model", "")
 	var scene: PackedScene = null
@@ -57,11 +60,20 @@ func refresh() -> void:
 
 
 ## 공격 동작 1회 (cycle = 공격 주기, 초). 자세 목록의 치기 끝 = 피해 시점 (Balance.swing_impact_delay).
+## 앞 공격 동작이 이어지는 중이면 chain_poses, 아니면 poses. 끝나면 release_poses 로 제자리 (다음 공격이 오면 끊긴다).
 func play_attack(cycle: float) -> void:
+	var poses := _motion.chain_poses(cycle) if _is_engaged else _motion.poses(cycle)
+	var release := _motion.release_poses()
 	_kill_tween()
 	_tween = create_tween()
-	for pose: AttackMotion.Pose in _motion.poses(cycle):
-		_tween_pose(pose.rotation, pose.offset, pose.time, pose.trans, pose.ease_type)
+	for pose in poses:
+		_tween_pose(pose)
+		if pose.is_impact and not release.is_empty():   # 마무리가 없으면(휘두르기) 매번 처음부터
+			_tween.tween_callback(_set_engaged.bind(true))
+	for i in release.size():
+		if i == release.size() - 1:   # 마지막 = 쉬는 자세로 빠지기 시작
+			_tween.tween_callback(_set_engaged.bind(false))
+		_tween_pose(release[i])
 
 
 ## 장착 무기의 공격 동작 (테스트용)
@@ -83,7 +95,7 @@ func set_motion(speed: float) -> void:
 func cancel_attack() -> void:
 	_kill_tween()
 	_tween = create_tween()
-	_tween_pose(Vector3.ZERO, Vector3.ZERO, CANCEL_TIME, Tween.TRANS_SINE, Tween.EASE_OUT)
+	_tween_pose(AttackMotion.Pose.new(Vector3.ZERO, Vector3.ZERO, CANCEL_TIME, Tween.TRANS_SINE, Tween.EASE_OUT))
 
 
 ## 쉬는 자세가 아닌지 (테스트용)
@@ -91,17 +103,28 @@ func is_attacking() -> bool:
 	return _tween != null and _tween.is_running()
 
 
-## 자세 하나로 옮겨 간다 (rotation_deg = 오일러 각, 도).
-func _tween_pose(rotation_deg: Vector3, offset: Vector3, time: float, trans: Tween.TransitionType,
-		ease_type: Tween.EaseType) -> void:
-	_tween.tween_property(self, "rotation_degrees", rotation_deg, time).set_trans(trans).set_ease(ease_type)
-	_tween.parallel().tween_property(self, "position", _rest_position + offset, time).set_trans(trans).set_ease(ease_type)
+## 앞 공격 동작이 이어지는 중인지 (테스트용)
+func is_engaged() -> bool:
+	return _is_engaged
+
+
+## 자세 하나로 옮겨 간다.
+func _tween_pose(pose: AttackMotion.Pose) -> void:
+	_tween.tween_property(self, "rotation_degrees", pose.rotation, pose.time) \
+		.set_trans(pose.trans).set_ease(pose.ease_type)
+	_tween.parallel().tween_property(self, "position", _rest_position + pose.offset, pose.time) \
+		.set_trans(pose.trans).set_ease(pose.ease_type)
+
+
+func _set_engaged(value: bool) -> void:
+	_is_engaged = value
 
 
 func _kill_tween() -> void:
 	if _tween != null and _tween.is_valid():
 		_tween.kill()
 	_tween = null
+	_is_engaged = false
 
 
 func _make_model(scene: PackedScene, scale_factor: float) -> Node3D:
