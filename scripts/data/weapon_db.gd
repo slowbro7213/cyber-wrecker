@@ -46,8 +46,11 @@ const WEAPONS := {
 	"hammer_drill": {
 		"tier": 3,
 		"cost": {"aggregate": 2000},
-		"mods": {"add": {"damage": 20, "attack_speed": 0.2, "attack_radius": 0.2, "attack_range": 2.0, "energy_per_attack": 1.6, "miss_chance": 0.0,
-			"pierce_ratio": 0.15}},
+		"mods": {
+			"add": {"damage": 20, "attack_speed": 0.2, "attack_radius": 0.2, "attack_range": 2.0, "energy_per_attack": 1.6,
+				"miss_chance": 0.0, "pierce_ratio": 0.15},
+			"mul": {"move_speed": -0.1},
+		},
 		"harvest": ["aggregate", "rebar"],
 		"color": Color(0.85, 0.6, 0.1),
 	},
@@ -59,7 +62,7 @@ const WEAPONS := {
 			"add": {"damage": 12, "attack_speed": -0.15, "attack_radius": 0.2, "attack_range": 2.0, "energy_per_attack": 3.0,
 				"drop_chance_rebar": 0.15, "miss_chance": 0.0,
 				"pierce_ratio": 0.20, "pierce_falloff": 0.5},
-			"mul": {"resource_yield": 0.5},
+			"mul": {"resource_yield": 0.5, "move_speed": -0.1},
 		},
 		"harvest": ["aggregate", "rebar"],
 		"color": Color(0.55, 0.3, 0.2),
