@@ -6,6 +6,7 @@
 형식: `## YYYY-MM-DD` 아래에 `- [문서 §절] 무엇이 어떻게 바뀌었는지 (이유)`.
 
 ## 2026-12-09
+- [DESIGN.md §9] 워해머에 3D 모델을 붙였다 (사용자 요청, `assets/models/weapons/warhammer.glb`). 이전에는 오함마·모닝스타만 모델이 있었다.
 - [AGENTS.md §6.1] GUT가 파싱 에러 난 테스트 파일을 건너뛰고도 종료 코드 0을 내는 함정을 추가했다 (공격·층 화면 반응 작업에서 겪음). 이전에는 종료 코드 0 = 통과로만 판단했다.
 - [DESIGN.md §1, §5 층 철거 완료, §6 사건 화면 반응] 층 철거 완료 문구와 함께 화면 가장자리 노란 빛 1회 점멸, 철거 완료 보너스 문구와 함께 더 짧게 3회 점멸을 추가했다 (사용자 요청). 이전에는 문구만 떴다. 재사용·효과음 확장을 위해 `EdgeFlash`/`ScreenFeedbackPlayer`/`ScreenFeedback`(리소스)로 나눴다.
 - [DESIGN.md §1, §6 공격 화면 반응] 공격 화면 흔들림을 컴포넌트(`CameraShake`, `ImpactFeedbackPlayer`)와 리소스(`ImpactFeedback`, `resources/feedback/`)로 분리했다 (사용자 요청: 효과음·이펙트 확장 대비). 흔들림은 피해를 줬을 때만 (이전: 빗나가도 내려치면 흔들림), 충격파는 치명타 위에 0.8을 더 흔든다 (이전: 충격파 별도 흔들림 없음). 세기 0.2/0.5는 그대로. 이전에는 `Player.add_shake`/`on_swing_impact`가 직접 처리했다.

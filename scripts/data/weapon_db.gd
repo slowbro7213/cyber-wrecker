@@ -40,6 +40,8 @@ const WEAPONS := {
 		"mods": {"add": {"damage": 8, "attack_speed": 0.2, "attack_radius": 0.2, "attack_range": 2.0, "energy_per_attack": 0.3, "miss_chance": 0.0}},
 		"harvest": ["aggregate"],
 		"color": Color(0.35, 0.4, 0.6),
+		"model": "res://assets/models/weapons/warhammer.glb",
+		"model_scale": 0.6,
 	},
 	"hammer_drill": {
 		"tier": 3,
