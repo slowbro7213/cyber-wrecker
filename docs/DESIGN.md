@@ -12,13 +12,14 @@ scripts/data/     *_db.gd 정적 데이터: 무기, 스킬트리, 영감 카드,
                   동 평면(BuildingPlanDB), 세대 평면(UnitPlanDB), 조각 키트 메쉬(InteriorModelDB), 외관(FacadeDB)
 scripts/world/    Building(조각 생성·층 진행), BuildingCore(계단홀·계단·엘리베이터), Destructible(조각·겹),
                   표면·꾸미기, 외피 외관(FacadeShell·FacadeLayout), 자원, 캠프(부관·제조기), 조명, 연출
-scripts/player/   Player(이동/시점/상호작용) + 컴포넌트(공격, 드론, 오버클럭, 로봇개, 1인칭 무기)
+scripts/player/   Player(이동/시점/상호작용) + 컴포넌트(공격, 드론, 오버클럭, 로봇개, 1인칭 무기, 공격 화면 반응)
 scripts/ui/       HUD, 캠프·제조 메뉴, 스킬트리, 팝업(상태·결과·카드·일시정지·설정), UiKit, LineBreakLanguage(한글 줄바꿈)
 scripts/main.gd   하루 사이클 상태 머신 + 씬 조립
 localization/     Godot 번역 CSV (keys, ko, en), 영역별: skills, weapons, shop, cards, lore, endings, adjutant, stats, ui — AGENTS.md §4.6
 tests/            GUT — unit/, integration/(하루 사이클 흐름), hooks/(세이브·설정 경로 격리)
 tools/            balance_sim/(AGENTS.md §8), blender/(규칙은 AGENTS.md §9, 설치·키트 목록은 tools/blender/README.md), fonts/(UI 글꼴 서브셋 스크립트, §4 터미널 UI)
 assets/           3D 에셋 (Git LFS): models/, textures/, materials/, shader/
+resources/        게임 데이터 리소스(.tres): feedback/(공격 화면 반응 ImpactFeedback, 사건 화면 반응 ScreenFeedback)
 ```
 
 ## 2. 핵심 원칙
@@ -98,10 +99,10 @@ CAMP(캠프 자유 이동) ─[1층 로비 엘리베이터 앞 진입 = 하루 �
   - 외피 층이 조각 층이 되면(내려감) 그 층의 외관은 조각으로 바뀐다. 1·2층 석재와 포털은 그 층들이 외피일 때만 보인다.
 - **철거 완료**: 현재 층(2세대 합계)의 조각을 **모두** 부숴야 한다 (`FLOOR_CLEAR_RATIO` 1.0, 사용자 결정). **현재 층 조각만** 공격할 수 있다.
 - **아래층으로는 직접 내려간다** (사용자 결정). 마지막 층이 아니면:
-  1. `GameState.mark_floor_cleared()`(`floor_clear_pending`, 저장됨)로 기다림 상태. `current_floor`는 그대로라 공격 대상이 없다. HUD 중상단 "철거 완료, 아래층으로 이동하세요"(`Hud.FLOOR_CLEARED_TEXT`), 남은 잔해 안내는 끈다.
+  1. `GameState.mark_floor_cleared()`(`floor_clear_pending`, 저장됨)로 기다림 상태. `current_floor`는 그대로라 공격 대상이 없다. HUD 중상단 "철거 완료, 아래층으로 이동하세요"(`Hud.FLOOR_CLEARED_TEXT`)와 동시에 화면 가장자리가 노랗게 한 번 점멸한다 (`Hud.FLOOR_CLEARED_FEEDBACK`). 남은 잔해 안내는 끈다.
   2. `BuildingCore.open_descent()`: 그 층과 아래층의 계단 막이를 풀고, 아래층을 엘리베이터 정지층에 넣는다. 아래층 참에서 그 아래 계단으로는 여전히 못 간다.
   3. main이 매 프레임 `Building.is_descent_reached(발 위치)`를 확인한다 (철거한 층 바닥보다 `DESCENT_DEPTH` 아래, 계단 구간 밖).
-  4. `Building.descend()`: 위층 코어 자리에 파편을 튀기고 철거 완료 보너스(`Balance.FLOOR_CLEAR_BONUS`, 습득 스탯과 무관)를 homing `Pickup`으로 떨어뜨린다 (습득 반경·회수 드론 없이 플레이어에게 날아온다). → `advance_floor()` → `_stream_floors()`(계단 막이·정지층 원래대로) → `EventBus.floor_descended` → HUD "철거 완료 보너스 획득!", 떨어짐 복귀 지점과 로봇개를 새 작업층으로.
+  4. `Building.descend()`: 위층 코어 자리에 파편을 튀기고 철거 완료 보너스(`Balance.FLOOR_CLEAR_BONUS`, 습득 스탯과 무관)를 homing `Pickup`으로 떨어뜨린다 (습득 반경·회수 드론 없이 플레이어에게 날아온다). → `advance_floor()` → `_stream_floors()`(계단 막이·정지층 원래대로) → `EventBus.floor_descended` → HUD "철거 완료 보너스 획득!"와 동시에 가장자리 노란 빛이 짧게 3번 점멸 (`Hud.FLOOR_BONUS_FEEDBACK`), 떨어짐 복귀 지점과 로봇개를 새 작업층으로.
   - 내려가기 전에 하루가 끝나면 다음 날 `_start_work`에서 `descend()`를 먼저 부른다. 마지막 층(1층)은 완료 즉시 `advance_floor()` → 엔딩.
   - 붕괴 코드(`Building._check_floor_clear`, `COLLAPSE_DEMOLITION_RATIO`)는 `FLOOR_CLEAR_RATIO`가 1.0 미만일 때만 쓰인다.
 - **남은 잔해 안내**: 현재 층의 `LEFTOVER_REVEAL_RATIO`(90%) 이상을 부순 뒤 `LEFTOVER_REVEAL_DELAY`(작업 시간 5초)가 지나면 남은 조각을 하이라이트(`Destructible.set_highlighted`, `leftover_highlight.gdshader`, 깊이 검사 없음)하고 HUD에 "남은 잔해까지 마무리하세요!". 규칙 `LeftoverReveal`, 표시 `LeftoverGuide`. 층이 바뀌거나 하루가 끝나면 끄고 다시 센다 (`EventBus.leftover_reveal_changed`). **레이더 드론**(`radar_drone` 스탯)이 있으면 대기 없이 안내한다 (어깨 위 표시용, 때리지 않는다).
@@ -112,6 +113,8 @@ CAMP(캠프 자유 이동) ─[1층 로비 엘리베이터 앞 진입 = 하루 �
 ## 6. 전투
 
 - **조준·스윙**: 화면 중앙 레이가 사거리 안의 현재 층 조각에 닿으면 빨간 원(공격 반경 투영)을 그리고 휘두르기를 시작한다 (`Player.start_swing` → `WeaponView.play_swing`). 1회 = 들어 올리기(`SWING_WINDUP_RATIO` 65%) → 내려치기(`SWING_STRIKE_RATIO` 15%) → 되돌리기, 주기 1 / `attack_speed`. 내려친 순간(`Balance.swing_impact_delay`) 그때의 조준점으로 에너지 소모·판정·피해 (사용자 결정). 조준이 빠졌거나 에너지가 없으면 헛스윙(소모·피해 없음). 초당 타격 수는 그대로이고, 첫 타 지연은 시뮬레이터의 `work_efficiency`에 포함된다. 바닥을 걷는 동안에는 무기가 걸음에 맞춰 들썩인다 (`WeaponBob`, 스윙과 겹쳐 적용, 연출 전용).
+- **공격 화면 반응**: 플레이어의 내려치기가 조각에 피해를 주면(빗나감 피해·일격·관통 포함, 0 피해·완전 헛스윙 제외) 화면이 약간 흔들리고, 치명타가 있으면 더 크게, 충격파가 터지면 그 위에 더 크게 흔든다. 드론·로봇개의 타격은 흔들지 않는다. `AttackController.struck`/`shockwave_fired`(로컬 시그널) → `ImpactFeedbackPlayer`가 종류별 `ImpactFeedback` 리소스(`resources/feedback/impact_{hit,crit,shockwave}.tres`, 지금은 흔들림 세기 0.2/0.5/0.8)를 재생 → `CameraShake`(카메라 `h_offset`/`v_offset`만 움직여 조준 레이는 흔들리지 않음). 효과음·이펙트는 `ImpactFeedback`에 필드를 추가해 같은 경로로 재생한다.
+- **사건 화면 반응**: 층 철거 완료·보너스처럼 HUD 문구가 뜨는 사건은 HUD가 문구를 띄우는 순간 `ScreenFeedbackPlayer.play(ScreenFeedback)`를 부른다 (HUD 맨 아래 전체 화면 Control, 입력을 막지 않음). `ScreenFeedback` 리소스(`resources/feedback/screen_*.tres`)는 가장자리 빛의 색·횟수·밝아지기/유지/사라지기/간격·세기·깊이를 갖고, `EdgeFlash`(셰이더 `assets/shader/screen_edge_glow.gdshader`)가 그린다. 지금 값: 철거 완료 1회 약 1.1초, 보너스 3회 각 약 0.3초. 효과음 등은 `ScreenFeedback`에 필드를 추가한다.
 - 반경 안 조각 중 카메라 쪽에서 드러난 겹에 피해를 준다. 치명타·빗맞음은 조각마다 따로 굴린다.
 - **빗맞음**: `miss_chance`(기본 10%, `Combat.roll_miss`). 빗나간 조각은 피해·약점 변화 없이 회색 "빗나감!"(`EventBus.hit_missed` → `Fx.miss_text`), 에너지는 소모. `miss_damage_ratio`(스킬)가 있으면 빗나간 조각에도 기본 피해 × 비율(최소 1, 치명타 없음, `Combat.miss_damage`, 플레이어만). 약점을 맞힌 주 타격은 확률 절반(`WEAK_SPOT_MISS_MULT`). 드론·로봇개는 별도 스탯 `drone_miss_chance`(기본 15%, `Combat.roll_drone_miss`).
 - **약점** (실력 요소, 임시 제안): 약점 없는 조각을 조준점으로 직접 때리면 `weak_spot_chance`(기본 5%) 확률로 맞은 면에 주황 약점이 생긴다 (`Combat.roll_weak_spot`). 조준점이 약점 반경 안이면 확정 치명타이고, 맞을 때마다 약점이 이동한다. 범위에 휘말린 조각·드론으로는 생기지 않는다. 처음 나타나면 HUD 안내를 한 번 띄운다 (`HintDB`, `GameState.hints_seen`).

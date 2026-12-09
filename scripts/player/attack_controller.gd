@@ -8,6 +8,10 @@ extends Node
 
 ## 공격(스윙) 1회를 마침 (빗맞음 포함). 오버클럭 횟수 세기에 쓴다.
 signal attacked
+## 내려쳐서 조각에 피해를 줬다 (빗나감 피해·일격·관통 포함). crit = 치명타가 하나라도 있음. 화면 반응용.
+signal struck(point: Vector3, crit: bool)
+## 치명타 충격파가 터졌다. 화면 반응용 (월드 연출은 EventBus.shockwave_triggered).
+signal shockwave_fired(center: Vector3, radius: float)
 
 var enabled := false
 ## HUD 표시용 조준 상태
@@ -89,6 +93,7 @@ func _perform_attack() -> void:
 	if not targets.has(primary):
 		targets.append(primary)
 	var any_crit := false
+	var dealt := false   # 피해를 준 조각이 있는지 (대상은 모두 살아 있는 조각)
 	var viewpoint := _camera.global_position
 	for t in targets:
 		var is_primary := t == primary
@@ -96,19 +101,24 @@ func _perform_attack() -> void:
 		if missed:
 			t.take_miss(point, is_primary)
 			# 빗나가도 스킬로 얻은 비율만큼 피해 (약점은 생기거나 옮겨지지 않는다)
-			t.take_hit(Combat.miss_damage(GameState.stats), false, point, false)
+			var miss_amount := Combat.miss_damage(GameState.stats)
+			dealt = dealt or miss_amount > 0
+			t.take_hit(miss_amount, false, point, false)
 			continue
 		var behind := t.layers_behind(viewpoint)   # 맞기 전에 정한다 (앞 겹이 깨져도 같은 대상)
 		if Combat.roll_execute(GameState.stats, GameState.rng):   # 일격: 남은 HP 전부
 			EventBus.execute_triggered.emit(point if is_primary else t.global_position)
+			dealt = true
 			t.take_hit(t.hp, false, point, is_primary)
 			_pierce(behind, Combat.hit_amount(GameState.stats))   # 일격의 관통은 치명타 아닌 기본 피해 기준
 			continue
 		var hit := Combat.roll_hit(GameState.stats, GameState.rng, is_primary and weak_hit)
 		any_crit = any_crit or hit["crit"]
+		dealt = dealt or int(hit["amount"]) > 0
 		t.take_hit(hit["amount"], hit["crit"], point, is_primary, false, is_primary and reveal_weak)
 		_pierce(behind, hit["amount"])
-	_player.on_swing_impact(any_crit)
+	if dealt:
+		struck.emit(point, any_crit)
 	if any_crit and Combat.roll_shockwave(GameState.stats, GameState.rng):
 		_shockwave(point)
 	if weak_success and Combat.weak_chain_enabled(GameState.stats):
@@ -145,6 +155,7 @@ func _shockwave(center: Vector3) -> void:
 	var pierce := Combat.shockwave_pierce_damage(GameState.stats)
 	var viewpoint := _camera.global_position
 	EventBus.shockwave_triggered.emit(center, radius)
+	shockwave_fired.emit(center, radius)
 	for t in query_pieces(_player, center, radius, Balance.SHOCKWAVE_MAX_PIECES, viewpoint):
 		var behind: Array[Destructible] = []
 		if pierce > 0:

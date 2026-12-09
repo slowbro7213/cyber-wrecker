@@ -3,6 +3,7 @@ extends CanvasLayer
 ## 인게임 HUD: 에너지, 자원, 층/철거 진행, 영감 카드 진행, 부관 로그, 상호작용 프롬프트,
 ## 처음 한 번만 뜨는 힌트(HintDB), 오버클럭 발동 문구, 남은 잔해 안내 문구, 계단 막이 문구,
 ## 층 철거 완료·보너스 문구, 좌상단 [상태] 버튼(캠프에서만 보임, 누르면 status_requested).
+## 층 철거 완료·보너스 문구를 띄우는 순간 화면 반응(ScreenFeedbackPlayer)도 함께 재생한다.
 
 signal status_requested
 
@@ -17,12 +18,16 @@ const STAIR_WORK_TEXT := "UI_HUD_STAIR_WORK" # 그 밖의 층 계단 앞
 const FLOOR_CLEARED_TEXT := "UI_HUD_FLOOR_CLEARED" # 층 100% 철거 후 내려갈 때까지
 const FLOOR_BONUS_TEXT := "UI_HUD_FLOOR_BONUS" # 아래층으로 내려선 순간
 const FLOOR_BONUS_TEXT_SECONDS := 2.5
+## 문구와 함께 재생하는 화면 반응
+const FLOOR_CLEARED_FEEDBACK := preload("res://resources/feedback/screen_floor_cleared.tres")
+const FLOOR_BONUS_FEEDBACK := preload("res://resources/feedback/screen_floor_bonus.tres")
 
 var player: Player
 var building: Building
 var hint_text := ""
 
 var _root: Control
+var _screen_feedback: ScreenFeedbackPlayer
 var _crosshair: Crosshair
 var _energy_bar: ProgressBar
 var _energy_label: Label
@@ -48,6 +53,11 @@ func _ready() -> void:
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root)
+
+	# 화면 반응 (가장자리 빛 등): 다른 HUD 요소보다 뒤에 깔린다
+	_screen_feedback = ScreenFeedbackPlayer.new()
+	_root.add_child(_screen_feedback)
+	_screen_feedback.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	_crosshair = Crosshair.new()
 	_root.add_child(_crosshair)
@@ -264,6 +274,11 @@ func floor_text() -> String:
 	return tr(_floor_label.text) if _floor_label.visible else ""
 
 
+## 화면 반응 재생기 (테스트용)
+func screen_feedback() -> ScreenFeedbackPlayer:
+	return _screen_feedback
+
+
 ## 아래층으로 내려가기를 기다리는 안내를 지운다 (하루가 끝날 때 등)
 func clear_floor_text() -> void:
 	if _floor_tween != null:
@@ -279,6 +294,7 @@ func _on_floor_cleared(_floor_index: int) -> void:
 	_floor_label.text = FLOOR_CLEARED_TEXT
 	_floor_label.modulate.a = 1.0
 	_floor_label.visible = true
+	_screen_feedback.play(FLOOR_CLEARED_FEEDBACK)
 
 
 func _on_floor_descended(_floor_index: int) -> void:
@@ -287,6 +303,7 @@ func _on_floor_descended(_floor_index: int) -> void:
 	_floor_label.text = FLOOR_BONUS_TEXT
 	_floor_label.modulate.a = 1.0
 	_floor_label.visible = true
+	_screen_feedback.play(FLOOR_BONUS_FEEDBACK)
 	_floor_tween = _floor_label.create_tween()
 	_floor_tween.tween_interval(FLOOR_BONUS_TEXT_SECONDS)
 	_floor_tween.tween_property(_floor_label, "modulate:a", 0.0, 0.5)

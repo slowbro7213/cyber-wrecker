@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ScreenFeedback" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/screen_feedback.gd" id="1_feedback"]
+
+[resource]
+script = ExtResource("1_feedback")
+flash_color = Color(1, 0.9, 0.25, 1)
+flash_count = 1
+flash_fade_in = 0.12
+flash_hold = 0.3
+flash_fade_out = 0.7
+flash_gap = 0.0
+flash_peak = 0.85
+flash_width = 0.14

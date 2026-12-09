@@ -1,7 +1,7 @@
 class_name Player
 extends CharacterBody3D
 ## 1인칭 철거 로봇. 이동/시점/상호작용만 담당하고 공격은 AttackController, 자동화는 DroneController,
-## 오버클럭은 OverclockController.
+## 오버클럭은 OverclockController, 공격 화면 반응은 ImpactFeedbackPlayer(+ CameraShake).
 
 const JUMP_VELOCITY := 4.5
 const GRAVITY := 14.0
@@ -15,6 +15,8 @@ var attack: AttackController
 var drones: DroneController
 var overclock: OverclockController
 var weapon_view: WeaponView
+var camera_shake: CameraShake
+var impact_feedback: ImpactFeedbackPlayer
 var headlamp: SpotLight3D
 
 var controls_enabled := false
@@ -23,8 +25,6 @@ var respawn_point := Vector3.ZERO
 var fall_limit_y := -10.0
 var nearby_interactable: Node = null   # E 키 근접 상호작용 (기록물)
 var aim_clickable: Node = null         # 화면 중앙 조준 중인 좌클릭 대상
-
-var _shake := 0.0
 
 
 func _ready() -> void:
@@ -63,6 +63,13 @@ func _ready() -> void:
 	attack = AttackController.new()
 	add_child(attack)
 	attack.setup(self, camera)
+
+	camera_shake = CameraShake.new()
+	add_child(camera_shake)
+	camera_shake.setup(camera)
+	impact_feedback = ImpactFeedbackPlayer.new()
+	add_child(impact_feedback)
+	impact_feedback.setup(attack, camera_shake)
 
 	overclock = OverclockController.new()
 	add_child(overclock)
@@ -131,20 +138,8 @@ func _physics_process(delta: float) -> void:
 		teleport(respawn_point)
 
 
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
 	_update_interactable()
-	# 카메라 흔들림
-	if _shake > 0.0:
-		_shake = maxf(0.0, _shake - delta * 3.0)
-		camera.h_offset = randf_range(-1, 1) * _shake * 0.05
-		camera.v_offset = randf_range(-1, 1) * _shake * 0.05
-	else:
-		camera.h_offset = 0.0
-		camera.v_offset = 0.0
-
-
-func add_shake(amount: float) -> void:
-	_shake = minf(1.0, _shake + amount)
 
 
 ## 공격 동작 시작 (cycle = 공격 1회 주기, 초). 피해는 AttackController 가 내려친 순간에 준다.
@@ -155,11 +150,6 @@ func start_swing(cycle: float) -> void:
 ## 휘두르다 작업이 끝났을 때 무기를 제자리로.
 func cancel_swing() -> void:
 	weapon_view.cancel_swing()
-
-
-## 내려쳐서 맞힌 순간의 화면 흔들림
-func on_swing_impact(crit: bool) -> void:
-	add_shake(0.5 if crit else 0.2)
 
 
 func _update_interactable() -> void:
