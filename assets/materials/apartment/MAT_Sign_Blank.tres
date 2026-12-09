@@ -1,0 +1,7 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[resource]
+resource_name = "MAT_Sign_Blank"
+albedo_color = Color(0.800, 0.800, 0.780, 1)
+metallic = 0.00
+roughness = 0.50

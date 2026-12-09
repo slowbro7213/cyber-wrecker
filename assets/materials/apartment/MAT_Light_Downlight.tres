@@ -1,0 +1,10 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[resource]
+resource_name = "MAT_Light_Downlight"
+albedo_color = Color(1.000, 0.950, 0.850, 1)
+metallic = 0.00
+roughness = 0.40
+emission_enabled = true
+emission = Color(1.000, 0.950, 0.850, 1)
+emission_energy_multiplier = 2.00

@@ -284,7 +284,7 @@ G="C:/Program Files/Godot/Godot.exe"
 - Godot 텍스트 파일(`.import`, `.uid`, `.tres`, `.tscn`)은 일반 커밋. 클론 후 `git lfs install` 한 번. `*.blend1`은 gitignore.
 
 ### 9.5 세트 현황
-- `apartment_kit`(외관 모듈 21개): **게임 연동 없음.**
+- `apartment_kit`(외관 모듈 31개): 외피 층 외관만 연동 (`FacadeShell`, DESIGN.md §5 "외관"). 작업층 외벽 조각은 색 띠만 같다.
 - `interior_kit`(내피 표면 재질·소품 28개, 월드 투영 셰이더 `interior_surface.gdshader`): 문·창·천장 몰딩만 연동 (`InteriorDressing`, DESIGN.md §5 "조각 꾸미기"). 나머지 연동은 미정.
 - 모듈·재질·텍스처 목록, 다시 빌드 명령, 연동 시 정할 것은 [tools/blender/README.md](tools/blender/README.md).
 

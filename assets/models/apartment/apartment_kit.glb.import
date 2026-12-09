@@ -46,10 +46,25 @@ _subresources={
 "use_external/fallback_path": "res://assets/materials/apartment/MAT_Concrete_Raw.tres",
 "use_external/path": "res://assets/materials/apartment/MAT_Concrete_Raw.tres"
 },
+"MAT_Glass_Rail": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/materials/apartment/MAT_Glass_Rail.tres",
+"use_external/path": "res://assets/materials/apartment/MAT_Glass_Rail.tres"
+},
 "MAT_Glass_Window": {
 "use_external/enabled": true,
 "use_external/fallback_path": "res://assets/materials/apartment/MAT_Glass_Window.tres",
 "use_external/path": "res://assets/materials/apartment/MAT_Glass_Window.tres"
+},
+"MAT_Light_Downlight": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/materials/apartment/MAT_Light_Downlight.tres",
+"use_external/path": "res://assets/materials/apartment/MAT_Light_Downlight.tres"
+},
+"MAT_Metal_Dark": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/materials/apartment/MAT_Metal_Dark.tres",
+"use_external/path": "res://assets/materials/apartment/MAT_Metal_Dark.tres"
 },
 "MAT_Metal_Frame": {
 "use_external/enabled": true,
@@ -76,6 +91,16 @@ _subresources={
 "use_external/fallback_path": "res://assets/materials/apartment/MAT_Panel_Gray.tres",
 "use_external/path": "res://assets/materials/apartment/MAT_Panel_Gray.tres"
 },
+"MAT_Panel_LightGray": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/materials/apartment/MAT_Panel_LightGray.tres",
+"use_external/path": "res://assets/materials/apartment/MAT_Panel_LightGray.tres"
+},
+"MAT_Sign_Blank": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/materials/apartment/MAT_Sign_Blank.tres",
+"use_external/path": "res://assets/materials/apartment/MAT_Sign_Blank.tres"
+},
 "MAT_Stone_Granite": {
 "use_external/enabled": true,
 "use_external/fallback_path": "res://assets/materials/apartment/MAT_Stone_Granite.tres",
@@ -85,6 +110,11 @@ _subresources={
 "use_external/enabled": true,
 "use_external/fallback_path": "res://assets/materials/apartment/MAT_Stone_Limestone.tres",
 "use_external/path": "res://assets/materials/apartment/MAT_Stone_Limestone.tres"
+},
+"MAT_Trim_White": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/materials/apartment/MAT_Trim_White.tres",
+"use_external/path": "res://assets/materials/apartment/MAT_Trim_White.tres"
 }
 }
 }

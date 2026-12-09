@@ -6,7 +6,7 @@ extends Node3D
 ## - 층 f 의 천장 = 층 f+1 의 바닥. 플레이어는 위층부터 천장 → 벽 → 아래층 순으로 철거.
 ## - 이미 철거 완료된 층(> current_floor)은 생성하지 않는다.
 ## - 조각(Destructible)으로 만드는 층은 현재 층과 바로 아래층(발밑 슬래브)뿐이다 (LIVE_FLOORS).
-##   그 아래는 외피 덩어리(_shell, 충돌 있는 외벽 상자) 하나로 대신하고, 한 층 내려갈 때마다 다음 층을 조각으로 바꾼다.
+##   그 아래는 외피(_shell, 세대마다 충돌 상자 + FacadeShell 외관)로 대신하고, 한 층 내려갈 때마다 다음 층을 조각으로 바꾼다.
 ##   35층 × 2세대 조각을 한꺼번에 만들지 않기 위한 처리다. 코어는 외피와 별개로 1층부터 작업층까지 있다.
 ## - 처음(build)에는 두 층을 바로 만든다. 층을 철거해 내려가면 플레이어가 서는 층은 이미 조각으로 있고,
 ##   새로 필요한 그 아래층은 여러 프레임에 나눠 만든다 (STREAM_BUDGET_MSEC, 한 프레임에 몰아 만들면 약 55ms 멈칫한다).
@@ -58,7 +58,7 @@ var _weak_material: StandardMaterial3D
 var _weak_mesh: SphereMesh
 var _collapsing := false
 var _shell: StaticBody3D
-var _shell_material: Material
+var _facade: FacadeShell
 var _shell_floor := -1          # 외피가 덮는 꼭대기 = 이 층 바닥면 (다 만들어진 가장 낮은 조각 층)
 var _ceiling_layout: Array = []
 var _wall_layout: Array = []
@@ -80,6 +80,9 @@ func build() -> void:
 	_shell.name = "Shell"
 	_shell.collision_layer = Layers.WORLD
 	add_child(_shell)
+	_facade = FacadeShell.new()
+	_facade.name = "Facade"
+	add_child(_facade)
 	core = BuildingCore.new()
 	core.name = "Core"
 	add_child(core)
@@ -167,7 +170,6 @@ func _init_shared_resources() -> void:
 		d.albedo_color = (MAT_COLORS[mat_id] as Color).darkened(0.35)
 		d.roughness = 1.0
 		_damaged_materials[mat_id] = d
-	_shell_material = _surfaces.get_material("facade_all", Vector3.ZERO, false)
 	_flash_material = StandardMaterial3D.new()
 	_flash_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_flash_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -240,11 +242,13 @@ func _lowest_live_floor() -> int:
 	return maxi(0, GameState.current_floor - LIVE_FLOORS + 1)
 
 
-## 외피: 평면 직사각형마다 [지면 ~ 조각 층 아래] 높이의 상자. 외벽 바깥면에 맞춰 두께만큼 키운다.
+## 외피: 평면 직사각형마다 [지면 ~ 조각 층 아래] 높이의 충돌 상자(외벽 바깥면에 맞춰 두께만큼 키운다).
+## 보이는 외관(외벽·창·저층부·코니스·공동현관)은 FacadeShell 이 그린다.
 func _rebuild_shell() -> void:
 	for c in _shell.get_children():
 		c.queue_free()
 	var h := shell_height()
+	_facade.rebuild(maxi(0, _shell_floor))
 	if h <= 0.0:
 		return
 	var t := Balance.WALL_THICKNESS
@@ -257,13 +261,6 @@ func _rebuild_shell() -> void:
 		col.shape = shape
 		col.position = Vector3(c.x, h * 0.5, c.y)
 		_shell.add_child(col)
-		var mi := MeshInstance3D.new()
-		var mesh := BoxMesh.new()
-		mesh.size = box
-		mesh.material = _shell_material
-		mi.mesh = mesh
-		mi.position = col.position
-		_shell.add_child(mi)
 
 
 ## 층 하나를 한 번에 만든다
@@ -359,6 +356,11 @@ static func _append_unit_walls(out: Array, unit: Dictionary) -> void:
 		var kind: String = cls["kind"]
 		var axis: Vector2 = cls["axis"]
 		var skins: Array = WALL_SKINS[kind]
+		# 외벽 색 띠 (FacadeDB). 조각 중심으로 고르므로 띠 경계는 조각 경계와 같다
+		var band_of := func(along: float) -> String:
+			if kind != "exterior":
+				return ""
+			return FacadeDB.band_for(unit["id"], -axis, along, wall["openings"])
 		var col := 0
 		for span in split_spans(s0, s1, wall["openings"]):
 			var span_len: float = span["s1"] - span["s0"]
@@ -378,7 +380,8 @@ static func _append_unit_walls(out: Array, unit: Dictionary) -> void:
 					if top_row and kind != "interior" and part[0] == "wall":
 						y1 += Balance.SLAB_THICKNESS
 					var base := {"stack": stack, "unit": unit["id"], "mat": part[0], "y0": part[1], "y1": y1,
-						"len": w, "on_x": on_x, "axis": axis, "kind": kind, "span": span["type"], "top_row": top_row}
+						"len": w, "on_x": on_x, "axis": axis, "kind": kind, "span": span["type"], "top_row": top_row,
+						"wall_index": wi, "col": col, "band": band_of.call(mid)}
 					var nl := skins.size() if Balance.LAYERED_MATERIALS.has(part[0]) else 1
 					var lt := Balance.WALL_THICKNESS / nl
 					for layer in nl:
@@ -468,8 +471,9 @@ func _add_piece(f: int, entry: Dictionary, pos: Vector3, box_size: Vector3, axis
 	var mat_id: String = entry["mat"]
 	var skin: String = entry["skin"]
 	var face_dir: Vector3 = entry["face_dir"]
-	var mat: Material = _materials[mat_id] if skin.is_empty() else _surfaces.get_material(skin, face_dir, false)
-	var dmg: Material = _damaged_materials[mat_id] if skin.is_empty() else _surfaces.get_material(skin, face_dir, true)
+	var band: String = entry.get("band", "") if skin == "facade" else ""
+	var mat: Material = _materials[mat_id] if skin.is_empty() 		else _surfaces.get_material(skin, face_dir, false, band)
+	var dmg: Material = _damaged_materials[mat_id] if skin.is_empty() 		else _surfaces.get_material(skin, face_dir, true, band)
 	var piece := Destructible.new()
 	piece.setup(id, f, mat_id, box_size, _get_mesh(box_size), _get_shape(box_size),
 		mat, dmg, _flash_material, _weak_material, _weak_mesh)

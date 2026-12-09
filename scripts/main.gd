@@ -463,7 +463,7 @@ func _build_site() -> void:
 	label.font_size = 64
 	label.outline_size = 10
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.position = Vector3(0, 2.2, Building.front_z() + 1.5)
+	label.position = Vector3(0, 3.6, Building.front_z() + 1.5)  # 공동현관 포털(FacadeShell) 위
 	add_child(label)
 
 

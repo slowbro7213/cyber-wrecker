@@ -233,7 +233,8 @@ func _wall_material(c: Vector2, on_x: bool) -> Material:
 	if out_pos == out_neg:
 		return _surfaces.get_material("core_wall", Vector3.ZERO, false)
 	var outward := normal if out_pos else -normal
-	return _surfaces.get_material("core_facade", Vector3(outward.x, 0.0, outward.y), false)
+	return _surfaces.get_material("core_facade", Vector3(outward.x, 0.0, outward.y), false,
+		FacadeDB.CORE_BAND)
 
 
 func _opening_active(when: String, f: int) -> bool:
