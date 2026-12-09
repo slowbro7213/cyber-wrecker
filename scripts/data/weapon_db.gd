@@ -31,6 +31,8 @@ const WEAPONS := {
 			"miss_chance": 0.0}},
 		"harvest": ["aggregate"],
 		"color": Color(0.6, 0.55, 0.4),
+		"model": "res://assets/models/weapons/morningstar.glb",
+		"model_scale": 0.6,
 	},
 	"warhammer": {
 		"tier": 2,

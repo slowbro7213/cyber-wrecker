@@ -105,7 +105,8 @@ func test_04b_fabricator_locked_until_fabrication_skill() -> void:
 	assert_not_null(model_card.preview_model(), "모델이 있는 무기(오함마)는 카드 미리보기에 3D 모델")
 	assert_true(model_card.preview_model().turntable().find_children("*", "MeshInstance3D", true, false).size() > 0,
 		"미리보기에 메쉬가 들어감")
-	assert_null(wcard.preview_model(), "모델이 없는 무기는 색 사각형만")
+	assert_not_null(wcard.preview_model(), "모닝스타도 3D 모델 미리보기")
+	assert_null(_main.craft_menu.weapon_card("warhammer").preview_model(), "모델이 없는 무기는 색 사각형만")
 	wcard.hovered.emit(wcard)
 	assert_true(_main.craft_menu.tooltip().visible, "마우스오버 → 설명창")
 	assert_string_contains(_main.craft_menu.tooltip().body_text(), WeaponDB.weapon_desc("morningstar"), "설명은 설명창에")

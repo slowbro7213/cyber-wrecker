@@ -6,6 +6,7 @@
 형식: `## YYYY-MM-DD` 아래에 `- [문서 §절] 무엇이 어떻게 바뀌었는지 (이유)`.
 
 ## 2026-12-09
+- [DESIGN.md §9] 모닝스타에 3D 모델을 붙였다 (사용자 요청, `assets/models/weapons/morningstar.glb`). 이전에는 오함마만 모델이 있었다.
 - [DESIGN.md §4 / AGENTS.md §6.1] 한글 줄바꿈을 띄어쓰기 단위로 바꿨다 (사용자 요청). 이전에는 Godot 기본 규칙대로 음절 사이에서도 줄이 바뀌었다 (예: "위/해"). `LineBreakLanguage`가 글자 노드에 ICU 태그 `ko@lw=phrase`를 넣는다.
 - [DESIGN.md §4 / AGENTS.md §3·§6.1] UI 글꼴을 D2Coding에서 Sarasa Term K(서브셋, `tools/fonts/subset_font.py`)로 바꿨다 (리눅스 터미널 느낌의 아트 일관성, 사용자 결정). 공용 테마를 `get_window().theme` 대신 Godot 기본 테마에 합치도록 바꿨다. 이전에는 CanvasLayer에서 테마 상속이 끊겨 HUD·메뉴·팝업이 D2Coding이 아닌 Godot 기본 글꼴과 기본 스타일로 그려졌다. 글꼴의 시스템 대체를 끄고 글자 포함 검사 테스트를 추가했다.
 - [DESIGN.md §1, §5 / tools/blender/README.md §3 / AGENTS.md §9.5] apartment 키트를 게임에 연동했다 (사용자 결정: 외피 층만, 창은 평면 개구부에 맞춤, 상가 없는 주거 로비, 평면 기준 색 띠). 이전에는 외피가 외벽 마감 텍스처를 입힌 상자뿐이었고 키트는 "게임 연동 없음"이었다. 작업층 외벽 조각과 코어 바깥 면에도 같은 색 띠를 입힌다 (이전: 모두 크림). 공동현관 포털은 코어 로비문에 맞춰 안쪽 폭 2.54m·높이 2.7m로 바꾸고 유리문을 별도 모듈(`PortalDoors`)로 뺐다 (이전: 안쪽 폭 2.06m, 문 포함). 로비 간판 높이 2.2m → 3.6m (포털 위).
