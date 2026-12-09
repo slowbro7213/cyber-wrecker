@@ -47,7 +47,7 @@ static func miss_damage(stats: StatBlock) -> int:
 
 ## 관통 피해 비율: 맞은 겹 뒤 depth 번째 겹(0 = 바로 뒤)에 주는 비율.
 ## 바로 뒤 겹 = pierce_ratio, 그 뒤 겹 = pierce_ratio × pierce_falloff^depth (falloff 0 이면 바로 뒤 겹만).
-## 스킬로 얻은 pierce_ratio 도 같은 규칙이라 감쇠가 있는 장비(매시브 브레이커)를 들면 뒤 모든 겹에 적용된다.
+## 스킬로 얻은 pierce_ratio 도 같은 규칙이라 감쇠가 있는 장비(브레이커)를 들면 뒤 모든 겹에 적용된다.
 static func pierce_ratio(stats: StatBlock, depth: int) -> float:
 	var r := maxf(0.0, stats.get_value("pierce_ratio"))
 	if depth > 0:

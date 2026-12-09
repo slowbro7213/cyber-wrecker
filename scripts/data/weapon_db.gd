@@ -6,7 +6,7 @@ extends RefCounted
 ## TODO(기획): 장비별 빗맞을 확률 증감 수치 미정 → 지금은 모두 0.
 ## 관통: mods.add.pierce_ratio = 맞은 겹 바로 뒤 겹에 타격 피해 × 비율. pierce_falloff > 0 이면 뒤에 남은 모든 겹을
 ## 관통하고 한 겹 멀어질 때마다 비율 × pierce_falloff (스킬로 얻은 비율에도 적용, Combat.pierce_ratio).
-## TODO(기획): 매시브 브레이커의 감쇠 배율 0.5(바로 뒤 20% → 맨 뒤 10%)는 임시값.
+## TODO(기획): 브레이커의 감쇠 배율 0.5(바로 뒤 20% → 맨 뒤 10%)는 임시값.
 ## model(선택) = 1인칭 표시 GLB 경로, model_scale = 모델 배율 (규약은 WeaponView). 없으면 color 상자로 그린다.
 ## attack_motion(선택) = 공격 동작 AttackMotion 리소스 경로 (휘두르기 SwingMotion / 찌르기 ThrustMotion).
 ## 없으면 세로 내려치기 (WeaponView.DEFAULT_MOTION).

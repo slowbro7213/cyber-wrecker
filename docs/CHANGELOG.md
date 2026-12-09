@@ -5,6 +5,9 @@
 
 형식: `## YYYY-MM-DD` 아래에 `- [문서 §절] 무엇이 어떻게 바뀌었는지 (이유)`.
 
+## 2026-12-10
+- [DESIGN.md §6·§7] 무기 이름 '매시브 브레이커'(Massive Breaker)를 '브레이커'(Breaker)로 바꿨다 (사용자 요청). 내부 id `massive_breaker`는 세이브 호환을 위해 그대로 둔다.
+
 ## 2026-12-09
 - [DESIGN.md §10] Esc 메뉴에 개발자 도구 팝업(디버그 빌드 전용)을 추가했다: 자원 모두 +10000, 철거 경험치 +10000 (사용자 요청). 이전에는 디버그 키(F1~F3)만 있었다.
 - [DESIGN.md §6 조준·스윙] 해머드릴·매시브 브레이커의 공격 동작을 세로 내려치기에서 창처럼 찌르기로 바꿨다 (사용자 요청). 동작 리소스를 공통 틀 `AttackMotion`과 형제 구현 `SwingMotion`(이전 `SwingStyle`)·`ThrustMotion`으로 나눴다 (사용자 요청: 휘두르기와 찌르기를 형제 객체로). 리소스 폴더 `resources/swing/` → `resources/attack_motion/`, `WeaponDB` 키 `swing_style` → `attack_motion`.

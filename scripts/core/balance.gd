@@ -18,7 +18,7 @@ const BASE_STATS := {
 	"execute_chance": 0.0,
 	# 관통: 맞은 겹 바로 뒤 겹(같은 자리 겹 묶음, 보는 쪽 기준)에 이번 타격 피해 × 비율 (최소 1). 빗나간 조각은 관통하지 않는다.
 	# pierce_ratio = 바로 뒤 겹 비율. pierce_falloff > 0 이면 뒤에 남은 모든 겹을 관통하고, 한 겹 멀어질 때마다 비율 × pierce_falloff
-	# (0 이면 바로 뒤 한 겹만). 규칙은 Combat.pierce_ratio. 기본 0 (스킬 '관통 공명 타격' 계열, 해머드릴, 매시브 브레이커)
+	# (0 이면 바로 뒤 한 겹만). 규칙은 Combat.pierce_ratio. 기본 0 (스킬 '관통 공명 타격' 계열, 해머드릴, 브레이커)
 	"pierce_ratio": 0.0,
 	"pierce_falloff": 0.0,
 	# 약점이 없는 조각을 직접 때렸을 때 약점이 생길 확률 5%. TODO(기획): 스킬트리 등으로 확률을 올리는 노드/카드 추가

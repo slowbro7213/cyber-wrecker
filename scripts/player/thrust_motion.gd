@@ -1,6 +1,6 @@
 class_name ThrustMotion
 extends AttackMotion
-## 찌르기 동작 (해머드릴, 매시브 브레이커: 창으로 찌르듯). 형제: SwingMotion.
+## 찌르기 동작 (해머드릴, 브레이커: 창으로 찌르듯). 형제: SwingMotion.
 ## 쉬는 자세(끝이 앞을 향함) → draw(손잡이 축으로 뒤로 당기기) → thrust(조준점으로 곧게 내지르기, 끝 = 피해 시점)
 ## → hold(박힌 채 떨림, 되돌리기 시간 × hold_ratio) → 쉬는 자세로 빠지기.
 

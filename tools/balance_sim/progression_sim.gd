@@ -19,7 +19,7 @@ extends RefCounted
 ## - 드론 작업 반경(drone_range), 로봇개 이동 속도·사거리 (둘 다 늘 표적이 있다고 본다)
 ## - 층 마지막 잔해를 찾아다니는 시간 (남은 잔해 안내·레이더 드론), 아래층으로 내려가는 시간
 ## - 이동 속도(move_speed)·공격 사거리(attack_range) (이동·조준 손실은 work_efficiency 고정)
-## - 기록물 태블릿 에너지, 카드 리롤, 자원 줍기 실패, 곁가지 무기(매시브 브레이커)
+## - 기록물 태블릿 에너지, 카드 리롤, 자원 줍기 실패, 곁가지 무기(브레이커)
 ## - 출근 이동은 에너지를 쓰지 않으므로 모델에 필요 없다.
 
 ## 공격 반경(m) → 1타당 함께 맞는 조각 수 평균 (벽 조준). HitCalibrator 실측값.
@@ -465,7 +465,7 @@ static func _cost_value(cost: Dictionary) -> float:
 
 
 func _next_weapon() -> String:
-	var path := WeaponDB.upgrade_path()   # 곁가지 무기(매시브 브레이커 등)는 만들지 않는다
+	var path := WeaponDB.upgrade_path()   # 곁가지 무기(브레이커 등)는 만들지 않는다
 	var i := path.find(weapon)
 	return path[i + 1] if i + 1 < path.size() else ""
 

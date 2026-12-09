@@ -23,7 +23,7 @@ func test_weapon_crafting_requires_fabrication_skill() -> void:
 func test_massive_breaker_is_resource_side_weapon() -> void:
 	var mb := WeaponDB.get_weapon("massive_breaker")
 	var drill := WeaponDB.get_weapon("hammer_drill")
-	assert_eq(WeaponDB.weapon_name("massive_breaker"), "매시브 브레이커")
+	assert_eq(WeaponDB.weapon_name("massive_breaker"), "브레이커")
 	assert_eq(int(mb["tier"]), int(drill["tier"]), "해머드릴과 같은 티어 (곁가지)")
 	assert_true(WeaponDB.ORDER.has("massive_breaker"), "제조 목록에 있음")
 	assert_false(WeaponDB.upgrade_path().has("massive_breaker"), "주 진행 경로에는 없음")
