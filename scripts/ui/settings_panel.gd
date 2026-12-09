@@ -2,8 +2,8 @@ class_name SettingsPanel
 extends PanelContainer
 ## 설정 화면 패널. 탭: 게임플레이(언어, 마우스 감도) / 비디오(화면 모드, 해상도, 밝기) / 오디오(마스터 볼륨).
 ## 다른 메뉴에 그대로 끼워 쓸 수 있는 재사용 컴포넌트.
-## 비디오 탭 항목은 바꾸는 즉시 반영·저장한다. 게임플레이·오디오 탭은 [적용] 시 반영·저장한다.
-## 반영할 때마다 EventBus.settings_applied 발신. [뒤로] 시 back_requested 발신.
+## 모든 항목은 바꾸는 즉시 반영·저장한다 ([적용] 버튼 없음). 반영할 때마다 EventBus.settings_applied 발신.
+## [뒤로] 시 back_requested 발신.
 ## 고정 문구는 번역 키를 그대로 넣어 Godot 자동 번역에 맡긴다 (언어를 바꾸면 바로 바뀐다).
 
 signal back_requested
@@ -51,9 +51,6 @@ func _ready() -> void:
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	buttons.add_theme_constant_override("separation", 12)
 	v.add_child(buttons)
-	var apply_btn := UiKit.button("UI_SETTINGS_APPLY", _on_apply)
-	apply_btn.custom_minimum_size = Vector2(140, 40)
-	buttons.add_child(apply_btn)
 	var back_btn := UiKit.button("UI_SETTINGS_BACK", func() -> void: back_requested.emit())
 	back_btn.custom_minimum_size = Vector2(140, 40)
 	buttons.add_child(back_btn)
@@ -92,9 +89,11 @@ func _build_gameplay_tab() -> void:
 	_locale_option = OptionButton.new()
 	for i in GameSettings.LOCALES.size():
 		_locale_option.add_item(GameSettings.LOCALE_NAMES[GameSettings.LOCALES[i]], i)
+	_locale_option.item_selected.connect(_on_locale_selected)
 	_add_row(grid, "UI_SETTINGS_LANGUAGE", _locale_option)
 	_sens_slider = _add_slider_row(grid, "UI_SETTINGS_SENSITIVITY", GameSettings.SENSITIVITY_MIN,
 		GameSettings.SENSITIVITY_MAX, GameSettings.SENSITIVITY_STEP, "%.2fx", 1.0)
+	_sens_slider.value_changed.connect(_on_sensitivity_changed)
 
 
 func _build_video_tab() -> void:
@@ -119,6 +118,7 @@ func _build_audio_tab() -> void:
 	var grid := _add_tab("UI_SETTINGS_TAB_AUDIO")
 	_volume_slider = _add_slider_row(grid, "UI_SETTINGS_MASTER_VOLUME", 0.0, 1.0, GameSettings.VOLUME_STEP,
 		"%.0f%%", 100.0)
+	_volume_slider.value_changed.connect(_on_volume_changed)
 
 
 ## 탭 하나 (제목 = 번역 키, TabContainer 가 자동 번역). 항목은 2열 격자 (이름 | 위젯).
@@ -186,16 +186,28 @@ func _update_enabled() -> void:
 	_note.visible = not lines.is_empty()
 
 
-## [적용]: 게임플레이·오디오 탭 (비디오 탭은 이미 반영돼 있다)
-func _on_apply() -> void:
-	GameSettings.set_locale(GameSettings.LOCALES[maxi(_locale_option.selected, 0)])
-	GameSettings.set_mouse_sensitivity(_sens_slider.value)
-	GameSettings.set_master_volume(_volume_slider.value)
-	GameSettings.save_settings()
+func _on_locale_selected(index: int) -> void:
+	if _syncing or index < 0 or index >= GameSettings.LOCALES.size():
+		return
+	GameSettings.set_locale(GameSettings.LOCALES[index])
 	GameSettings.apply_locale()
-	GameSettings.apply_audio()
 	_update_enabled()   # 안내 문구는 tr() 로 만든 글이라 언어가 바뀌면 다시 만든다
-	EventBus.settings_applied.emit()
+	_commit()
+
+
+func _on_sensitivity_changed(value: float) -> void:
+	if _syncing:
+		return
+	GameSettings.set_mouse_sensitivity(value)
+	_commit()
+
+
+func _on_volume_changed(value: float) -> void:
+	if _syncing:
+		return
+	GameSettings.set_master_volume(value)
+	GameSettings.apply_audio()
+	_commit()
 
 
 func _on_mode_selected(index: int) -> void:
@@ -203,27 +215,26 @@ func _on_mode_selected(index: int) -> void:
 	if _syncing:
 		return
 	GameSettings.window_mode = index
-	_commit_video(true)
+	_commit(true)
 
 
 func _on_resolution_selected(index: int) -> void:
 	if _syncing or index < 0 or index >= _resolutions.size():
 		return
 	GameSettings.resolution = _resolutions[index]
-	_commit_video(true)
+	_commit(true)
 
 
 func _on_brightness_changed(value: float) -> void:
 	if _syncing:
 		return
 	GameSettings.set_brightness(value)
-	_commit_video(false)
+	_commit()
 
 
-## 비디오 항목 즉시 반영: 저장 → (화면 모드·해상도면) 창에 적용 → 밝기 등을 읽는 노드에 알림.
-## 창 적용은 창을 가운데로 옮기므로 밝기 슬라이더에서는 하지 않는다.
-## 저장은 이미 반영된 값(GameSettings)만 쓰므로 [적용] 전의 게임플레이·오디오 위젯 값은 들어가지 않는다.
-func _commit_video(apply_window: bool) -> void:
+## 바뀐 값 저장 → (화면 모드·해상도면) 창에 적용 → 밝기 등을 읽는 노드에 알림.
+## 창 적용은 창을 가운데로 옮기므로 화면 모드·해상도를 바꿀 때만 한다.
+func _commit(apply_window := false) -> void:
 	GameSettings.save_settings()
 	if apply_window:
 		GameSettings.apply(get_window())

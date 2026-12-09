@@ -6,6 +6,7 @@
 형식: `## YYYY-MM-DD` 아래에 `- [문서 §절] 무엇이 어떻게 바뀌었는지 (이유)`.
 
 ## 2026-12-09
+- [DESIGN.md §4] 게임플레이(언어, 마우스 감도)·오디오(마스터 볼륨) 설정도 바꾸는 즉시 반영·저장하고 [적용] 버튼을 없앴다 (사용자 요청). 이전에는 비디오만 즉시 반영이고 나머지는 [적용]이었다.
 - [DESIGN.md §4] 비디오 설정(화면 모드, 해상도, 밝기)은 [적용] 없이 바꾸는 즉시 반영·저장한다 (사용자 요청). 이전에는 모든 탭이 [적용]으로 반영됐다. 게임플레이·오디오는 그대로 [적용].
 - [AGENTS.md §4.6 / DESIGN.md §4] 설정 화면을 탭(게임플레이 / 비디오 / 오디오)으로 나누고 언어 선택, 화면 밝기(3D 화면, 50~150%), 마스터 볼륨(0~100%)을 추가했다 (사용자 요청). 이전에는 탭 없이 화면 모드·해상도·마우스 감도만 있었고 언어는 settings.cfg에서만 바꿀 수 있었다. 언어가 실행 중에 바뀌므로 고정 UI 문구는 키를 그대로 넣어 자동 번역에 맡기는 규칙을 추가했다.
 - [AGENTS.md §4.6, §4.3, §2.4 / DESIGN.md §1] 다국어를 표시 문구 전체로 넓혔다. 무기·청구·카드·기록물·엔딩·부관 대사·스탯·재질·자원·UI·힌트 문구를 영역별 CSV(weapons, shop, cards, lore, endings, adjutant, stats, ui)로 옮기고 DB의 `name`/`desc`/`title`/`body`/`text` 필드, `Balance.STAT_LABELS`/`MATERIAL_LABELS`, `Res.NAMES`, `GameSettings.MODE_NAMES`, `ShopDB.TABS` 값(탭 이름), `AdjutantLines.LINES`의 문장, `EndingResolver.ENDINGS`의 문구를 지웠다 (이전에는 스킬만 CSV였고 나머지는 한국어로 코드·DB에 있었다). 정적 조회 헬퍼 `Loc.t` 추가. 영문 무기명 "워해머"는 상표를 피해 "War Hammer"로 썼다.

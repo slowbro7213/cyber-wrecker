@@ -47,17 +47,38 @@ func test_mouse_sensitivity_roundtrip_and_clamp() -> void:
 	assert_eq(GameSettings.mouse_sensitivity, GameSettings.SENSITIVITY_MIN, "하한 제한")
 
 
-func test_settings_panel_applies_sensitivity_slider() -> void:
+func test_gameplay_settings_apply_immediately() -> void:
 	var panel := SettingsPanel.new()
 	add_child_autofree(panel)
 	GameSettings.set_mouse_sensitivity(0.5)
 	panel.sync_from_settings()
-	var slider: HSlider = panel._sens_slider
-	assert_almost_eq(slider.value, 0.5, 0.0001, "슬라이더가 현재 감도로 동기화")
-	slider.value = 2.0
-	assert_almost_eq(GameSettings.mouse_sensitivity, 0.5, 0.0001, "적용 전에는 반영 안 됨")
-	panel._on_apply()
-	assert_almost_eq(GameSettings.mouse_sensitivity, 2.0, 0.0001, "적용 시 감도 반영")
+	assert_almost_eq(panel._sens_slider.value, 0.5, 0.0001, "슬라이더가 현재 감도로 동기화")
+	watch_signals(EventBus)
+	panel._sens_slider.value = 2.0
+	assert_almost_eq(GameSettings.mouse_sensitivity, 2.0, 0.0001, "감도는 움직이는 즉시 반영")
+	var en: int = GameSettings.LOCALES.find("en")
+	panel._locale_option.select(en)
+	panel._locale_option.item_selected.emit(en)
+	assert_eq(GameSettings.locale, "en")
+	assert_eq(TranslationServer.get_locale(), "en", "언어는 고르는 즉시 전환")
+	assert_signal_emitted(EventBus, "settings_applied")
+	GameSettings.reset_to_defaults()
+	GameSettings.load_settings()
+	assert_almost_eq(GameSettings.mouse_sensitivity, 2.0, 0.0001, "바로 저장됨")
+	assert_eq(GameSettings.locale, "en", "바로 저장됨")
+
+
+func test_audio_settings_apply_immediately() -> void:
+	var panel := SettingsPanel.new()
+	add_child_autofree(panel)
+	panel.sync_from_settings()
+	panel._volume_slider.value = 0.25
+	assert_almost_eq(GameSettings.master_volume, 0.25, 0.0001, "볼륨은 움직이는 즉시 반영")
+	var bus := AudioServer.get_bus_index("Master")
+	assert_almost_eq(AudioServer.get_bus_volume_db(bus), linear_to_db(0.25), 0.01, "Master 버스에도 바로 적용")
+	GameSettings.reset_to_defaults()
+	GameSettings.load_settings()
+	assert_almost_eq(GameSettings.master_volume, 0.25, 0.0001, "바로 저장됨")
 
 
 func test_brightness_and_volume_roundtrip_and_clamp() -> void:
@@ -107,26 +128,7 @@ func test_settings_panel_has_gameplay_video_audio_tabs() -> void:
 	assert_true(panel.tabs().get_child(2).is_ancestor_of(panel._volume_slider), "볼륨은 오디오 탭")
 
 
-func test_settings_panel_apply_button_applies_language_and_volume() -> void:
-	var panel := SettingsPanel.new()
-	add_child_autofree(panel)
-	panel.sync_from_settings()
-	watch_signals(EventBus)
-	panel._locale_option.select(GameSettings.LOCALES.find("en"))
-	panel._volume_slider.value = 0.25
-	assert_eq(TranslationServer.get_locale(), "ko", "적용 전에는 그대로")
-	assert_eq(GameSettings.master_volume, GameSettings.DEFAULT_MASTER_VOLUME, "볼륨도 적용 전에는 그대로")
-	panel._on_apply()
-	assert_eq(GameSettings.locale, "en")
-	assert_eq(TranslationServer.get_locale(), "en", "적용하면 바로 언어 전환")
-	assert_almost_eq(GameSettings.master_volume, 0.25, 0.0001)
-	assert_signal_emitted(EventBus, "settings_applied")
-	GameSettings.reset_to_defaults()
-	GameSettings.load_settings()
-	assert_eq(GameSettings.locale, "en", "저장됨")
-
-
-func test_video_settings_apply_immediately_without_apply_button() -> void:
+func test_video_settings_apply_immediately() -> void:
 	var panel := SettingsPanel.new()
 	add_child_autofree(panel)
 	panel.sync_from_settings()
@@ -147,18 +149,6 @@ func test_video_settings_apply_immediately_without_apply_button() -> void:
 	assert_almost_eq(GameSettings.brightness, 1.3, 0.0001, "바로 저장됨")
 	assert_eq(GameSettings.window_mode, GameSettings.MODE_FULLSCREEN, "바로 저장됨")
 	assert_eq(GameSettings.resolution, Vector2i(1280, 720), "바로 저장됨")
-
-
-func test_video_change_does_not_commit_unapplied_gameplay_settings() -> void:
-	var panel := SettingsPanel.new()
-	add_child_autofree(panel)
-	panel.sync_from_settings()
-	panel._locale_option.select(GameSettings.LOCALES.find("en"))   # [적용] 안 누름
-	panel._brightness_slider.value = 0.8
-	assert_eq(GameSettings.locale, "ko", "언어는 [적용] 전이라 그대로")
-	GameSettings.reset_to_defaults()
-	GameSettings.load_settings()
-	assert_eq(GameSettings.locale, "ko", "저장에도 안 들어감")
 
 
 func test_sync_from_settings_does_not_commit() -> void:
