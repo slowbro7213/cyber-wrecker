@@ -2,6 +2,7 @@ class_name PauseMenu
 extends CanvasLayer
 ## ESC 일시정지 메뉴. 열려 있는 동안 SceneTree 전체 일시정지(에너지 소모·이동·공격 모두 정지).
 ## 화면은 어둡게 덮고 중앙 팝업으로 표시한다. [설정]은 같은 팝업 안에서 SettingsPanel 로 전환.
+## [개발자 도구](디버그 빌드에서만)도 같은 팝업 안에서 DevToolsPanel 로 전환.
 ## 팝업 바깥(어둡게 덮인 게임 화면)을 좌/우클릭하면 메뉴를 닫고 게임으로 돌아간다 (설정 화면에서도 같음, 미적용 설정은 버림).
 
 signal resumed
@@ -11,9 +12,11 @@ const LICENSES_SCREEN := preload("res://scenes/open_source_licenses_screen.tscn"
 
 var _main_panel: PanelContainer
 var _settings_panel: SettingsPanel
+var _dev_panel: DevToolsPanel
 var _resume_btn: Button
 var _settings_btn: Button
 var _licenses_btn: Button
+var _dev_btn: Button
 var _licenses_screen: OpenSourceLicensesScreen
 
 
@@ -51,6 +54,9 @@ func _ready() -> void:
 	v.add_child(_settings_btn)
 	_licenses_btn = _menu_button("UI_OPEN_SOURCE_LICENSES", _show_licenses)
 	v.add_child(_licenses_btn)
+	if OS.is_debug_build():
+		_dev_btn = _menu_button("UI_DEV_TITLE", show_dev_tools)
+		v.add_child(_dev_btn)
 	v.add_child(_menu_button("UI_PAUSE_QUIT", func() -> void: quit_requested.emit()))
 
 	_settings_panel = SettingsPanel.new()
@@ -58,6 +64,12 @@ func _ready() -> void:
 	center.add_child(_settings_panel)
 	_settings_panel.back_requested.connect(show_main)
 	_settings_panel.visible = false
+
+	_dev_panel = DevToolsPanel.new()
+	_dev_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	center.add_child(_dev_panel)
+	_dev_panel.back_requested.connect(show_main)
+	_dev_panel.visible = false
 
 	_licenses_screen = LICENSES_SCREEN.instantiate() as OpenSourceLicensesScreen
 	add_child(_licenses_screen)
@@ -70,7 +82,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not visible or _licenses_screen.visible or not event.is_action_pressed("ui_cancel"):
 		return
 	get_viewport().set_input_as_handled()
-	if _settings_panel.visible:
+	if _settings_panel.visible or _dev_panel.visible:
 		show_main()
 	else:
 		close()
@@ -108,11 +120,27 @@ func show_settings() -> void:
 	_settings_panel.sync_from_settings()
 
 
+func is_dev_tools_open() -> bool:
+	return visible and _dev_panel.visible
+
+
+## 개발자 도구 화면 (디버그 빌드에서만 버튼이 있다)
+func show_dev_tools() -> void:
+	_main_panel.visible = false
+	_dev_panel.visible = true
+	_dev_panel.focus_default()
+
+
 func show_main() -> void:
-	var from_settings := _settings_panel.visible
+	var back_to := _resume_btn
+	if _settings_panel.visible:
+		back_to = _settings_btn
+	elif _dev_panel.visible and _dev_btn != null:
+		back_to = _dev_btn
 	_settings_panel.visible = false
+	_dev_panel.visible = false
 	_main_panel.visible = true
-	(_settings_btn if from_settings else _resume_btn).grab_focus()
+	back_to.grab_focus()
 
 
 func _show_licenses() -> void:

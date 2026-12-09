@@ -157,6 +157,12 @@ func add_demolition(amount: float) -> void:
 		EventBus.card_offer_requested.emit()
 
 
+## 철거 경험치만 더한다 (누적 철거량·영감 카드·하루 결산에는 넣지 않음). 개발자 도구용.
+func grant_xp(amount: float) -> void:
+	demolition_xp += amount
+	EventBus.demolition_changed.emit(demolition_total, demolition_xp)
+
+
 func pending_card_offers() -> int:
 	var n := 0
 	while demolition_total >= Balance.card_threshold(cards_claimed + n):
