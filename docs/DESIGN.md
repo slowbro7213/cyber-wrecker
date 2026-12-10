@@ -7,17 +7,17 @@ Godot 4.7 / GDScript / Forward+ (D3D12). 모든 씬 노드는 코드로 조립�
 
 ```
 autoload/         EventBus(전역 시그널 허브), GameState(영속 상태 + 규칙 + 저장/로드)
-scripts/core/     순수 로직: Balance(모든 수치), StatBlock, Combat(피해/드랍), Overclock, LeftoverReveal, Layers, GameSettings, PlayerId
+scripts/core/     순수 로직: Balance(모든 수치), StatBlock, Combat(피해/드랍), PickupState(자원 픽업 규칙), Overclock, LeftoverReveal, Layers, GameSettings, PlayerId
 scripts/data/     *_db.gd 정적 데이터: 무기, 스킬트리, 영감 카드, 청구 품목, 기록물, 부관 대사, 힌트, 엔딩 판정,
                   동 평면(BuildingPlanDB), 세대 평면(UnitPlanDB), 조각 키트 메쉬(InteriorModelDB), 외관(FacadeDB)
 scripts/world/    Building(조각 생성·층 진행), BuildingCore(계단홀·계단·엘리베이터), Destructible(조각·겹),
-                  표면·꾸미기, 외피 외관(FacadeShell·FacadeLayout), 자원, 캠프(부관·제조기), 조명, 연출
+                  표면·꾸미기, 외피 외관(FacadeShell·FacadeLayout), 자원(PickupField·PickupMeshes), 캠프(부관·제조기), 조명, 연출
 scripts/player/   Player(이동/시점/상호작용) + 컴포넌트(공격, 드론, 오버클럭, 로봇개, 1인칭 무기, 공격 화면 반응)
 scripts/ui/       HUD, 캠프·제조 메뉴, 스킬트리, 팝업(상태·결과·카드·일시정지·설정·선택), UiKit, LineBreakLanguage(한글 줄바꿈)
 scripts/main.gd   하루 사이클 상태 머신 + 씬 조립
 localization/     Godot 번역 CSV (keys, ko, en), 영역별: skills, weapons, shop, cards, lore, endings, adjutant, stats, ui — AGENTS.md §4.6
 tests/            GUT — unit/, integration/(하루 사이클 흐름), hooks/(세이브·설정 경로 격리)
-tools/            balance_sim/(AGENTS.md §8), blender/(규칙은 AGENTS.md §9, 설치·키트 목록은 tools/blender/README.md)
+tools/            balance_sim/(AGENTS.md §8), perf/·pickups/(AGENTS.md §5·§9.5), blender/(규칙은 AGENTS.md §9, 설치·키트 목록은 tools/blender/README.md)
 assets/           3D 에셋 (Git LFS): models/, textures/, materials/, shader/
 resources/        게임 데이터 리소스(.tres): feedback/(공격 화면 반응 ImpactFeedback, 사건 화면 반응 ScreenFeedback)
 ```
@@ -102,7 +102,7 @@ CAMP(캠프 자유 이동) ─[1층 로비 엘리베이터 카 안 진입 = 하�
   1. `GameState.mark_floor_cleared()`(`floor_clear_pending`, 저장됨)로 기다림 상태. `current_floor`는 그대로라 공격 대상이 없다. HUD 중상단 "철거 완료, 아래층으로 이동하세요"(`Hud.FLOOR_CLEARED_TEXT`)와 동시에 화면 가장자리가 노랗게 한 번 점멸한다 (`Hud.FLOOR_CLEARED_FEEDBACK`). 남은 잔해 안내는 끈다.
   2. `BuildingCore.open_descent()`: 그 층과 아래층의 계단 막이를 풀고, 아래층을 엘리베이터 정지층에 넣는다. 아래층 참에서 그 아래 계단으로는 여전히 못 간다.
   3. 계단으로 내려가면 main이 매 프레임 `Building.is_descent_reached(발 위치)`를 확인한다 (철거한 층 바닥보다 `DESCENT_DEPTH` 아래, 계단 구간 밖). 엘리베이터 카 안 버튼 → 선택 팝업에서 아래층을 고르면 바로 4로 가고 아래층 엘리베이터 앞으로 워프한다.
-  4. `Building.descend()`: 위층 코어 자리에 파편을 튀기고 철거 완료 보너스(`Balance.FLOOR_CLEAR_BONUS`, 습득 스탯과 무관)를 homing `Pickup`으로 떨어뜨린다 (습득 반경·회수 드론 없이 플레이어에게 날아온다). → `advance_floor()` → `_stream_floors()`(계단 막이·정지층 원래대로) → `EventBus.floor_descended` → HUD "철거 완료 보너스 획득!"와 동시에 가장자리 노란 빛이 짧게 3번 점멸 (`Hud.FLOOR_BONUS_FEEDBACK`), 떨어짐 복귀 지점과 로봇개를 새 작업층으로.
+  4. `Building.descend()`: 위층 코어 자리에 파편을 튀기고 철거 완료 보너스(`Balance.FLOOR_CLEAR_BONUS`, 습득 스탯과 무관)를 homing 픽업(`PickupField.spawn`)으로 떨어뜨린다 (습득 반경·회수 드론 없이 플레이어에게 날아온다). → `advance_floor()` → `_stream_floors()`(계단 막이·정지층 원래대로) → `EventBus.floor_descended` → HUD "철거 완료 보너스 획득!"와 동시에 가장자리 노란 빛이 짧게 3번 점멸 (`Hud.FLOOR_BONUS_FEEDBACK`), 떨어짐 복귀 지점과 로봇개를 새 작업층으로.
   - 내려가기 전에 하루가 끝나면 다음 날 `_start_work`에서 `descend()`를 먼저 부른다. 마지막 층(1층)은 완료 즉시 `advance_floor()` → 엔딩.
   - 붕괴 코드(`Building._check_floor_clear`, `COLLAPSE_DEMOLITION_RATIO`)는 `FLOOR_CLEAR_RATIO`가 1.0 미만일 때만 쓰인다.
 - **남은 잔해 안내**: 현재 층의 `LEFTOVER_REVEAL_RATIO`(90%) 이상을 부순 뒤 `LEFTOVER_REVEAL_DELAY`(작업 시간 5초)가 지나면 남은 조각을 하이라이트(`Destructible.set_highlighted`, `leftover_highlight.gdshader`, 깊이 검사 없음)하고 HUD에 "남은 잔해까지 마무리하세요!". 규칙 `LeftoverReveal`, 표시 `LeftoverGuide`. 층이 바뀌거나 하루가 끝나면 끄고 다시 센다 (`EventBus.leftover_reveal_changed`). **레이더 드론**(`radar_drone` 스탯)이 있으면 대기 없이 안내한다 (어깨 위 표시용, 때리지 않는다).
@@ -126,7 +126,7 @@ CAMP(캠프 자유 이동) ─[1층 로비 엘리베이터 카 안 진입 = 하�
 - **행운**: 조각이 자원을 떨어뜨리며 부서질 때(플레이어·드론·충격파·약점 연쇄, 붕괴 제외) `luck_chance` 확률로 습득 자원 × `luck_yield_mult` (`Combat.roll_luck`, `Building._on_piece_broken`). 연출 금색 "행운! ×N".
 - **오버클럭** (발동형, 규칙 `Overclock` / 컴포넌트 `OverclockController`): 대기 중 플레이어 공격(빗맞음 포함)을 세어 `OVERCLOCK_MIN_HITS`번째부터 매 공격 `overclock_chance` 판정, `OVERCLOCK_RAMP_HITS`타마다 `overclock_chance_ramp`만큼 오른다. 발동하면 `overclock_duration` 동안 `GameState.overclock_active` → `Overclock.active_mods`(공격 속도·반경·공격당 에너지). 지속 중에는 세지 않는다. 작업이 끝나면 즉시 끝난다. HUD "오버클럭 발동!!".
 - **자원 드랍**: 무기의 `harvest` 목록에 없는 자원은 드랍되지 않는다 (해머드릴·브레이커는 철근을 얻는다). 드랍 확률 가산 스탯(`drop_chance_<자원>`, `Balance.DROP_CHANCE_STATS`)이 있으면 드랍 표에 그 자원이 있는 재질에서 `(채취 가능 ? 표 확률 : 0) + 가산` (`Combat.drop_chance`, 게임·시뮬레이터 공용).
-- 골재 아이템은 `assets/models/pickups/`의 텍스처가 포함된 돌 메쉬 세 종을 공유하고, 생성된 아이템마다 하나를 사용한다. 재질·텍스처는 GLB 내장(4096²) 대신 `tools/pickups/build_pickup_assets.gd`가 꺼낸 `assets/materials/pickups/MAT_Stone0N.tres`·`assets/textures/pickups/T_Stone0N_BC.png`(512²)를 쓰고, 픽업은 그림자를 드리우지 않는다. 픽업은 개별 노드다: RTX 3060·Forward+ 실측(`tools/perf/run_pickup_bench.gd`)에서 골재 픽업 1,000개가 드로우 콜 10회(엔진이 묶어 그림), 평균 1.6ms로 같은 배치의 MultiMesh(1.1ms)와 차이가 작아 MultiMesh로 바꾸지 않았다. 한 층 858조각이 다 쌓여도 픽업은 이 범위다.
+- 골재 아이템은 `assets/models/pickups/`의 텍스처가 포함된 돌 메쉬 세 종을 공유하고, 생성된 아이템마다 하나를 사용한다. 재질·텍스처는 GLB 내장(4096²) 대신 `tools/pickups/build_pickup_assets.gd`가 꺼낸 `assets/materials/pickups/MAT_Stone0N.tres`·`assets/textures/pickups/T_Stone0N_BC.png`(512²)를 쓰고, 픽업은 그림자를 드리우지 않는다. 픽업은 `Building`의 자식 컴포넌트 `PickupField`가 모아 관리한다: 규칙(낙하·습득 반경·자동 회수·homing)은 `PickupState`, 매 프레임 플레이어·습득 스탯은 한 번만 읽는다. 표현은 `_view_add`/`_view_remove`와 `step()`의 표현 갱신 블록에만 있고 지금은 픽업마다 `MeshInstance3D`다 (멈춘 픽업은 `rotate_y`만). RTX 3060·Forward+ 실측(`tools/perf/run_pickup_bench.gd --player=1`)에서 골재 픽업 1,000개가 드로우 콜 10회(엔진이 묶어 그림), 평균 1.6ms(노드별 `Pickup` 시절 2.7ms)로 같은 배치의 MultiMesh(1.1ms)와 차이가 작아 MultiMesh로 바꾸지 않았다. 한 층 858조각이 다 쌓여도 픽업은 이 범위다.
 - 자원 가치(골재 환산): 철근 5, 목재 10, 구리 100, 유리 500, 고무 1000. 용도(기획): 골재·철근(일반)은 아이템, 에너지 충전/확장, 무기 강화. 유리·목재·구리·고무(특수)는 아이템, 무기 특수 강화, 무기 특수 조합(미구현, §9).
 - **상태 팝업**(`StatusPopup`)은 로봇 스탯과 [약점]·[충격파]·[오버클럭]·[궤도 파쇄 드론] 묶음을 보여 준다. 관통·행운·드랍 가산은 얻었을 때만 보인다 (`Balance.PIERCE_STATS`, `LUCK_STATS`).
 - 시뮬레이터 반영 방식은 `progression_sim.gd` 상단 주석에 있다 (약점 계열·드론 작업 반경·사거리·이동 속도는 반영하지 않는다).

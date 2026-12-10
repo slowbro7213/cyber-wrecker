@@ -2,7 +2,8 @@ extends Node
 ## 자원 픽업 렌더링 벤치마크 본체. 진입점·옵션은 run_pickup_bench.gd 참조.
 ## 바닥 위 20m × 20m 영역에 골재 픽업 N개를 깔고 1인칭 높이 카메라로 바라보며 프레임을 잰다.
 
-const PICKUP_SCRIPT := "res://scripts/world/pickup.gd"
+const FIELD_SCRIPT := "res://scripts/world/pickup_field.gd"
+const MESHES_SCRIPT := "res://scripts/world/pickup_meshes.gd"
 const WARMUP_FRAMES := 60
 const AREA := 20.0
 const CAMERA_HEIGHT := 1.7
@@ -10,8 +11,10 @@ const CAMERA_HEIGHT := 1.7
 var _counts: Array[int] = [100, 300, 1000]
 var _variants: Array[String] = ["nodes", "nodes_shadow", "multimesh"]
 var _measure_frames := 180
+var _with_player := false
 
-var _pickup_script: GDScript
+var _field_script: GDScript
+var _meshes_script: GDScript
 var _cases: Array = []   # [variant, count]
 var _case_index := -1
 var _frame := 0
@@ -26,7 +29,8 @@ var _rows: Array[String] = []
 
 func _ready() -> void:
 	_parse_args()
-	_pickup_script = load(PICKUP_SCRIPT)
+	_field_script = load(FIELD_SCRIPT)
+	_meshes_script = load(MESHES_SCRIPT)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = 0
 	_build_stage()
@@ -52,6 +56,8 @@ func _parse_args() -> void:
 					_variants.append(v)
 			"frames":
 				_measure_frames = int(kv[1])
+			"player":
+				_with_player = kv[1] == "1"
 
 
 func _build_stage() -> void:
@@ -76,6 +82,12 @@ func _build_stage() -> void:
 	add_child(cam)
 	cam.look_at(Vector3(0, 0, 0))
 	cam.current = true
+	if _with_player:
+		# 습득 반경 밖의 가짜 플레이어 (픽업이 매 프레임 거리·습득 스탯을 확인하는 실제 조건)
+		var player := Node3D.new()
+		player.position = Vector3(0, 0, -AREA)
+		player.add_to_group("player")
+		add_child(player)
 
 
 func _next_case() -> void:
@@ -108,24 +120,21 @@ func _next_case() -> void:
 
 
 func _spawn_nodes(positions: Array[Vector3], shadow: bool) -> void:
+	var field: Node3D = _field_script.new()
+	_case_root.add_child(field)
 	for p in positions:
-		var pk: Node3D = _pickup_script.new()
-		_case_root.add_child(pk)
-		pk.global_position = p + Vector3(0, 0.12, 0)
-		pk.call("setup", "aggregate", 1, 0.0)
-		if shadow:
-			for c in pk.get_children():
-				if c is GeometryInstance3D:
-					(c as GeometryInstance3D).cast_shadow = \
-						GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		field.call("spawn", "aggregate", 1, p + Vector3(0, 0.12, 0), 0.0)
+	if shadow:
+		for c in field.get_children():
+			(c as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 
 func _spawn_multimesh(positions: Array[Vector3]) -> void:
-	var size: float = _pickup_script.get("PICKUP_SIZE")
-	var models: Array = _pickup_script.get("AGGREGATE_MODELS")
+	var size: float = _meshes_script.get("PICKUP_SIZE")
+	var models: Array = _meshes_script.get("AGGREGATE_MODELS")
 	var kinds := models.size()
 	for k in kinds:
-		var mesh: Mesh = _pickup_script.call("_get_aggregate_mesh")
+		var mesh: Mesh = _meshes_script.call("mesh_for", "aggregate")
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = mesh

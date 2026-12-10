@@ -105,7 +105,7 @@ assets/         models/, textures/, materials/, shader/ — Git LFS (§9)
 
 ### 4.4 재사용
 - 공통 기능은 헬퍼로: UI `UiKit`, 연출 `Fx`, 정적 상자 `StaticGeo`, 범위 조각 질의 `AttackController.query_pieces`. 비슷한 코드를 세 번째로 쓰면 추출한다.
-- 메시·셰이프·머티리얼은 **공유 캐시**(`Building._get_mesh`, `Pickup._meshes`). 공유 `Resource`를 인스턴스별로 직접 고치지 않는다 (`duplicate`, `material_overlay`/`override`, 인스턴스 셰이더 파라미터).
+- 메시·셰이프·머티리얼은 **공유 캐시**(`Building._get_mesh`, `PickupMeshes`). 공유 `Resource`를 인스턴스별로 직접 고치지 않는다 (`duplicate`, `material_overlay`/`override`, 인스턴스 셰이더 파라미터).
 - 범용 UI(`TextPopup` 등)는 특정 콘텐츠를 모르게 만든다.
 - 과설계하지 않는다. 지금 필요한 확장점만 만든다.
 
@@ -298,7 +298,7 @@ G="C:/Program Files/Godot/Godot.exe"
 ### 9.5 세트 현황
 - `apartment_kit`(외관 모듈 31개): 외피 층 외관만 연동 (`FacadeShell`, DESIGN.md §5 "외관"). 작업층 외벽 조각은 색 띠만 같다.
 - `interior_kit`(내피 표면 재질·소품 28개, 월드 투영 셰이더 `interior_surface.gdshader`): 문·창·천장 몰딩만 연동 (`InteriorDressing`, DESIGN.md §5 "조각 꾸미기"). 나머지 연동은 미정.
-- `pickups`(골재 돌 메쉬 3종 `SM_Stone01~03.glb`, 외부 제공 GLB): `Pickup.AGGREGATE_MODELS`로 연동. 텍스처·재질은 `tools/pickups/build_pickup_assets.gd`로 다시 만든다 (실행 순서는 파일 주석).
+- `pickups`(골재 돌 메쉬 3종 `SM_Stone01~03.glb`, 외부 제공 GLB): `PickupMeshes.AGGREGATE_MODELS`로 연동. 텍스처·재질은 `tools/pickups/build_pickup_assets.gd`로 다시 만든다 (실행 순서는 파일 주석).
 - 모듈·재질·텍스처 목록, 다시 빌드 명령, 연동 시 정할 것은 [tools/blender/README.md](tools/blender/README.md).
 
 ---

@@ -67,7 +67,9 @@ var _stream_index := -1              # 만들고 있는 층의 다음 항목 (-1
 var _stream_stacks := {}             # 만들고 있는 층의 겹 묶음
 ## 계단홀·계단·엘리베이터 (build 에서 생성)
 var core: BuildingCore
-## 파편/자원 등 일회성 노드를 붙일 부모. 조립하는 쪽(main)에서 주입. 미지정 시 자기 자신.
+## 떨어진 자원 픽업 (build 에서 생성)
+var pickups: PickupField
+## 파편 등 일회성 연출 노드를 붙일 부모. 조립하는 쪽(main)에서 주입. 미지정 시 자기 자신.
 var fx_root: Node
 
 
@@ -87,6 +89,9 @@ func build() -> void:
 	core.name = "Core"
 	add_child(core)
 	core.build(GameState.current_floor)
+	pickups = PickupField.new()
+	pickups.name = "Pickups"
+	add_child(pickups)
 	_stream_floors(true)
 
 
@@ -551,10 +556,8 @@ func _on_piece_broken(piece: Destructible, with_drops: bool) -> void:
 			GameState.stat("resource_yield") * luck * piece.share, GameState.rng,
 			Combat.drop_bonuses(GameState.stats, piece.kill_drop_bonus()))
 		for res_id in drops:
-			var pk := Pickup.new()
-			fx_parent.add_child(pk)
-			pk.global_position = piece.global_position
-			pk.setup(res_id, int(drops[res_id]), global_position.y + floor_surface_y(f))
+			pickups.spawn(res_id, int(drops[res_id]), piece.global_position,
+				global_position.y + floor_surface_y(f))
 	EventBus.piece_destroyed.emit(piece, with_drops)
 	_check_floor_clear(f)
 
@@ -635,7 +638,4 @@ func _break_core_with_bonus(f: int) -> void:
 	for i in drops.size():
 		var r: Rect2 = areas[i % areas.size()]
 		var p := Vector3(randf_range(r.position.x, r.end.x), y, randf_range(r.position.y, r.end.y))
-		var pk := Pickup.new()
-		fx.add_child(pk)
-		pk.global_position = to_global(p)
-		pk.setup(drops[i][0], int(drops[i][1]), ground, true)
+		pickups.spawn(drops[i][0], int(drops[i][1]), to_global(p), ground, true)

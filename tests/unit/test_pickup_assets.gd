@@ -12,7 +12,7 @@ const TEXTURE_SLOTS := [BaseMaterial3D.TEXTURE_ALBEDO, BaseMaterial3D.TEXTURE_NO
 
 
 func test_aggregate_models_are_opaque_with_small_textures() -> void:
-	for scene: PackedScene in Pickup.AGGREGATE_MODELS:
+	for scene: PackedScene in PickupMeshes.AGGREGATE_MODELS:
 		var root := scene.instantiate()
 		var mi := root.get_child(0) as MeshInstance3D
 		assert_not_null(mi, "골재 모델 %s 의 첫 자식은 메쉬" % scene.resource_path)
@@ -45,15 +45,11 @@ func test_aggregate_models_are_opaque_with_small_textures() -> void:
 
 
 func test_pickups_do_not_cast_shadows() -> void:
+	var field := PickupField.new()
+	add_child_autofree(field)
 	for res_id: String in Res.ALL:
-		var pk := Pickup.new()
-		add_child_autofree(pk)
-		pk.setup(res_id, 1, 0.0)
-		var mi: MeshInstance3D = null
-		for c in pk.get_children():
-			if c is MeshInstance3D:
-				mi = c
-		assert_not_null(mi, "%s 픽업 메쉬" % res_id)
-		if mi != null:
-			assert_eq(mi.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,
-				"%s 픽업은 그림자를 드리우지 않는다" % res_id)
+		field.spawn(res_id, 1, Vector3.ZERO, 0.0)
+	assert_eq(field.get_child_count(), Res.ALL.size(), "자원마다 픽업 메쉬 하나")
+	for c in field.get_children():
+		assert_eq((c as GeometryInstance3D).cast_shadow,
+			GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "픽업은 그림자를 드리우지 않는다")
