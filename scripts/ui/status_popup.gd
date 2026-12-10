@@ -177,6 +177,7 @@ static func overclock_status_lines(stats: StatBlock) -> PackedStringArray:
 
 func _build_status() -> void:
 	var lines: PackedStringArray = [tr("UI_STATUS_ROBOT_HEADER"),
+		tr("UI_STATUS_PLAYER_ID") % GameState.player_id(),
 		tr("UI_STATUS_WEAPON") % WeaponDB.weapon_name(GameState.equipped_weapon)]
 	for k in Balance.BASE_STATS:
 		if Balance.DRONE_STATS.has(k) or Balance.ROBOT_DOG_STATS.has(k) or Balance.SHOCKWAVE_STATS.has(k) or Balance.OVERCLOCK_STATS.has(k) \

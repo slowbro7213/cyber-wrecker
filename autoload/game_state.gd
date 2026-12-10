@@ -11,6 +11,8 @@ const LEGACY_FLOOR_COUNT := 6  # v2 이하 세이브의 층수
 var save_path := DEFAULT_SAVE_PATH  # 테스트에서 교체 가능
 
 # ---------------------------------------------------------------- 영속 상태
+## 플레이어 ID (PlayerId 형식). 새 게임 시작 때 한 번 만들고 그 판 동안 바뀌지 않는다. 읽기는 player_id().
+var _player_id := ""
 var day := 0
 var resources := {}
 var demolition_total := 0.0   # 누적 철거량 (영감 카드 임계치 판정)
@@ -46,6 +48,7 @@ func _ready() -> void:
 
 
 func reset_new_game() -> void:
+	_player_id = PlayerId.generate(rng)
 	day = 0
 	resources = {}
 	for id in Res.ALL:
@@ -69,6 +72,11 @@ func reset_new_game() -> void:
 	_reset_day_stats()
 	recalc_stats()
 	energy = stat("energy_max")
+
+
+## 이 판의 플레이어 ID. 바꾸는 API는 없다 (새 게임에서만 새로 만든다).
+func player_id() -> String:
+	return _player_id
 
 
 # ================================================================ 스탯
@@ -386,6 +394,7 @@ func _reset_day_stats() -> void:
 func to_dict() -> Dictionary:
 	return {
 		"version": SAVE_VERSION,
+		"player_id": _player_id,
 		"day": day,
 		"resources": resources,
 		"demolition_total": demolition_total,
@@ -406,6 +415,9 @@ func to_dict() -> Dictionary:
 
 
 func from_dict(d: Dictionary) -> void:
+	# ID가 없는 옛 세이브나 형식이 깨진 세이브는 지금 한 번 만들고, 다음 저장부터 고정된다
+	var saved_id := str(d.get("player_id", ""))
+	_player_id = saved_id if PlayerId.is_valid(saved_id) else PlayerId.generate(rng)
 	day = int(d.get("day", 0))
 	var res_in: Dictionary = d.get("resources", {})
 	for id in Res.ALL:

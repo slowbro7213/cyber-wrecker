@@ -124,6 +124,7 @@ UI_STATUS_OVERCLOCK_TRIGGER,"  발동: %d번째 공격부터 %s, %d타마다 %s 
 UI_STATUS_OVERCLOCK_DURATION,"  지속: %.1f초","  Duration: %.1fs"
 UI_STATUS_OVERCLOCK_EFFECT,"  효과: 공격 속도 +%s, 공격 반경 +%.2fm, 공격당 에너지 +%.1f","  Effect: attack speed +%s, attack radius +%.2fm, energy per attack +%.1f"
 UI_STATUS_ROBOT_HEADER,"[로봇 스탯]","[Robot Stats]"
+UI_STATUS_PLAYER_ID,"  ID: %s","  ID: %s"
 UI_STATUS_WEAPON,"  장착 무기: %s","  Equipped weapon: %s"
 UI_STATUS_PROGRESS_HEADER,"[진행]","[Progress]"
 UI_STATUS_FLOOR,"  현재 층: %s","  Current floor: %s"

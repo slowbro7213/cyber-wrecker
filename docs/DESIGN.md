@@ -7,7 +7,7 @@ Godot 4.7 / GDScript / Forward+ (D3D12). 모든 씬 노드는 코드로 조립�
 
 ```
 autoload/         EventBus(전역 시그널 허브), GameState(영속 상태 + 규칙 + 저장/로드)
-scripts/core/     순수 로직: Balance(모든 수치), StatBlock, Combat(피해/드랍), Overclock, LeftoverReveal, Layers, GameSettings
+scripts/core/     순수 로직: Balance(모든 수치), StatBlock, Combat(피해/드랍), Overclock, LeftoverReveal, Layers, GameSettings, PlayerId
 scripts/data/     *_db.gd 정적 데이터: 무기, 스킬트리, 영감 카드, 청구 품목, 기록물, 부관 대사, 힌트, 엔딩 판정,
                   동 평면(BuildingPlanDB), 세대 평면(UnitPlanDB), 조각 키트 메쉬(InteriorModelDB), 외관(FacadeDB)
 scripts/world/    Building(조각 생성·층 진행), BuildingCore(계단홀·계단·엘리베이터), Destructible(조각·겹),
@@ -189,3 +189,4 @@ CAMP(캠프 자유 이동) ─[1층 로비 엘리베이터 앞 진입 = 하루 �
 - 디버그 키: F1 자원 +500/+50, F2 철거량 +50, F3 하루 종료
 - 개발자 도구: Esc 메뉴 > [개발자 도구] (디버그 빌드에서만, `DevToolsPanel`). 자원 모두 +10000, 철거 경험치 +10000 (`GameState.grant_xp`, 누적 철거량·영감 카드·하루 결산에는 넣지 않음)
 - 세이브: `user://save.json` (캠프 화면의 "세이브 초기화" 버튼으로 삭제)
+- 플레이어 ID: `ID-` + 무작위 숫자 6자리 (`PlayerId`, 예: `ID-042917`). 새 게임을 시작할 때(`GameState.reset_new_game`, 세이브 초기화 포함) 한 번 만들고 세이브(`player_id`)에 저장한다. 바꾸는 API는 없고 읽기는 `GameState.player_id()`. ID가 없거나 형식이 깨진 세이브는 로드할 때 한 번 만들고 그 뒤로 고정된다. 캠프 상태 팝업(Tab) 로봇 스탯 첫 줄에 표시한다.
