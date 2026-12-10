@@ -9,6 +9,7 @@ const MOUSE_SENS := 0.0025  # 감도 배율 1.0 기준 (GameSettings.mouse_sensi
 const INTERACT_DIST := 2.2
 const CLICK_RANGE := 4.0
 
+## 시점(이동·마우스 회전). 조준 레이의 기준이다. 카메라는 그 자식이고 화면 흔들림만큼 더 돈다.
 var head: Node3D
 var camera: Camera3D
 var attack: AttackController
@@ -54,15 +55,15 @@ func _ready() -> void:
 	headlamp.light_energy = 0.6
 	headlamp.light_color = Color(1.0, 0.95, 0.85)
 	headlamp.visible = false
-	camera.add_child(headlamp)
+	head.add_child(headlamp)
 
 	weapon_view = WeaponView.new()
 	weapon_view.position = Vector3(0.38, -0.32, -0.55)   # 쉬는 자세 위치 (_ready 에서 기억한다)
-	camera.add_child(weapon_view)
+	head.add_child(weapon_view)   # 카메라가 아니라 머리에 붙여야 화면 흔들림 때 월드와 함께 움직인다
 
 	attack = AttackController.new()
 	add_child(attack)
-	attack.setup(self, camera)
+	attack.setup(self, head)
 
 	camera_shake = CameraShake.new()
 	add_child(camera_shake)
@@ -175,8 +176,8 @@ func _update_aim_clickable() -> void:
 	aim_clickable = null
 	if not controls_enabled:
 		return
-	var from := camera.global_position
-	var to := from - camera.global_transform.basis.z * CLICK_RANGE
+	var from := head.global_position
+	var to := from - head.global_transform.basis.z * CLICK_RANGE
 	var q := PhysicsRayQueryParameters3D.create(from, to, Layers.WORLD | Layers.DESTRUCTIBLE | Layers.CLICKABLE, [get_rid()])
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	if hit.is_empty():

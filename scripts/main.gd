@@ -85,6 +85,7 @@ func _ready() -> void:
 	hud = Hud.new()
 	add_child(hud)
 	hud.bind(player, building)
+	player.camera_shake.bind_canvas(hud)   # 공격 화면 흔들림에 HUD도 함께 흔든다
 	camp_menu = CampMenu.new()
 	add_child(camp_menu)
 	craft_menu = WeaponCraftMenu.new()

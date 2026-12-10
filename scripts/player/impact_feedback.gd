@@ -5,4 +5,4 @@ extends Resource
 ## ImpactFeedbackPlayer.play 에서 재생한다 (종류를 늘릴 때는 .tres 만 추가).
 
 ## 더할 화면 흔들림 세기 (CameraShake.add_trauma, 0~1)
-@export_range(0.0, 1.0, 0.01) var shake := 0.2
+@export_range(0.0, 1.0, 0.01) var shake := 0.6

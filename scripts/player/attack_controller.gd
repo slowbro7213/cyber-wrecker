@@ -21,15 +21,15 @@ var aim_distance := 0.0
 var aim_piece: Destructible = null
 
 var _player: Player
-var _camera: Camera3D
+var _aim: Node3D   # 조준 기준 (Player.head, 화면 흔들림이 없는 시점)
 var _cooldown := 0.0
 ## 내려친 순간까지 남은 시간. 음수면 휘두르는 중이 아니다.
 var _impact_left := -1.0
 
 
-func setup(player: Player, camera: Camera3D) -> void:
+func setup(player: Player, aim: Node3D) -> void:
 	_player = player
-	_camera = camera
+	_aim = aim
 
 
 func _physics_process(delta: float) -> void:
@@ -62,8 +62,8 @@ func _update_aim() -> void:
 	if not enabled:
 		return
 	var space := _player.get_world_3d().direct_space_state
-	var from := _camera.global_position
-	var to := from - _camera.global_transform.basis.z * GameState.stat("attack_range")
+	var from := _aim.global_position
+	var to := from - _aim.global_transform.basis.z * GameState.stat("attack_range")
 	var q := PhysicsRayQueryParameters3D.create(from, to, Layers.WORLD | Layers.DESTRUCTIBLE, [_player.get_rid()])
 	var hit := space.intersect_ray(q)
 	if hit.is_empty():
@@ -87,12 +87,12 @@ func _perform_attack() -> void:
 	var primary_missed := Combat.roll_miss(GameState.stats, GameState.rng, weak_hit)
 	var weak_success := weak_hit and not primary_missed
 	var targets := query_pieces(_player, point, Combat.attack_radius(GameState.stats, weak_success), 64,
-		_camera.global_position)
+		_aim.global_position)
 	if not targets.has(primary):
 		targets.append(primary)
 	var any_crit := false
 	var dealt := false   # 피해를 준 조각이 있는지 (대상은 모두 살아 있는 조각)
-	var viewpoint := _camera.global_position
+	var viewpoint := _aim.global_position
 	for t in targets:
 		var is_primary := t == primary
 		var missed := primary_missed if is_primary else Combat.roll_miss(GameState.stats, GameState.rng)
@@ -130,7 +130,7 @@ func weak_chain(primary: Destructible, origin: Vector3) -> void:
 	var radius := GameState.stat("weak_chain_radius")
 	var pieces: Array[Destructible] = []
 	var points: Array[Vector3] = []
-	for t in query_pieces(_player, origin, radius, Balance.SHOCKWAVE_MAX_PIECES, _camera.global_position):
+	for t in query_pieces(_player, origin, radius, Balance.SHOCKWAVE_MAX_PIECES, _aim.global_position):
 		if t != primary and t.has_weak_spot():
 			pieces.append(t)
 			points.append(t.weak_spot_position())
@@ -151,7 +151,7 @@ func _shockwave(center: Vector3) -> void:
 	var radius := Combat.shockwave_radius(GameState.stats)
 	var amount := Combat.shockwave_damage(GameState.stats)
 	var pierce := Combat.shockwave_pierce_damage(GameState.stats)
-	var viewpoint := _camera.global_position
+	var viewpoint := _aim.global_position
 	EventBus.shockwave_triggered.emit(center, radius)
 	shockwave_fired.emit(center, radius)
 	for t in query_pieces(_player, center, radius, Balance.SHOCKWAVE_MAX_PIECES, viewpoint):

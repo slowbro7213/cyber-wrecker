@@ -1,7 +1,7 @@
-[gd_resource type="Resource" script_class="ImpactFeedback" load_steps=2 format=3]
+[gd_resource type="Resource" script_class="ImpactFeedback" format=3 uid="uid://crajtqmr7ypbn"]
 
-[ext_resource type="Script" path="res://scripts/player/impact_feedback.gd" id="1_feedback"]
+[ext_resource type="Script" uid="uid://cj1n06fa6tl0g" path="res://scripts/player/impact_feedback.gd" id="1_feedback"]
 
 [resource]
 script = ExtResource("1_feedback")
-shake = 0.2
+shake = 0.6

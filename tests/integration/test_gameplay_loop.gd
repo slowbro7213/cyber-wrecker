@@ -370,7 +370,7 @@ func test_06a4_weak_chain_hits_nearest_other_weak_spots() -> void:
 	GameState.stats.recompute()
 	var center: Vector3 = _main.building.room_point(_top, "B", "living") + Vector3(0, Balance.CEILING_HEIGHT, 0)
 	# 연쇄는 카메라에서 드러난 겹만 대상으로 한다 → 같은 시점으로 고른다
-	var pieces := AttackController.query_pieces(_main.player, center, 4.0, 64, _main.player.camera.global_position)
+	var pieces := AttackController.query_pieces(_main.player, center, 4.0, 64, _main.player.head.global_position)
 	pieces = pieces.filter(func(p: Destructible) -> bool: return p.hp == p.max_hp and not p.has_weak_spot())
 	assert_gte(pieces.size(), 4, "주변 멀쩡한 조각 4개 이상")
 	var group: Array[Destructible] = []
