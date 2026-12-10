@@ -154,6 +154,7 @@ assets/         models/, textures/, materials/, shader/ — Git LFS (§9)
 - 최적화는 프로파일러로 측정한 다음에 한다.
 - **충돌 레이어**는 `Layers` 상수(`scripts/core/layers.gd`)로 참조한다: 1 `WORLD`, 2 `DESTRUCTIBLE`, 4 `PLAYER`, 8 `CLICKABLE`. 좌클릭 대상 규약 = `CLICKABLE` 레이어 + `click()` + `click_prompt()` (예: `AdjutantNpc`, `Fabricator`).
 - **버전 관리**: `project.godot`, `.tscn`, `.tres`, `.gd`, `*.uid`, `*.import`는 커밋하고 `.godot/`는 커밋하지 않는다. 리소스는 텍스트 포맷(`.tscn`/`.tres`)만. 파일 이동·이름 변경은 Godot FileSystem 독에서 (밖에서 옮겼으면 `.uid`도 함께). `project.godot`을 직접 고칠 때는 섹션 형식을 지킨다.
+- **`addons/` 아래 플러그인(GUT 등)은 수정하지 않는다.** 외부 코드이므로 파일을 고치거나 지우거나 서식을 바꾸지 않는다. 플러그인 동작을 바꿔야 하면 프로젝트 쪽(설정 `.gutconfig.json`, 훅 `tests/hooks/` 등)에서 처리하고, 그래도 안 되면 사용자에게 묻는다. 작업 중 `addons/` 파일이 바뀌어 있으면 커밋에 넣지 않고 사용자에게 알린다.
 
 ---
 
