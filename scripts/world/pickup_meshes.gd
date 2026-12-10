@@ -3,6 +3,7 @@ extends RefCounted
 ## 자원 픽업 메쉬·재질 공유 캐시 (AGENTS.md §4.4). PickupField 가 메쉬 종류(kind)마다 MultiMesh 를 둔다.
 ## kind 0..STONE_COUNT-1 = 골재 돌 메쉬(골재 픽업은 생성 때마다 돌아가며 고른다),
 ## kind BOX = 나머지 자원이 함께 쓰는 상자 (자원 색은 인스턴스 색으로 칠한다).
+## 돌 메쉬는 조각 파편(Fx.debris)도 함께 쓴다.
 ## 재질은 모두 pickup.gdshader (제자리 회전·인스턴스 색). 돌 재질의 텍스처·값은 MAT_StoneNN.tres 에서 가져온다.
 
 const AGGREGATE_MODELS: Array[PackedScene] = [

@@ -2,7 +2,13 @@ class_name Fx
 extends RefCounted
 ## 일회성 연출 헬퍼 (피해 숫자, 파편).
 
-static var _debris_mesh: BoxMesh
+## 파편 한 개 기준 크기(m, 돌 메쉬의 가장 긴 변). 입자마다 DEBRIS_SCALE_MIN~MAX 배
+const DEBRIS_SIZE := 0.12
+const DEBRIS_SCALE_MIN := 0.5
+const DEBRIS_SCALE_MAX := 1.6
+
+## 돌 종류·색별 파편 재질 (돌 재질 복제 + 색 틴트). 키 "종류|색"
+static var _debris_materials := {}
 
 
 const MISS_TEXT := "UI_FX_MISS"  # 번역 키
@@ -106,12 +112,24 @@ static func chain_bolt(parent: Node, from: Vector3, to: Vector3) -> void:
 	tw.tween_callback(mi.queue_free)
 
 
+## 조각이 깨질 때 튀는 파편. 골재 돌 메쉬 3종(PickupMeshes)을 입자마다 무작위로 고르고, 돌 텍스처에 color 를 곱한다.
+## 입자 장치 하나는 메쉬 하나만 쓰므로 amount 를 돌 종류별로 나눠 종류마다 CPUParticles3D 하나를 만든다.
 static func debris(parent: Node, pos: Vector3, color: Color, amount := 14) -> void:
-	if _debris_mesh == null:
-		_debris_mesh = BoxMesh.new()
-		_debris_mesh.size = Vector3(0.12, 0.12, 0.12)
+	var counts := PackedInt32Array()
+	counts.resize(PickupMeshes.STONE_COUNT)
+	for i in amount:
+		counts[randi() % PickupMeshes.STONE_COUNT] += 1
+	for kind in PickupMeshes.STONE_COUNT:
+		if counts[kind] > 0:
+			_debris_emitter(parent, pos, kind, color, counts[kind])
+
+
+static func _debris_emitter(parent: Node, pos: Vector3, kind: int, color: Color,
+		amount: int) -> void:
+	var mesh := PickupMeshes.mesh(kind)
+	var size := DEBRIS_SIZE / mesh.get_aabb().get_longest_axis_size()
 	var p := CPUParticles3D.new()
-	p.mesh = _debris_mesh
+	p.mesh = mesh
 	p.one_shot = true
 	p.emitting = false
 	p.amount = amount
@@ -122,14 +140,26 @@ static func debris(parent: Node, pos: Vector3, color: Color, amount := 14) -> vo
 	p.initial_velocity_min = 2.0
 	p.initial_velocity_max = 5.0
 	p.gravity = Vector3(0, -14, 0)
-	p.scale_amount_min = 0.5
-	p.scale_amount_max = 1.6
+	p.scale_amount_min = DEBRIS_SCALE_MIN * size
+	p.scale_amount_max = DEBRIS_SCALE_MAX * size
+	p.particle_flag_rotate_y = true   # 세로축 무작위 방향
+	p.angle_min = -180.0
+	p.angle_max = 180.0
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 	p.emission_box_extents = Vector3(0.5, 0.3, 0.5)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color
-	p.material_override = mat
+	p.material_override = _debris_material(kind, mesh, color)
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # 작은 대량 개체 (AGENTS.md §5)
 	parent.add_child(p)
 	p.global_position = pos
 	p.emitting = true
 	p.finished.connect(p.queue_free)
+
+
+static func _debris_material(kind: int, mesh: Mesh, color: Color) -> Material:
+	var key := "%d|%s" % [kind, color.to_html()]
+	if not _debris_materials.has(key):
+		var source := mesh.surface_get_material(0) as BaseMaterial3D
+		var mat: BaseMaterial3D = source.duplicate() if source != null else StandardMaterial3D.new()
+		mat.albedo_color = color
+		_debris_materials[key] = mat
+	return _debris_materials[key]
