@@ -100,6 +100,15 @@ func teleport(pos: Vector3) -> void:
 	set_respawn(pos)
 
 
+## 수평으로 point 쪽을 바라보게 돌리고 시선을 수평으로 맞춘다.
+func look_toward(point: Vector3) -> void:
+	var d := point - global_position
+	if Vector2(d.x, d.z).is_zero_approx():
+		return
+	rotation = Vector3(0.0, atan2(-d.x, -d.z), 0.0)
+	head.rotation = Vector3.ZERO
+
+
 ## 떨어졌을 때 돌아올 지점 (걸어서 층을 옮긴 뒤 등)
 func set_respawn(pos: Vector3) -> void:
 	respawn_point = pos

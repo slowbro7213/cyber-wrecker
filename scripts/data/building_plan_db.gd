@@ -52,7 +52,7 @@ const _CORE_WALLS := [
 ## 승강기 문 앞 호출 버튼 위치 (홀 쪽)
 const _ELEVATOR_CALL_PANEL := Vector2(-0.45, -2.45)
 
-## 엘리베이터 앞 지점: 1층에서는 하루 시작 트리거 위치, 작업층에서는 도착 지점 (1층 여기에 들어서면 작업층 여기로 바로 이동)
+## 엘리베이터 앞 지점: 엘리베이터로 이동(워프)했을 때 내리는 곳 (작업층·로비). 하루 시작 트리거는 1층 카 안이다.
 const _HALL_SPAWN := Vector2(-1.3, -1.6)
 
 
@@ -200,6 +200,16 @@ static func unit_at(p: Vector2) -> String:
 
 
 ## 동 전체(세대 + 코어) 바닥 직사각형
+## 한 층 평면의 중앙 (월드 배율, 건물 로컬 x, z). 워프 후 플레이어가 바라보는 곳.
+static func floor_center() -> Vector2:
+	var bounds := Rect2()
+	var first := true
+	for r in all_rects():
+		bounds = r if first else bounds.merge(r)
+		first = false
+	return bounds.get_center()
+
+
 static func all_rects() -> Array[Rect2]:
 	var out: Array[Rect2] = footprint()
 	out.append_array(hall())

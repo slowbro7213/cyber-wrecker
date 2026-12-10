@@ -1,11 +1,15 @@
 class_name Elevator
 extends AnimatableBody3D
 ## 코어의 엘리베이터 카. 정해진 정지층(1층과 작업층, 층 철거 완료 후에는 그 아래층도)만 오간다.
-## - 카 안 버튼: 맨 위 정지층에서는 바로 아래 정지층으로, 그 밖에서는 맨 위 정지층으로. 각 정지층 승강장 버튼: 카 호출.
+## - 카 안 버튼: 카를 움직이지 않고 car_button_pressed 만 알린다 (층 이동은 main 이 워프로 처리).
+##   문구는 1층에서 작업층으로, 작업층에서 로비로, 아래층 정지가 열려 있으면(층 철거 완료) 이동할 층 선택.
+## - 각 정지층 승강장 버튼: 카 호출.
 ## - 승강장 문(게이트)은 카가 그 층에 서 있을 때만 열린다 (빈 샤프트로 떨어지지 않게).
 ## 노드 원점 = 건물 로컬 원점과 같은 좌표계의 부모(BuildingCore) 기준. 카 바닥 윗면 y = 층 바닥 높이.
 
 signal arrived(floor_index: int)
+## 카 안 버튼을 눌렀다 (카가 서 있는 층)
+signal car_button_pressed(floor_index: int)
 
 const CAR_SIZE := Vector3(2.0, 0.1, 2.0)
 const GATE_THICKNESS := 0.08
@@ -151,12 +155,12 @@ func _add_stop(f: int) -> void:
 func _on_car_panel_clicked() -> void:
 	if _moving or _stops.size() < 2:
 		return
-	call_to(_car_panel_target())
+	car_button_pressed.emit(stop_floor)
 
 
-## 카 안 버튼을 누르면 갈 층
-func _car_panel_target() -> int:
-	return _stops[-2] if stop_floor == _stops[-1] else _stops[-1]
+## 아래층 정지가 열려 있는가 (층 철거 완료 후 내려가기 전: 정지층 = 1층 + 아래층 + 작업층)
+func is_descent_open() -> bool:
+	return _stops.size() > 2
 
 
 func _notification(what: int) -> void:
@@ -174,11 +178,9 @@ func _refresh() -> void:
 		return
 	if _moving:
 		_car_panel.prompt = tr("UI_ELEVATOR_MOVING")
-	elif stop_floor == _stops[-1]:
-		var down := _car_panel_target()
-		if down == 0:
-			_car_panel.prompt = tr("UI_ELEVATOR_TO_LOBBY") % (down + 1)
-		else:
-			_car_panel.prompt = tr("UI_ELEVATOR_DOWN") % (down + 1)
-	else:
+	elif stop_floor == _stops[0]:
 		_car_panel.prompt = tr("UI_ELEVATOR_UP") % (_stops[-1] + 1)
+	elif is_descent_open():
+		_car_panel.prompt = tr("UI_ELEVATOR_CHOOSE")
+	else:
+		_car_panel.prompt = tr("UI_ELEVATOR_TO_LOBBY") % (_stops[0] + 1)

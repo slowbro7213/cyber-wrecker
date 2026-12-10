@@ -4,10 +4,12 @@ extends Node3D
 ## CAMP(캠프/단지 안 자유 이동, 에너지 소모 없음)
 ##   ├─ AI 부관 좌클릭 → 캠프 메뉴(스킬트리/청구) 열기/닫기
 ##   ├─ 제조기 좌클릭 → 무기 제조 메뉴 (스킬 '제조술' 습득 후)
-##   └─ 1층 로비 엘리베이터 앞 진입 → 작업층 엘리베이터 앞으로 이동 + 하루 시작 → WORKING ──에너지 0──▶ REPORT
-##                                    └──전 층 철거──▶ ENDING
-## WORKING 중 층 100% 철거 → "철거 완료, 아래층으로 이동하세요". 계단·엘리베이터로 아래층에 내려서면
-##   Building.descend(): 위층 코어 파괴 + 철거 완료 보너스, 그 층이 새 작업층. 내려가기 전에 하루가 끝나면 다음 날 시작 때 처리.
+##   └─ 1층 로비 엘리베이터 카 안 진입 → 작업층 엘리베이터 앞으로 워프 + 하루 시작 → WORKING ──에너지 0──▶ REPORT
+##                                       └──전 층 철거──▶ ENDING
+## WORKING 중 엘리베이터 카 안 버튼 → 로비로 워프 + 그날 작업 종료(REPORT).
+## WORKING 중 층 100% 철거 → "철거 완료, 아래층으로 이동하세요". 계단으로 아래층에 내려서거나 카 안 버튼 → 선택 팝업
+##   (로비 / 아래층)에서 아래층을 고르면 Building.descend(): 위층 코어 파괴 + 철거 완료 보너스, 그 층이 새 작업층.
+##   내려가기 전에 하루가 끝나면 다음 날 시작 때 처리.
 ## REPORT: 대기 중인 영감 카드 선택 → 저장 → 결과 팝업(일시정지) ─[캠프 복귀]→ CAMP (충전)
 ## 영감 카드는 작업 도중 조건을 채워도 바로 띄우지 않고 하루가 끝날 때(결과 팝업 직전) 띄운다.
 ## ESC(자유 이동 중) → PauseMenu: SceneTree 일시정지 (상태와 무관한 오버레이)
@@ -17,8 +19,11 @@ enum State { CAMP, WORKING, REPORT, ENDING }
 const CAMP_SPAWN := Vector3(0, 0.2, 13.0)
 const ADJUTANT_POS := Vector3(2.5, 0.0, 10.5)
 const FABRICATOR_POS := Vector3(4.8, 0.0, 10.9)
-## 로비 엘리베이터 앞 하루 시작 트리거 한 변 (m). 승강기 문 앞 홀 안에 들어가는 크기
-const LOBBY_TRIGGER_SIZE := 2.0
+## 로비 엘리베이터 카 안 하루 시작 트리거 한 변 (m). 카 바닥(Elevator.CAR_SIZE) 안에 들어가는 크기
+const LOBBY_TRIGGER_SIZE := 1.4
+## 엘리베이터 선택 팝업의 선택지 id
+const CHOICE_LOBBY := "lobby"
+const CHOICE_DOWN := "down"
 const SITE_HALF := 30.0  # 동 울타리 반폭 (건물 외곽 x ±21m 바깥)
 const INTRO_TEXT := "UI_INTRO"  # 번역 키
 
@@ -33,6 +38,7 @@ var craft_menu: WeaponCraftMenu
 var status_popup: StatusPopup
 var card_picker: CardPicker
 var popup: TextPopup
+var elevator_choice: ChoicePopup
 var day_report: DayReportPopup
 var pause_menu: PauseMenu
 var lighting: LightingRig
@@ -96,6 +102,8 @@ func _ready() -> void:
 	add_child(card_picker)
 	popup = TextPopup.new()
 	add_child(popup)
+	elevator_choice = ChoicePopup.new()
+	add_child(elevator_choice)
 	day_report = DayReportPopup.new()
 	add_child(day_report)
 	pause_menu = PauseMenu.new()
@@ -110,6 +118,9 @@ func _ready() -> void:
 	camp_menu.reset_requested.connect(_reset_save)
 	card_picker.closed.connect(_on_modal_closed)
 	popup.closed.connect(_on_modal_closed)
+	elevator_choice.chosen.connect(_on_elevator_choice_chosen)
+	elevator_choice.cancelled.connect(_on_modal_closed)
+	building.core.elevator.car_button_pressed.connect(_on_elevator_car_button_pressed)
 	day_report.closed.connect(_on_day_report_closed)
 	pause_menu.resumed.connect(_on_modal_closed)
 	pause_menu.quit_requested.connect(_quit_game)
@@ -168,6 +179,7 @@ func _enter_camp(summary: String) -> void:
 	state = State.CAMP
 	GameState.refill_energy()
 	player.teleport(CAMP_SPAWN)
+	building.core.elevator.snap_to(0)   # 로비에 카를 세워 둔다 (카 안에 들어서면 하루 시작)
 	player.rotation = Vector3.ZERO
 	player.head.rotation = Vector3.ZERO
 	player.set_active(true, false)
@@ -222,7 +234,7 @@ func _on_camp_menu_closed() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
-## 1층 로비 엘리베이터 앞 진입 = 하루 시작. 엘리베이터를 기다리지 않고 작업층 엘리베이터 앞으로 바로 옮긴다.
+## 1층 로비 엘리베이터 카 안 진입 = 하루 시작. 카를 움직이지 않고 작업층 엘리베이터 앞으로 바로 옮긴다.
 func _start_work() -> void:
 	if state != State.CAMP or _is_station_menu_open() or GameState.current_floor < 0:
 		return
@@ -287,13 +299,50 @@ func _on_floor_descended(f: int) -> void:
 		robot_dog.deploy(building.floor_spawn(f))
 
 
-## 작업층 엘리베이터 앞에 내린다 (카도 그 층에 세워 문이 열려 있게), 계단홀 쪽을 바라본다.
+## 작업층 엘리베이터 앞에 내린다 (카도 그 층에 세워 문이 열려 있게), 엘리베이터가 아니라 층 중앙 쪽을 바라본다.
 func _arrive_at_work_floor() -> void:
-	building.core.elevator.snap_to(GameState.current_floor)
-	player.teleport(building.floor_spawn(GameState.current_floor))
-	player.rotation = Vector3(0, PI, 0)
-	player.head.rotation = Vector3.ZERO
+	_warp_to_elevator(GameState.current_floor)
 	robot_dog.deploy(building.floor_spawn(GameState.current_floor))
+
+
+## 층 f 엘리베이터 앞으로 워프하고 카도 그 층에 세운다. 층 중앙 쪽을 바라본다.
+func _warp_to_elevator(f: int) -> void:
+	building.core.elevator.snap_to(f)
+	player.teleport(building.floor_spawn(f))
+	player.look_toward(building.floor_center(f))
+
+
+## 엘리베이터 카 안 버튼: 캠프(로비)에서는 하루 시작, 작업 중에는 로비로 (층 철거 완료면 로비 / 아래층 선택)
+func _on_elevator_car_button_pressed(_floor_index: int) -> void:
+	match state:
+		State.CAMP:
+			_start_work()
+		State.WORKING:
+			if GameState.floor_clear_pending:
+				var options: Array[Dictionary] = [
+					{"id": CHOICE_LOBBY, "text": tr("UI_ELEVATOR_CHOICE_LOBBY")},
+					{"id": CHOICE_DOWN, "text": tr("UI_ELEVATOR_CHOICE_DOWN") % GameState.current_floor},
+				]
+				elevator_choice.open(tr("UI_ELEVATOR_CHOICE_TITLE"), tr("UI_ELEVATOR_CHOICE_BODY"), options)
+			else:
+				_go_to_lobby()
+
+
+func _on_elevator_choice_chosen(id: String) -> void:
+	if state != State.WORKING:
+		return
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if id == CHOICE_LOBBY:
+		_go_to_lobby()
+	elif id == CHOICE_DOWN:
+		building.descend()   # 위층 코어 파괴 + 보너스, 아래층이 새 작업층 (EventBus.floor_descended)
+		_arrive_at_work_floor()
+
+
+## 로비 엘리베이터 앞으로 워프하고 그날 작업을 끝낸다 (남은 에너지와 무관, 결과 팝업 → 캠프)
+func _go_to_lobby() -> void:
+	_warp_to_elevator(0)
+	_end_day()
 
 
 ## 작업이 끝날 때: 남은 잔해 안내를 끄고 로봇개를 거둔다
@@ -469,10 +518,10 @@ func _build_site() -> void:
 	add_child(label)
 
 
-## 하루 시작 트리거: 1층 로비(계단홀)의 엘리베이터 앞, 작업층 도착 지점과 같은 평면 위치. 들어서면 하루 시작.
+## 하루 시작 트리거: 1층 로비에 서 있는 엘리베이터 카 안 (캠프 동안 카는 로비에 있다). 들어서면 하루 시작.
 func _build_lobby_trigger() -> void:
-	var spot := building.floor_spawn(0)
-	spot.y = 0.0
+	var c := BuildingPlanDB.shaft().get_center()
+	var spot := building.to_global(Vector3(c.x, 0.0, c.y))
 	var marker := MeshInstance3D.new()
 	var marker_mesh := BoxMesh.new()
 	marker_mesh.size = Vector3(LOBBY_TRIGGER_SIZE, 0.05, LOBBY_TRIGGER_SIZE)
@@ -490,7 +539,7 @@ func _build_lobby_trigger() -> void:
 	label.font_size = 40
 	label.outline_size = 8
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.position = spot + Vector3(0, 2.0, 0)
+	label.position = spot + Vector3(0, 1.8, 0)
 	add_child(label)
 
 	var area := Area3D.new()

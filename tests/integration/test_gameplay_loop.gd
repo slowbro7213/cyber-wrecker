@@ -1,6 +1,6 @@
 extends GutTest
-## 하루 사이클 통합 테스트: 캠프 → 부관 클릭 → 계단/엘리베이터 → 1층 로비 엘리베이터 앞 → 작업층 엘리베이터 앞 → 작업/공격
-## → 외곽 이탈 차단 → ESC 일시정지 → 층 철거 → 에너지 0 → 저장/로드.
+## 하루 사이클 통합 테스트: 캠프 → 부관 클릭 → 계단/엘리베이터 → 1층 로비 엘리베이터 카 안 → 작업층 엘리베이터 앞 → 작업/공격
+## → 외곽 이탈 차단 → ESC 일시정지 → 층 철거 → 에너지 0 → 저장/로드 → 카 안 버튼으로 로비(작업 종료).
 ## 하나의 main 씬을 공유하는 **순서 의존** 흐름 테스트다. GUT 는 선언 순서대로 실행하므로 순서를 바꾸지 말 것.
 ## 주의: GUT 의 wait_seconds 는 _physics_process 기반이라 트리 일시정지 중에는 멈춘다.
 ##       일시정지 구간에서는 _real_seconds()(SceneTreeTimer, process_always) 를 쓴다.
@@ -155,31 +155,15 @@ func test_05a_stairs_blocked_in_lobby() -> void:
 	assert_eq(_main.hud.stair_text(), "", "구역을 벗어나면 문구가 사라짐")
 
 
-func test_05b_elevator_carries_player() -> void:
+func test_05b_elevator_waits_in_lobby_during_camp() -> void:
 	var el: Elevator = _main.building.core.elevator
-	el.speed = 40.0
-	assert_true(el.is_open_at(0), "처음엔 카가 1층에 서 있고 문이 열려 있음")
+	assert_true(el.is_open_at(0), "캠프 동안 카는 1층(로비)에 서 있고 문이 열려 있음")
 	assert_false(el.is_open_at(_top), "작업층 승강장 문은 닫힘 (빈 샤프트)")
-	var c := BuildingPlanDB.shaft().get_center()
-	_main.player.teleport(Vector3(c.x, 0.2, c.y))
+	assert_eq(el.car_panel().prompt, tr("UI_ELEVATOR_UP") % (_top + 1), "로비 카 안 버튼 = 작업층으로")
+	# 엘리베이터 문 앞(카 밖)은 트리거가 아니다
+	_main.player.teleport(_main.building.floor_spawn(0))
 	await wait_physics_frames(5)
-	el.car_panel().click()
-	assert_true(el.is_moving(), "카 안 버튼 → 출발")
-	await wait_for_signal(el.arrived, 6.0)
-	await wait_physics_frames(3)
-	assert_true(el.is_open_at(_top), "작업층 도착, 문 열림")
-	assert_almost_eq(_main.player.global_position.y, Building.floor_surface_y(_top), 0.3, "플레이어가 카와 함께 작업층으로")
-	# 내려갈 때도 카에 붙어서 (떨어지지 않고) 내려온다
-	el.speed = Balance.ELEVATOR_SPEED * 2.0
-	el.car_panel().click()
-	var max_gap := 0.0
-	while el.is_moving():
-		await wait_physics_frames(1)
-		max_gap = maxf(max_gap, _main.player.global_position.y - el.global_position.y)
-	await wait_physics_frames(3)
-	assert_almost_eq(_main.player.global_position.y, 0.0, 0.3, "1층으로 내려옴")
-	assert_lt(max_gap, 1.0, "하강 중 카에서 떨어지지 않음 (최대 간격 %.2fm)" % max_gap)
-	el.speed = Balance.ELEVATOR_SPEED
+	assert_eq(_main.state, _main.State.CAMP, "엘리베이터 문 앞에서는 작업 시작 아님")
 
 
 func test_05c_lobby_elevator_starts_day_at_top_floor_elevator() -> void:
@@ -188,10 +172,11 @@ func test_05c_lobby_elevator_starts_day_at_top_floor_elevator() -> void:
 	await wait_physics_frames(5)
 	assert_eq(_main.state, _main.State.CAMP, "로비문 밖에서는 작업 시작 아님")
 	assert_false(_main.lighting.is_indoor(), "캠프는 실외 조명")
-	# 1층 로비 엘리베이터 앞 트리거 진입 = 하루 시작 + 작업층 엘리베이터 앞으로 바로 이동 (물리 이벤트 경로 검증)
-	_main.player.teleport(_main.building.floor_spawn(0))
+	# 1층 로비 엘리베이터 카 안 트리거 진입 = 하루 시작 + 작업층 엘리베이터 앞으로 워프 (물리 이벤트 경로 검증)
+	var c := BuildingPlanDB.shaft().get_center()
+	_main.player.teleport(Vector3(c.x, 0.2, c.y))
 	await wait_physics_frames(5)
-	assert_eq(_main.state, _main.State.WORKING, "로비 엘리베이터 앞 진입 → 작업 상태")
+	assert_eq(_main.state, _main.State.WORKING, "로비 엘리베이터 카 안 진입 → 작업 상태")
 	assert_true(_main.lighting.is_indoor(), "작업 중에는 실내 조명")
 	assert_eq(GameState.day, 1, "DAY 1")
 	var p: Vector3 = _main.player.global_position
@@ -199,6 +184,8 @@ func test_05c_lobby_elevator_starts_day_at_top_floor_elevator() -> void:
 	var door := Vector2(BuildingPlanDB.shaft().get_center().x, BuildingPlanDB.shaft().end.y)
 	assert_lt(Vector2(p.x, p.z).distance_to(door), 1.5, "엘리베이터 앞")
 	assert_true(_main.building.core.elevator.is_open_at(_top), "엘리베이터가 작업층에 서 있음")
+	_assert_facing_floor_center(_top)
+	assert_eq(_main.building.core.elevator.car_panel().prompt, tr("UI_ELEVATOR_TO_LOBBY") % 1, "작업층 카 안 버튼 = 로비로")
 	assert_false(_main.hud.is_status_button_visible(), "아파트 안(작업 중)에서는 [상태] 버튼 숨김")
 	_main.open_status_popup()
 	assert_false(_main.status_popup.is_open(), "작업 중에는 상태 팝업이 열리지 않음")
@@ -536,7 +523,7 @@ func test_10_clearing_floor_waits_for_player_descent() -> void:
 	assert_false(core.is_stairs_blocked(_top), "철거한 층 계단 막이 해제")
 	assert_false(core.is_stairs_blocked(_top - 1), "아래층 계단 막이 해제 (내려가는 길)")
 	assert_eq(core.elevator.stops(), [0, _top - 1, _top] as Array[int], "엘리베이터 아래층 정지")
-	assert_eq(core.elevator.car_panel().prompt, "[좌클릭] %dF 아래층으로 내려가기" % _top)
+	assert_eq(core.elevator.car_panel().prompt, tr("UI_ELEVATOR_CHOOSE"), "철거 완료: 카 안 버튼 = 이동할 층 선택")
 	# 계단으로 실제로 내려갈 수 있다 (층 참 서쪽 칸에서 북쪽 = 내려가는 계단)
 	var s := BuildingPlanDB.stair()
 	var y := Building.floor_surface_y(_top)
@@ -559,17 +546,27 @@ func test_10a_descend_by_elevator_breaks_core_and_gives_bonus() -> void:
 	var agg_before := GameState.get_res(Res.AGGREGATE)
 	var rebar_before := GameState.get_res("rebar")
 	watch_signals(EventBus)
-	# 카에 타고 카 안 버튼 → 아래층
+	# 카에 타고 카 안 버튼 → 선택 팝업 (로비 / 아래층)
 	core.elevator.snap_to(_top)
 	var shaft := BuildingPlanDB.shaft().get_center()
 	_main.player.teleport(Vector3(shaft.x, Building.floor_surface_y(_top) + 0.3, shaft.y))
 	await wait_physics_frames(3)
 	core.elevator.car_panel().click()
-	var frames := 0
-	while GameState.current_floor == _top and frames < 300:
-		await wait_physics_frames(1)
-		frames += 1
-	assert_eq(GameState.current_floor, _top - 1, "엘리베이터로 내려서면 아래층이 작업층")
+	var choice: ChoicePopup = _main.elevator_choice
+	assert_true(choice.is_open(), "철거 완료 층에서 카 안 버튼 → 선택 팝업")
+	assert_eq(choice.option_ids(), PackedStringArray([_main.CHOICE_LOBBY, _main.CHOICE_DOWN]), "로비 / 아래층")
+	assert_true(get_tree().paused, "선택 중 일시정지")
+	choice.cancel()   # 닫기 → 아무 일도 없음
+	assert_false(get_tree().paused)
+	assert_true(GameState.floor_clear_pending, "닫으면 그대로")
+	assert_eq(_main.state, _main.State.WORKING)
+	core.elevator.car_panel().click()
+	choice.choose(_main.CHOICE_DOWN)
+	assert_eq(GameState.current_floor, _top - 1, "아래층 선택 → 아래층이 작업층")
+	var p: Vector3 = _main.player.global_position
+	assert_almost_eq(p.y, Building.floor_surface_y(_top - 1) + 0.2, 0.3, "아래층 엘리베이터 앞으로 워프")
+	assert_true(core.elevator.is_open_at(_top - 1), "카도 아래층에")
+	_assert_facing_floor_center(_top - 1)
 	# 그 아래층은 여러 프레임에 나눠 만든다. 다 만들기 전에는 외피를 낮추지 않는다 (밖에서 빈틈이 보이지 않게)
 	assert_true(b.is_streaming(), "내려서자마자 그 아래층을 나눠 만드는 중 (한 프레임에 몰아 만들지 않음)")
 	assert_almost_eq(b.shell_height(), Building.floor_surface_y(_top - 1), 0.001, "만드는 동안 외피는 그대로")
@@ -586,7 +583,7 @@ func test_10a_descend_by_elevator_breaks_core_and_gives_bonus() -> void:
 	await wait_seconds(2.0)
 	assert_gte(GameState.get_res(Res.AGGREGATE) - agg_before, int(Balance.FLOOR_CLEAR_BONUS[Res.AGGREGATE]), "골재 보너스")
 	assert_gte(GameState.get_res("rebar") - rebar_before, int(Balance.FLOOR_CLEAR_BONUS["rebar"]), "철근 보너스")
-	frames = 0
+	var frames := 0
 	while b.is_streaming() and frames < 600:
 		await wait_process_frames(1)
 		frames += 1
@@ -696,7 +693,43 @@ func test_13_save_roundtrip_restores_progress() -> void:
 	assert_almost_eq(GameState.demolition_total, float(snapshot["demolition_total"]), 0.001, "철거량 복원 (JSON 부동소수 오차 허용)")
 
 
+func test_14_elevator_button_goes_to_lobby_and_ends_day() -> void:
+	# 캠프 → 로비 카 안 → 작업층. 작업 중 카 안 버튼 → 로비로 워프 + 그날 작업 종료
+	assert_eq(_main.state, _main.State.CAMP)
+	var c := BuildingPlanDB.shaft().get_center()
+	_main.player.teleport(Vector3(c.x, 0.2, c.y))
+	await wait_physics_frames(5)
+	assert_eq(_main.state, _main.State.WORKING)
+	var f := GameState.current_floor
+	var day := GameState.day
+	assert_false(GameState.floor_clear_pending)
+	assert_gt(GameState.energy, 0.0, "에너지가 남아 있어도")
+	_main.building.core.elevator.car_panel().click()
+	assert_false(_main.elevator_choice.is_open(), "철거 중인 층에서는 선택 없이 로비로")
+	assert_eq(_main.state, _main.State.REPORT, "로비 이동 → 그날 작업 종료")
+	assert_almost_eq(_main.player.global_position.y, 0.2, 0.3, "로비로 워프")
+	assert_true(_main.building.core.elevator.is_open_at(0), "카도 로비에")
+	assert_eq(GameState.current_floor, f, "층 진행은 그대로")
+	while _main.card_picker.is_open():
+		_main.card_picker._on_pick(_main.card_picker._offer[0])
+		await wait_process_frames(3)
+	assert_true(_main.day_report.is_open(), "결과 팝업")
+	assert_eq(GameState.day, day)
+	_main.day_report.close()
+	await wait_process_frames(2)
+	assert_eq(_main.state, _main.State.CAMP, "결과 팝업 → 캠프")
+	assert_true(_main.building.core.elevator.is_open_at(0), "캠프 동안 카는 로비에")
+
+
 # ---------------------------------------------------------------- helpers
+func _assert_facing_floor_center(f: int) -> void:
+	var to_center: Vector3 = _main.building.floor_center(f) - _main.player.global_position
+	to_center.y = 0.0
+	var forward: Vector3 = -_main.player.global_transform.basis.z
+	assert_gt(forward.normalized().dot(to_center.normalized()), 0.99, "워프 후 층 중앙 쪽을 바라봄")
+	assert_almost_eq(_main.player.head.rotation.x, 0.0, 0.001, "시선은 수평")
+
+
 func _face_adjutant(yaw: float) -> void:
 	_main.player.teleport(_main.ADJUTANT_POS + Vector3(0, 0.2, 2.0))
 	_main.player.rotation = Vector3(0, yaw, 0)

@@ -135,6 +135,12 @@ func floor_spawn(f: int) -> Vector3:
 	return global_position + Vector3(p.x, floor_surface_y(f) + 0.2, p.y)
 
 
+## 층 f 평면 중앙 (전역 좌표, 바닥 위 0.2m)
+func floor_center(f: int) -> Vector3:
+	var p := BuildingPlanDB.floor_center()
+	return global_position + Vector3(p.x, floor_surface_y(f) + 0.2, p.y)
+
+
 ## 층 f, 세대 unit_id 의 실(room_id) 중앙 (전역 좌표, 바닥 위 0.2m)
 func room_point(f: int, unit_id: String, room_id: String) -> Vector3:
 	var p := BuildingPlanDB.room_center(unit_id, room_id)

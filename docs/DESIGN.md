@@ -13,7 +13,7 @@ scripts/data/     *_db.gd 정적 데이터: 무기, 스킬트리, 영감 카드,
 scripts/world/    Building(조각 생성·층 진행), BuildingCore(계단홀·계단·엘리베이터), Destructible(조각·겹),
                   표면·꾸미기, 외피 외관(FacadeShell·FacadeLayout), 자원, 캠프(부관·제조기), 조명, 연출
 scripts/player/   Player(이동/시점/상호작용) + 컴포넌트(공격, 드론, 오버클럭, 로봇개, 1인칭 무기, 공격 화면 반응)
-scripts/ui/       HUD, 캠프·제조 메뉴, 스킬트리, 팝업(상태·결과·카드·일시정지·설정), UiKit, LineBreakLanguage(한글 줄바꿈)
+scripts/ui/       HUD, 캠프·제조 메뉴, 스킬트리, 팝업(상태·결과·카드·일시정지·설정·선택), UiKit, LineBreakLanguage(한글 줄바꿈)
 scripts/main.gd   하루 사이클 상태 머신 + 씬 조립
 localization/     Godot 번역 CSV (keys, ko, en), 영역별: skills, weapons, shop, cards, lore, endings, adjutant, stats, ui — AGENTS.md §4.6
 tests/            GUT — unit/, integration/(하루 사이클 흐름), hooks/(세이브·설정 경로 격리)
@@ -36,7 +36,7 @@ AGENTS.md §4: 데이터 주도, `GameState` 단일 상태 소유, `EventBus`로
 ## 4. 하루 사이클 (main.gd)
 
 ```
-CAMP(캠프 자유 이동) ─[1층 로비 엘리베이터 앞 진입 = 하루 시작, 작업층 엘리베이터 앞으로 이동]→ WORKING ─[에너지 0]→ REPORT (영감 카드 → 저장 + 결과 팝업) ─[캠프 복귀]→ CAMP (충전)
+CAMP(캠프 자유 이동) ─[1층 로비 엘리베이터 카 안 진입 = 하루 시작, 작업층 엘리베이터 앞으로 워프]→ WORKING ─[에너지 0 / 카 안 버튼 → 로비]→ REPORT (영감 카드 → 저장 + 결과 팝업) ─[캠프 복귀]→ CAMP (충전)
   └─[AI 부관 좌클릭]→ 캠프 메뉴 (닫으면 다시 자유 이동)
                                             └─[전 층 철거]→ ENDING
 ```
@@ -69,9 +69,9 @@ CAMP(캠프 자유 이동) ─[1층 로비 엘리베이터 앞 진입 = 하루 �
   - 서쪽 A호 = **판상형(1자, 3베이)**, 동쪽 B호 = **타워형 ㄴ자**(좌우 반전). B호 ㄴ자의 빈 칸이 계단실이다. 세대마다 방 3, 욕실 2, 거실·식당 → 주방 → 대피공간, 안방 발코니, 현관, 복도.
   - 천장고 2.875m(`CEILING_HEIGHT`), 슬래브 0.2m, 층고 3.075m(`FLOOR_HEIGHT`).
 - **코어**(`BuildingCore`, 파괴 불가 WORLD): 1층~작업층에 홀 슬래브와 코어 벽. 작업층은 홀·계단실·샤프트 위에 임시 지붕. 층을 철거하면 그 층 코어를 걷어낸다.
-  - 1층 남쪽 로비문. 로비 엘리베이터 앞 노란 표시(`hall_spawn()` 위치)에 들어서면 하루가 시작되고 **작업층 엘리베이터 앞으로 곧바로 이동**한다.
+  - 1층 남쪽 로비문. 캠프 동안 엘리베이터 카는 로비에 문을 열고 서 있고, **카 안**의 노란 표시에 들어서면 하루가 시작되고 **작업층 엘리베이터 앞(`hall_spawn()`)으로 곧바로 워프**한다 (사용자 결정, 문 앞은 트리거가 아니다). 워프한 플레이어는 엘리베이터가 아니라 **층 중앙(`BuildingPlanDB.floor_center()`) 쪽을 바라본다** (사용자 결정, `Player.look_toward`). 아래층·로비로 워프할 때도 같다.
   - **계단**: 반 층마다 꺾이는 2단 계단. 충돌은 경사로, 단 모양은 MultiMesh. **플레이어는 계단을 쓸 수 없다** (사용자 결정): `BuildingCore._stair_block`이 층마다 층 참을 뺀 계단 구간을 보이지 않는 상자(`stair_block_volume()`)로 채운다. 상자는 둘레 벽 안쪽이라 계단실 쪽 벽 겹도 조준할 수 있고, 벽을 부순 틈으로도 못 들어간다. 상자 둘레 구역(`stair_block_zone()`)에 들고 날 때 `EventBus.stair_block_changed(층, 안에 있음)` → HUD 중상단 "엘리베이터로 이동하세요"(1층) / "현재 층에서 작업하세요".
-  - **엘리베이터**(`Elevator`, AnimatableBody3D): 정지층은 1층과 작업층(철거 완료 후 내려가기 전에는 아래층도). 카 안 버튼은 맨 위 정지층에서 바로 아래 정지층으로, 그 밖에서는 맨 위로 간다. 승강장 버튼(`ClickPanel`)으로 카를 부른다. 승강장 문은 카가 서 있을 때만 열리고, 정지층이 아닌 층의 승강기 문은 벽이다.
+  - **엘리베이터**(`Elevator`, AnimatableBody3D): 정지층은 1층과 작업층(철거 완료 후 내려가기 전에는 아래층도). 카 안 버튼은 카를 움직이지 않고 `car_button_pressed`만 알리고, main이 워프로 처리한다 (사용자 결정): 로비(캠프)에서는 하루 시작, 작업 중에는 **로비로 워프 + 그날 작업 종료**(남은 에너지와 무관, 결과 팝업 → 캠프), 층 철거 완료 후 내려가기 전(아래층 정지가 열려 있음)에는 선택 팝업(`ChoicePopup`: 로비로 / 아래층으로, Esc·닫기는 취소)을 연다. 승강장 버튼(`ClickPanel`)으로 카를 부를 수는 있다. 승강장 문은 카가 서 있을 때만 열리고, 정지층이 아닌 층의 승강기 문은 벽이다.
   - **외곽 이탈 차단**: 작업층 외곽선(`BuildingPlanDB.outline()`) 바로 바깥의 보이지 않는 벽.
 - **조각 분할**: 천장은 평면 직사각형을 타일로, 벽은 개구부 기준으로 자른 뒤 열로 나누고(`CEILING_TILE_MAX`, `WALL_SEG_MAX`) 세로는 구간 종류로 정한다 (솔리드 2단 / 문 + 인방 / 허리벽 + 창 + 인방 / 큰 창 + 인방). 벽이 없는 곳(복도 입구, 거실↔주방, 거실↔현관)은 트인 통로다. 조각 id 형식은 AGENTS.md §6.2.
 - **재질**: ceiling / wall / window(유리) / door(목재). 재질별로 HP(`Balance.PIECE_HP_BY_MATERIAL`, 문 5 / 나머지 10), 드랍 테이블, 철거량이 다르다.
@@ -101,7 +101,7 @@ CAMP(캠프 자유 이동) ─[1층 로비 엘리베이터 앞 진입 = 하루 �
 - **아래층으로는 직접 내려간다** (사용자 결정). 마지막 층이 아니면:
   1. `GameState.mark_floor_cleared()`(`floor_clear_pending`, 저장됨)로 기다림 상태. `current_floor`는 그대로라 공격 대상이 없다. HUD 중상단 "철거 완료, 아래층으로 이동하세요"(`Hud.FLOOR_CLEARED_TEXT`)와 동시에 화면 가장자리가 노랗게 한 번 점멸한다 (`Hud.FLOOR_CLEARED_FEEDBACK`). 남은 잔해 안내는 끈다.
   2. `BuildingCore.open_descent()`: 그 층과 아래층의 계단 막이를 풀고, 아래층을 엘리베이터 정지층에 넣는다. 아래층 참에서 그 아래 계단으로는 여전히 못 간다.
-  3. main이 매 프레임 `Building.is_descent_reached(발 위치)`를 확인한다 (철거한 층 바닥보다 `DESCENT_DEPTH` 아래, 계단 구간 밖).
+  3. 계단으로 내려가면 main이 매 프레임 `Building.is_descent_reached(발 위치)`를 확인한다 (철거한 층 바닥보다 `DESCENT_DEPTH` 아래, 계단 구간 밖). 엘리베이터 카 안 버튼 → 선택 팝업에서 아래층을 고르면 바로 4로 가고 아래층 엘리베이터 앞으로 워프한다.
   4. `Building.descend()`: 위층 코어 자리에 파편을 튀기고 철거 완료 보너스(`Balance.FLOOR_CLEAR_BONUS`, 습득 스탯과 무관)를 homing `Pickup`으로 떨어뜨린다 (습득 반경·회수 드론 없이 플레이어에게 날아온다). → `advance_floor()` → `_stream_floors()`(계단 막이·정지층 원래대로) → `EventBus.floor_descended` → HUD "철거 완료 보너스 획득!"와 동시에 가장자리 노란 빛이 짧게 3번 점멸 (`Hud.FLOOR_BONUS_FEEDBACK`), 떨어짐 복귀 지점과 로봇개를 새 작업층으로.
   - 내려가기 전에 하루가 끝나면 다음 날 `_start_work`에서 `descend()`를 먼저 부른다. 마지막 층(1층)은 완료 즉시 `advance_floor()` → 엔딩.
   - 붕괴 코드(`Building._check_floor_clear`, `COLLAPSE_DEMOLITION_RATIO`)는 `FLOOR_CLEAR_RATIO`가 1.0 미만일 때만 쓰인다.
