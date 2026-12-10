@@ -144,7 +144,8 @@ func _strike(piece: Destructible) -> void:
 	if GameState.energy <= 0.0:
 		return
 	GameState.consume_energy(Balance.ROBOT_DOG_ENERGY_PER_HIT)
-	Fx.debris(fx_root if fx_root != null else self, piece.global_position, EYE_COLOR, 4)
+	Fx.debris(fx_root if fx_root != null else self, piece.global_position,
+		Building.MAT_COLORS[piece.material_id], 4)
 	if Combat.roll_drone_miss(GameState.stats, GameState.rng):   # 빗맞아도 에너지는 소모
 		piece.take_miss(piece.global_position, false)
 		return
