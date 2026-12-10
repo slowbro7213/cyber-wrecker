@@ -304,7 +304,7 @@ G="C:/Program Files/Godot/Godot.exe"
 ### 9.5 세트 현황
 - `apartment_kit`(외관 모듈 31개): 외피 층 외관만 연동 (`FacadeShell`, DESIGN.md §5 "외관"). 작업층 외벽 조각은 색 띠만 같다.
 - `interior_kit`(내피 표면 재질·소품 28개, 월드 투영 셰이더 `interior_surface.gdshader`): 문·창·천장 몰딩만 연동 (`InteriorDressing`, DESIGN.md §5 "조각 꾸미기"). 나머지 연동은 미정.
-- `pickups`(골재 돌 메쉬 3종 `SM_Stone01~03.glb`, 외부 제공 GLB): `PickupMeshes.AGGREGATE_MODELS`로 연동. 텍스처·재질(512²)은 `tools/external_models/build_external_models.gd`로 다시 만든다.
+- `pickups`(외부 제공 GLB): 골재 `SM_Stone01~03.glb`와 철근 `SM_RebarBundle01~02.glb`를 `PickupMeshes`로 연동. 텍스처·재질(512²)은 `tools/external_models/build_external_models.gd`로 다시 만든다.
 - `weapons`(1인칭 무기 5종 `SM_<무기 id PascalCase>.glb`, 외부 제공 GLB): `WeaponDB`의 `model`로 연동. 텍스처·재질(2048²)은 위 도구로 다시 만든다.
 - 모듈·재질·텍스처 목록, 다시 빌드 명령, 연동 시 정할 것은 [tools/blender/README.md](tools/blender/README.md).
 

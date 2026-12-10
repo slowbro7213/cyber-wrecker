@@ -43,7 +43,7 @@ func test_spawn_adds_state_and_view() -> void:
 	_field.spawn(Res.AGGREGATE, 2, Vector3(0, 1, 0), 0.0)
 	_field.spawn(Res.REBAR, 1, Vector3(1, 1, 0), 0.0)
 	assert_eq(_field.count(), 2)
-	assert_eq(_field.get_child_count(), 2, "돌과 상자는 다른 묶음")
+	assert_eq(_field.get_child_count(), 2, "골재와 철근은 다른 묶음")
 	assert_eq(_visible_instances(), 2, "픽업마다 인스턴스 하나")
 	assert_true(_field.is_processing(), "픽업이 있으면 진행한다")
 
@@ -99,10 +99,10 @@ func test_clear_removes_all_without_collecting() -> void:
 
 
 func test_batches_by_cell_and_kind() -> void:
-	_field.spawn(Res.REBAR, 1, Vector3(1, 1, 1), 0.0)
+	_field.spawn(Res.WOOD, 1, Vector3(1, 1, 1), 0.0)
 	_field.spawn(Res.GLASS, 1, Vector3(2, 1, 2), 0.0)   # 같은 구역, 같은 상자 메쉬
 	assert_eq(_field.get_child_count(), 1, "같은 구역·메쉬는 한 묶음")
-	_field.spawn(Res.REBAR, 1, Vector3(1 + PickupField.CELL_SIZE * 3, 1, 1), 0.0)
+	_field.spawn(Res.WOOD, 1, Vector3(1 + PickupField.CELL_SIZE * 3, 1, 1), 0.0)
 	assert_eq(_field.get_child_count(), 2, "다른 구역은 다른 묶음 (컬링 단위)")
 	for c in _field.get_children():
 		var view := c as MultiMeshInstance3D
@@ -114,7 +114,7 @@ func test_batches_by_cell_and_kind() -> void:
 ## 묶음의 states·angles 순서와 표시 개수로 확인한다.
 func test_remove_moves_last_instance_into_slot() -> void:
 	_add_player(Vector3(0.0, 0, 0.0))
-	_field.spawn(Res.REBAR, 1, Vector3(0.1, 0.12, 0.1), 0.0)   # 플레이어 옆 → 먼저 습득
+	_field.spawn(Res.WOOD, 1, Vector3(0.1, 0.12, 0.1), 0.0)   # 플레이어 옆 → 먼저 습득
 	_field.spawn(Res.GLASS, 1, Vector3(6, 0.12, 6), 0.0)
 	_field.spawn(Res.COPPER, 1, Vector3(7, 0.12, 7), 0.0)
 	var batch: PickupField.Batch = _field._batches[0]
@@ -131,7 +131,7 @@ func test_remove_moves_last_instance_into_slot() -> void:
 func test_grow_keeps_existing_instances() -> void:
 	var n := PickupField.INITIAL_CAPACITY + 5
 	for i in n:
-		_field.spawn(Res.REBAR, 1, Vector3(0.1 * i, 0.12, 0), 0.0)
+		_field.spawn(Res.WOOD, 1, Vector3(0.1 * i, 0.12, 0), 0.0)
 	var batch: PickupField.Batch = _field._batches[0]
 	assert_true(batch.multimesh.instance_count >= n, "버퍼가 늘어난다")
 	assert_eq(batch.multimesh.visible_instance_count, n)

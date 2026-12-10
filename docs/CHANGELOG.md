@@ -5,6 +5,9 @@
 
 형식: `## YYYY-MM-DD` 아래에 `- [문서 §절] 무엇이 어떻게 바뀌었는지 (이유)`.
 
+## 2026-12-11
+- [DESIGN.md §6 / AGENTS.md §9.5] 철거에서 얻는 철근 아이템을 공용 상자 메쉬에서 사용자 제공 철근 묶음 두 종으로 바꿨다.
+
 ## 2026-12-10
 - [AGENTS.md §3, §9.2, §9.3, §9.5 / tools/blender/README.md / DESIGN.md §6] 에셋 이름 규칙을 정리했다 (사용자 요청: 모든 모델 전수조사 후 명명 규칙 통일). §9.2를 세트 정의 + 전체 명명 표(`<세트>_kit.glb` / `SM_<이름>.glb`, `T_<이름>_{BC,N,ORM,Mask}`, `MAT_<이름>`, PascalCase 이름)로 바꾸고 `test_asset_naming.gd`로 검사한다. 이전 §9.2는 무기를 `weapons/<무기 id>.glb`(텍스처 내장)로 적었고 마스크 텍스처·단일 메쉬 모델 규칙이 없었다.
 - [같은 절] 무기 GLB를 `<무기 id>.glb`에서 `SM_<PascalCase>.glb`로 바꾸고(uid 유지), Godot 자동 추출 jpg(4096², 모델 폴더)를 지우고 `assets/textures/weapons/T_<이름>_BC.png`(2048²)·`assets/materials/weapons/MAT_<이름>.tres`로 꺼내 연결했다 (사용자 결정: 무기 텍스처 2048²). 무기 텍스처 예산 2048²를 §9.3에 추가했다. 재질 값은 GLB 값을 그대로 복사했다.
