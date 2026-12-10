@@ -20,7 +20,7 @@ const WEAPONS := {
 	"sledgehammer": {
 		"tier": 0,
 		"cost": {},
-		"mods": {"add": {"damage": 1, "attack_range": -1.0, "miss_chance": 0.0}},
+		"mods": {"add": {"damage": 1, "attack_range": -2.0, "miss_chance": 0.0}},
 		"harvest": ["aggregate"],
 		"color": Color(0.45, 0.45, 0.48),
 		"model": "res://assets/models/weapons/sledgehammer.glb",
@@ -30,7 +30,7 @@ const WEAPONS := {
 	"morningstar": {
 		"tier": 1,
 		"cost": {"aggregate": 150},
-		"mods": {"add": {"damage": 4, "crit_chance": 0.002, "crit_mult": 0.2, "attack_speed": -0.1, "attack_range": -1.0,
+		"mods": {"add": {"damage": 4, "crit_chance": 0.002, "crit_mult": 0.2, "attack_speed": -0.1, "attack_range": -2.0,
 			"miss_chance": 0.0}},
 		"harvest": ["aggregate"],
 		"color": Color(0.6, 0.55, 0.4),
@@ -41,7 +41,7 @@ const WEAPONS := {
 	"warhammer": {
 		"tier": 2,
 		"cost": {"aggregate": 600},
-		"mods": {"add": {"damage": 8, "attack_speed": 0.2, "attack_radius": 0.2, "attack_range": 2.0, "energy_per_attack": 0.3, "miss_chance": 0.0}},
+		"mods": {"add": {"damage": 8, "attack_speed": 0.2, "attack_radius": 0.2, "attack_range": 1.0, "energy_per_attack": 0.3, "miss_chance": 0.0}},
 		"harvest": ["aggregate"],
 		"color": Color(0.35, 0.4, 0.6),
 		"model": "res://assets/models/weapons/warhammer.glb",
@@ -52,7 +52,7 @@ const WEAPONS := {
 		"tier": 3,
 		"cost": {"aggregate": 2000},
 		"mods": {
-			"add": {"damage": 20, "attack_speed": 0.2, "attack_radius": 0.2, "attack_range": 2.0, "energy_per_attack": 1.6,
+			"add": {"damage": 20, "attack_speed": 0.2, "attack_radius": 0.2, "attack_range": 1.0, "energy_per_attack": 1.6,
 				"miss_chance": 0.0, "pierce_ratio": 0.15},
 			"mul": {"move_speed": -0.1},
 		},
@@ -67,7 +67,7 @@ const WEAPONS := {
 		"side": true,
 		"cost": {"aggregate": 1500, "rebar": 60},
 		"mods": {
-			"add": {"damage": 12, "attack_speed": -0.15, "attack_radius": 0.2, "attack_range": 2.0, "energy_per_attack": 3.0,
+			"add": {"damage": 12, "attack_speed": -0.15, "attack_radius": 0.2, "attack_range": 1.0, "energy_per_attack": 3.0,
 				"drop_chance_rebar": 0.15, "miss_chance": 0.0,
 				"pierce_ratio": 0.20, "pierce_falloff": 0.5},
 			"mul": {"resource_yield": 0.5, "move_speed": -0.1},
