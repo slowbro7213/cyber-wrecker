@@ -2,20 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dxja8gt83kco2"
-path.s3tc="res://.godot/imported/morningstar_morningstar_with_texture_basecolor.jpg-57dae1c293b1eaeda79a30f662dc530d.s3tc.ctex"
+uid="uid://o1g5j06dcydd"
+path.s3tc="res://.godot/imported/T_Warhammer_BC.png-10612e7607bbc1dd6df5c0242f6b99ef.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
-generator_parameters={
-"md5": "c39952b40b0ceea258d77339d77c9f39"
-}
 
 [deps]
 
-source_file="res://assets/models/weapons/morningstar_morningstar_with_texture_basecolor.jpg"
-dest_files=["res://.godot/imported/morningstar_morningstar_with_texture_basecolor.jpg-57dae1c293b1eaeda79a30f662dc530d.s3tc.ctex"]
+source_file="res://assets/textures/weapons/T_Warhammer_BC.png"
+dest_files=["res://.godot/imported/T_Warhammer_BC.png-10612e7607bbc1dd6df5c0242f6b99ef.s3tc.ctex"]
 
 [params]
 

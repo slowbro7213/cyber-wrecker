@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://20kq5fj3uopx"
-path="res://.godot/imported/warhammer.glb-603601dbc94b2b685d143a6097e89dde.scn"
+uid="uid://mdsjuoruda7h"
+path="res://.godot/imported/SM_Morningstar.glb-2c11c0db31d4c94d7f20636a448ddc62.scn"
 
 [deps]
 
-source_file="res://assets/models/weapons/warhammer.glb"
-dest_files=["res://.godot/imported/warhammer.glb-603601dbc94b2b685d143a6097e89dde.scn"]
+source_file="res://assets/models/weapons/SM_Morningstar.glb"
+dest_files=["res://.godot/imported/SM_Morningstar.glb-2c11c0db31d4c94d7f20636a448ddc62.scn"]
 
 [params]
 
@@ -39,7 +39,15 @@ import_script/path=""
 materials/extract=0
 materials/extract_format=0
 materials/extract_path=""
-_subresources={}
+_subresources={
+"materials": {
+"tripo_2cf76af0_969e_4415_a56c_2a679492f1d4": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/materials/weapons/MAT_Morningstar.tres",
+"use_external/path": "res://assets/materials/weapons/MAT_Morningstar.tres"
+}
+}
+}
 gltf/naming_version=2
-gltf/embedded_image_handling=1
+gltf/embedded_image_handling=0
 gltf/texture_map_mode=1

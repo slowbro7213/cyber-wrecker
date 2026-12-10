@@ -9,8 +9,8 @@ Run from the project root (Blender 5.1+):
 Outputs (regenerated every run, do not hand edit):
     assets/textures/interior/T_<Set>_{BC,N,ORM}.png, T_{Cracks,GrimeMacro}_Mask.png
     assets/materials/interior/MAT_Int_*.tres     surface ShaderMaterials (+ _Damaged) and prop materials
-    assets/models/interior/interior_props.glb    props, no embedded images
-    assets/models/interior/source/interior_props.blend
+    assets/models/interior/interior_kit.glb    props, no embedded images
+    assets/models/interior/source/interior_kit.blend
 After a Godot import run tools/blender/common/godot_import.py (see AGENTS.md section 9).
 
 Prop conventions: 1 unit = 1 m, Blender Z up. Wall-mounted props: origin at the bottom
@@ -701,7 +701,7 @@ def report(objs) -> None:
 
 def export_glb(objs) -> None:
     os.makedirs(DIR_MODEL, exist_ok=True)
-    path = os.path.join(DIR_MODEL, "interior_props.glb")
+    path = os.path.join(DIR_MODEL, "interior_kit.glb")
     saved = {n: tuple(o.location) for n, o in objs.items()}
     bpy.ops.object.select_all(action="DESELECT")
     for o in objs.values():
@@ -758,7 +758,7 @@ def main() -> None:
     if not os.path.exists(gdignore):
         open(gdignore, "w").close()
     bpy.context.preferences.filepaths.save_version = 0
-    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(DIR_SOURCE, "interior_props.blend"),
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(DIR_SOURCE, "interior_kit.blend"),
                                 relative_remap=True, compress=True)
     if preview:
         bpy.context.scene.render.filepath = preview

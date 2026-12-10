@@ -2,20 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://crfpi8e7fefpm"
-path.s3tc="res://.godot/imported/sledgehammer_hammer_with_texture_basecolor.jpg-e8720dc62264f4dab50b481c0a466f72.s3tc.ctex"
+uid="uid://dbhuo3xx4sx85"
+path.s3tc="res://.godot/imported/T_HammerDrill_BC.png-168b80f141270aa899948bf89b88d4ca.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
-generator_parameters={
-"md5": "6fb12b36addb4bd91ce92174c644be0c"
-}
 
 [deps]
 
-source_file="res://assets/models/weapons/sledgehammer_hammer_with_texture_basecolor.jpg"
-dest_files=["res://.godot/imported/sledgehammer_hammer_with_texture_basecolor.jpg-e8720dc62264f4dab50b481c0a466f72.s3tc.ctex"]
+source_file="res://assets/textures/weapons/T_HammerDrill_BC.png"
+dest_files=["res://.godot/imported/T_HammerDrill_BC.png-168b80f141270aa899948bf89b88d4ca.s3tc.ctex"]
 
 [params]
 

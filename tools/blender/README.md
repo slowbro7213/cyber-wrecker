@@ -48,7 +48,7 @@
   - `MAT_Int_Bare_Wall`: 마감을 뜯어낸 벽. 알파 = 남은 석고·퍼티(틴트 대상), 0.47m 간격 스터드 자국(접착제·나사 구멍), 거푸집 줄눈·폼타이, 전선관 홈(모르타르 메움), 누수 줄
   - `MAT_Int_Bare_Concrete`: 노출 콘크리트(기둥·코어 벽·슬래브 단면). 0.6 × 1.2m 거푸집 판, 콘 폼타이 구멍, 기포, 백화·흘러내린 얼룩
   - `MAT_Int_Bare_Slab`: 윗면 = 장판을 걷어낸 모르타르 바닥(빗살 접착제 잔재, 긁힌 자국, 보수 자국, 수축 균열), 아랫면 = 천장재를 걷어낸 슬래브 하부(거푸집 줄눈, 행거 앵커와 녹, 옛 천장틀 자국, 누수 얼룩)
-- 소품 28개 (`interior_props.glb`, 약 4.3k 삼각형, 소품 재질은 `StandardMaterial3D`/`ORMMaterial3D`):
+- 소품 28개 (`interior_kit.glb`, 약 4.3k 삼각형, 소품 재질은 `StandardMaterial3D`/`ORMMaterial3D`):
   - 공용부: `SM_Int_Conduit_2p8m`(천장 밑 배관 + 전선관 + 케이블), `SM_Int_PipeRiser`(입상관), `SM_Int_Light_Fluorescent`(형광등, 발광 재질), `SM_Int_MeterBox`, `SM_Int_FireExtinguisher`, `SM_Int_Handrail_2p8m`, `SM_Int_WindowGrille_1p4m`
   - 골조 설비: `SM_Int_CableTray_2p8m`(사다리형 트레이 + 케이블), `SM_Int_Sprinkler_2p8m`(적색 배관 + 헤드 2개), `SM_Int_Duct_2p8m`(원형 스파이럴 덕트), `SM_Int_StudTrack`(철거하고 남은 경량 스터드, 바닥 → 천장), `SM_Int_OutletBox`(덮개 없는 콘센트 박스 + 잘린 전선)
   - 몰딩: `SM_Int_Molding_Crown_2p8m`(천장 코너 오목 몰딩, 원점 = 벽면·천장면 모서리), `SM_Int_Molding_Base_2p8m`(85mm 걸레받이, 원점 = 바닥·벽면)

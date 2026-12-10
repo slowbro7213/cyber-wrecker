@@ -6,6 +6,10 @@
 형식: `## YYYY-MM-DD` 아래에 `- [문서 §절] 무엇이 어떻게 바뀌었는지 (이유)`.
 
 ## 2026-12-10
+- [AGENTS.md §3, §9.2, §9.3, §9.5 / tools/blender/README.md / DESIGN.md §6] 에셋 이름 규칙을 정리했다 (사용자 요청: 모든 모델 전수조사 후 명명 규칙 통일). §9.2를 세트 정의 + 전체 명명 표(`<세트>_kit.glb` / `SM_<이름>.glb`, `T_<이름>_{BC,N,ORM,Mask}`, `MAT_<이름>`, PascalCase 이름)로 바꾸고 `test_asset_naming.gd`로 검사한다. 이전 §9.2는 무기를 `weapons/<무기 id>.glb`(텍스처 내장)로 적었고 마스크 텍스처·단일 메쉬 모델 규칙이 없었다.
+- [같은 절] 무기 GLB를 `<무기 id>.glb`에서 `SM_<PascalCase>.glb`로 바꾸고(uid 유지), Godot 자동 추출 jpg(4096², 모델 폴더)를 지우고 `assets/textures/weapons/T_<이름>_BC.png`(2048²)·`assets/materials/weapons/MAT_<이름>.tres`로 꺼내 연결했다 (사용자 결정: 무기 텍스처 2048²). 무기 텍스처 예산 2048²를 §9.3에 추가했다. 재질 값은 GLB 값을 그대로 복사했다.
+- [같은 절] 내피 소품 키트 `interior_props.glb`/`.blend`를 §9.2 규칙대로 `interior_kit.glb`/`.blend`로 바꿨다 (uid 유지, 빌드 스크립트 출력 이름도 변경).
+- [같은 절] 외부 GLB 도구 `tools/pickups/build_pickup_assets.gd`를 `tools/external_models/build_external_models.gd`로 옮기고, 세트·예산 크기를 항목별로 받게 일반화했다 (돌 512², 무기 2048²).
 - [DESIGN.md §6] 로봇개 타격 파편 색을 로봇개 눈 색에서 맞은 조각의 재질 색으로 바꿨다 (사용자 지적: 로봇개가 부순 파편도 골재다).
 - [DESIGN.md §6] 조각 파편을 단색 상자(0.12m)에서 골재 돌 메쉬 3종(입자마다 무작위, 돌 텍스처 × 조각 색)으로 바꾸고 그림자를 껐다 (사용자 요청. 그림자는 AGENTS.md §5 작은 대량 개체 지침). 이전에는 상자 파편이 그림자를 드리웠다.
 - [DESIGN.md §6 / AGENTS.md §5, §6.1] 자원 픽업 표현을 픽업마다 `MeshInstance3D`에서 구역·메쉬 종류별 MultiMesh로 바꿨다 (사용자 요청: MultiMesh 전환 3~5단계). 회전은 셰이더(`pickup.gdshader`), 자원 색은 인스턴스 사용자 데이터로 옮기고 자원 상자는 상자 메쉬 하나를 함께 쓴다 (이전: 자원별 상자 메쉬·재질, 노드 `rotate_y`). 벤치(플레이어 있음) 1,000개 1.9 → 1.2ms, 2,000개 3.1 → 1.7ms. 이전 기록의 "측정 결과 MultiMesh로 바꾸지 않았다"는 이 변경으로 대체된다. 일시정지 중에도 픽업이 도는 차이가 생겼다. AGENTS.md §5 MultiMesh 항목에 셰이더 움직임·인스턴스 데이터 규칙을, §6.1에 헤드리스 더미 렌더러 함정을 추가했다.

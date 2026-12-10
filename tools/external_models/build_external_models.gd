@@ -1,41 +1,57 @@
 extends SceneTree
-## 자원 픽업 돌 GLB(외부 제공, 이미지 내장)를 프로젝트 에셋 규칙(AGENTS.md §9.2·§9.3)에 맞춘다.
+## 외부 제공 GLB(이미지 내장)를 프로젝트 에셋 규칙(AGENTS.md §9.2·§9.3)에 맞춘다.
 ##   G="C:/Program Files/Godot/Godot.exe"
-##   "$G" --headless --path . -s res://tools/pickups/build_pickup_assets.gd
+##   "$G" --headless --path . -s res://tools/external_models/build_external_models.gd
 ##   "$G" --headless --path . --import
-##   "$G" --headless --path . -s res://tools/pickups/build_pickup_assets.gd   # 텍스처 .import 3D 설정
+##   "$G" --headless --path . -s res://tools/external_models/build_external_models.gd   # 텍스처 .import 3D 설정
 ##   "$G" --headless --path . --import
-## (멱등. GLB를 바꾸거나 추가하면 STONES 를 고치고 위 순서로 다시 실행한다.)
+## (멱등. GLB를 바꾸거나 추가하면 MODELS 를 고치고 위 순서로 다시 실행한다.)
 ##
 ## 하는 일 (GLB 원본은 고치지 않는다):
-##   * GLB 내장 기본색 이미지 → assets/textures/pickups/T_<이름>_BC.png (TEXTURE_SIZE², 소형 소품 예산)
-##   * 재질 → assets/materials/pickups/MAT_<이름>.tres (GLB 재질 값 복사 + 위 텍스처)
-##   * <glb>.import: 내장 이미지 버림(embedded_image_handling=0), GLB 재질(이름이 자동 생성 UUID)을
+##   * GLB 내장 기본색 이미지 → assets/textures/<세트>/T_<이름>_BC.png (긴 변 size 이하로 축소, 세트 예산)
+##   * 재질 → assets/materials/<세트>/MAT_<이름>.tres (GLB 재질 값 복사 + 위 텍스처)
+##   * <glb>.import: 내장 이미지 버림(embedded_image_handling=0), GLB 재질(이름이 자동 생성 UUID 등)을
 ##     MAT_<이름>.tres 로 연결(use_external). tools/blender/common/godot_import.py 는 재질 이름이
 ##     .tres 이름과 같아야 해서 이 GLB들에는 쓰지 않는다.
 ##   * T_*.png.import 가 있으면 3D 설정(VRAM 압축 + 밉맵). 헤드리스 가져오기는 3D 용도를 감지하지 못한다.
 
-const STONES := [
-	{"glb": "res://assets/models/pickups/SM_Stone01.glb", "name": "Stone01"},
-	{"glb": "res://assets/models/pickups/SM_Stone02.glb", "name": "Stone02"},
-	{"glb": "res://assets/models/pickups/SM_Stone03.glb", "name": "Stone03"},
+## 텍스처 예산 (AGENTS.md §9.3): 소형 소품 512², 1인칭 무기 2048²
+const MODELS := [
+	{"glb": "res://assets/models/pickups/SM_Stone01.glb", "set": "pickups", "name": "Stone01",
+		"size": 512},
+	{"glb": "res://assets/models/pickups/SM_Stone02.glb", "set": "pickups", "name": "Stone02",
+		"size": 512},
+	{"glb": "res://assets/models/pickups/SM_Stone03.glb", "set": "pickups", "name": "Stone03",
+		"size": 512},
+	{"glb": "res://assets/models/weapons/SM_Sledgehammer.glb", "set": "weapons",
+		"name": "Sledgehammer", "size": 2048},
+	{"glb": "res://assets/models/weapons/SM_Morningstar.glb", "set": "weapons",
+		"name": "Morningstar", "size": 2048},
+	{"glb": "res://assets/models/weapons/SM_Warhammer.glb", "set": "weapons",
+		"name": "Warhammer", "size": 2048},
+	{"glb": "res://assets/models/weapons/SM_HammerDrill.glb", "set": "weapons",
+		"name": "HammerDrill", "size": 2048},
+	{"glb": "res://assets/models/weapons/SM_MassiveBreaker.glb", "set": "weapons",
+		"name": "MassiveBreaker", "size": 2048},
 ]
-const TEXTURE_DIR := "res://assets/textures/pickups/"
-const MATERIAL_DIR := "res://assets/materials/pickups/"
-## 소형 소품 텍스처 한 변 (AGENTS.md §9.3 예산 512² 이하)
-const TEXTURE_SIZE := 512
+const TEXTURE_ROOT := "res://assets/textures/"
+const MATERIAL_ROOT := "res://assets/materials/"
 
 
 func _initialize() -> void:
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(TEXTURE_DIR))
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(MATERIAL_DIR))
 	var failed := false
-	for stone: Dictionary in STONES:
-		failed = not _build(stone["glb"], stone["name"]) or failed
+	for entry: Dictionary in MODELS:
+		failed = not _build(entry) or failed
 	quit(1 if failed else 0)
 
 
-func _build(glb: String, asset_name: String) -> bool:
+func _build(entry: Dictionary) -> bool:
+	var glb: String = entry["glb"]
+	var asset_name: String = entry["name"]
+	var texture_dir: String = TEXTURE_ROOT + entry["set"] + "/"
+	var material_dir: String = MATERIAL_ROOT + entry["set"] + "/"
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(texture_dir))
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(material_dir))
 	var doc := GLTFDocument.new()
 	var state := GLTFState.new()
 	if doc.append_from_file(ProjectSettings.globalize_path(glb), state) != OK:
@@ -48,19 +64,25 @@ func _build(glb: String, asset_name: String) -> bool:
 			images.size()])
 		return false
 	var source := materials[0] as BaseMaterial3D
-	var texture_path := TEXTURE_DIR + "T_%s_BC.png" % asset_name
-	var material_path := MATERIAL_DIR + "MAT_%s.tres" % asset_name
+	var texture_path := texture_dir + "T_%s_BC.png" % asset_name
+	var material_path := material_dir + "MAT_%s.tres" % asset_name
 
 	var image := images[0].get_image()
 	if image.is_compressed():
 		image.decompress()
 	image.convert(Image.FORMAT_RGB8)
-	image.resize(TEXTURE_SIZE, TEXTURE_SIZE, Image.INTERPOLATE_LANCZOS)
+	var limit: int = entry["size"]
+	var longest := maxi(image.get_width(), image.get_height())
+	if longest > limit:   # 줄이기만 한다 (비율 유지)
+		var k := float(limit) / longest
+		image.resize(roundi(image.get_width() * k), roundi(image.get_height() * k),
+			Image.INTERPOLATE_LANCZOS)
 	image.save_png(ProjectSettings.globalize_path(texture_path))
 	_write_text(material_path, _material_text(asset_name, source, texture_path))
 	_patch_scene_import(glb + ".import", source.resource_name, material_path)
 	_patch_texture_import(texture_path + ".import")
-	print("%s → %s, %s" % [glb, texture_path, material_path])
+	print("%s → %s (%dx%d), %s" % [glb, texture_path, image.get_width(), image.get_height(),
+		material_path])
 	return true
 
 

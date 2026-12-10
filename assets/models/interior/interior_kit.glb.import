@@ -4,12 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cmm1epknl5edt"
-path="res://.godot/imported/interior_props.glb-65d1011859ffbac8875693b0658bb006.scn"
+path="res://.godot/imported/interior_kit.glb-c3e6a4af6058167930124a5b1752aaf2.scn"
 
 [deps]
 
-source_file="res://assets/models/interior/interior_props.glb"
-dest_files=["res://.godot/imported/interior_props.glb-65d1011859ffbac8875693b0658bb006.scn"]
+source_file="res://assets/models/interior/interior_kit.glb"
+dest_files=["res://.godot/imported/interior_kit.glb-c3e6a4af6058167930124a5b1752aaf2.scn"]
 
 [params]
 

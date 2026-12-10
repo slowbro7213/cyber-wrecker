@@ -1,6 +1,6 @@
 extends GutTest
 ## 자원 픽업 에셋 예산 검증 (AGENTS.md §5 대량 반복 오브젝트, §9.3 소형 소품 텍스처).
-## 골재 돌 GLB 의 재질·텍스처는 tools/pickups/build_pickup_assets.gd 가 만든 외부 MAT_/T_ 파일이다.
+## 골재 돌 GLB 의 재질·텍스처는 tools/external_models/build_external_models.gd 가 만든 외부 MAT_/T_ 파일이다.
 
 ## 소형 소품 텍스처 한 변 상한 (AGENTS.md §9.3)
 const SMALL_PROP_TEXTURE_MAX := 512

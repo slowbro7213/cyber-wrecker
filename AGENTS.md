@@ -75,7 +75,7 @@ scripts/ui/     HUD·메뉴·팝업, 공통 UI 헬퍼 UiKit
 scripts/main.gd 하루 사이클 상태 머신 + 씬 조립
 localization/   Godot 번역 CSV (keys, ko, en) — §4.6
 tests/          GUT — unit/(순수 로직), integration/(하루 사이클 흐름), hooks/(세이브·설정 경로 격리)
-tools/          balance_sim/(§8), blender/(§9), pickups/(§9.5), perf/(§5) — 개발 도구, 빌드에 넣지 않는다
+tools/          balance_sim/(§8), blender/(§9), external_models/(§9.3), perf/(§5) — 개발 도구, 빌드에 넣지 않는다
 assets/         models/, textures/, materials/, shader/ — Git LFS (§9)
 ```
 
@@ -267,16 +267,21 @@ G="C:/Program Files/Godot/Godot.exe"
 - 세트끼리 공유하는 코드는 `tools/blender/common/`에 둔다.
 
 ### 9.2 폴더 / 이름
+`<세트>`는 에셋 묶음 폴더 이름이다 (`apartment`, `interior`, `pickups`, `weapons`). 모델·텍스처·재질 폴더가 같은 세트 이름을 쓴다.
+
 | 경로 | 내용 |
 |---|---|
-| `assets/models/<세트>/<세트>_kit.glb` | 내보낸 메쉬 |
-| `assets/models/<세트>/source/*.blend` | Blender 원본 + 미리보기 장면 (`source/.gdignore`로 가져오기 제외) |
-| `assets/textures/<세트>/T_<이름>_{BC,N,ORM}.png` | 이음매 없는 타일 텍스처. BC = sRGB, N = OpenGL 노멀, ORM = R 차폐 / G 거칠기 / B 금속성 |
-| `assets/materials/<세트>/MAT_*.tres` | 텍스처 있으면 `ORMMaterial3D`, 없으면 `StandardMaterial3D`, 월드 투영 표면은 `ShaderMaterial` |
-| `assets/shader/*.gdshader` | 세트 공유 셰이더 |
-| `assets/models/weapons/<무기 id>.glb` | 1인칭 무기 모델 (텍스처 내장). `WeaponDB`의 `model`/`model_scale`로 연결, 축 규약은 `WeaponView` 주석 |
+| `assets/models/<세트>/<세트>_kit.glb` | 빌드 스크립트로 만든 키트(메쉬 여러 개를 한 파일에) |
+| `assets/models/<세트>/SM_<이름>.glb` | 메쉬 하나짜리 모델 (외부 제공 GLB 포함, 예: `pickups/SM_Stone01.glb`, `weapons/SM_HammerDrill.glb`). 이미지 파일을 모델 폴더에 두지 않는다 |
+| `assets/models/<세트>/source/<세트>_kit.blend`, `SM_<이름>.blend` | Blender 원본 + 미리보기 장면 (`source/.gdignore`로 가져오기 제외) |
+| `assets/textures/<세트>/T_<이름>_{BC,N,ORM,Mask}.png` | 텍스처. BC = 기본색(sRGB), N = OpenGL 노멀, ORM = R 차폐 / G 거칠기 / B 금속성, Mask = 단일 채널 마스크 |
+| `assets/materials/<세트>/MAT_<이름>.tres` | 텍스처 있으면 `ORMMaterial3D`, 기본색만 있거나 없으면 `StandardMaterial3D`, 월드 투영 표면은 `ShaderMaterial` |
+| `assets/shader/<이름>.gdshader` | 세트 공유 셰이더 (snake_case) |
 
-이름은 skill 폴더의 `references/naming-conventions.md`: 메쉬 `SM_`, 재질 `MAT_`, 텍스처 `T_`, 컬렉션 `COL_`, 카메라 `CAM_`, 조명 `LGT_`, 미리보기 전용 `PRV_`(내보내지 않음).
+- `<이름>`은 PascalCase(`HammerDrill`, `Stone01`)이고, 변형은 `_`로 잇는다 (`MAT_Int_Wall_Plaster_Damaged`, `T_Cracks_Mask`). 무기 모델 이름은 무기 id의 PascalCase다 (`massive_breaker` → `SM_MassiveBreaker`).
+- Blender 안의 이름은 skill 폴더의 `references/naming-conventions.md`: 메쉬 `SM_`, 재질 `MAT_`, 텍스처 `T_`, 컬렉션 `COL_`, 카메라 `CAM_`, 조명 `LGT_`, 미리보기 전용 `PRV_`(내보내지 않음).
+- 무기 모델은 `WeaponDB`의 `model`/`model_scale`로 연결하고, 축 규약은 `WeaponView` 주석에 있다.
+- 파일 이름·위치 규칙은 `tests/unit/test_asset_naming.gd`가 검사한다.
 
 ### 9.3 규칙
 - 단위 1 = 1m. Blender Z-up → glTF/Godot Y-up (내보내기가 변환). 실내 쪽/앞쪽은 Blender −Y = Godot +Z.
@@ -289,7 +294,7 @@ G="C:/Program Files/Godot/Godot.exe"
 - 색 변형은 텍스처를 늘리지 않고 재질 틴트(`albedo_color`)로. 인스턴스별 색은 `set_surface_override_material`.
 - 반사 환경이 약한 실내에서는 금속성이 높은 재질이 검게 보인다. 소품 금속 재질은 금속성 0.4 안팎.
 - 예산: 외관 모듈 1개당 1k 삼각형 이하, 타일 텍스처 2048². LOD는 Godot 자동 생성(`meshes/generate_lods`). 외관 모듈은 충돌체가 없다.
-- 소형 소품(픽업·파편 등 1m 미만, 대량 배치) 텍스처는 512² 이하. 이미지가 내장된 외부 GLB도 §9.2 폴더·이름 규칙을 따른다: 도구 스크립트가 내장 이미지를 예산 크기의 `T_<이름>_BC.png`로, 재질을 `MAT_<이름>.tres`로 꺼내고 `.glb.import`가 내장 이미지를 버리고(`gltf/embedded_image_handling=0`) 그 재질을 `use_external`로 연결한다. GLB 원본은 고치지 않는다. Godot의 자동 추출(`embedded_image_handling=1`)은 모델 폴더에 `<glb>_<이미지>.jpg` 이름으로 꺼내므로 쓰지 않는다 (예: `tools/pickups/build_pickup_assets.gd`, `test_pickup_assets.gd`).
+- 소형 소품(픽업·파편 등 1m 미만, 대량 배치) 텍스처는 512² 이하, 1인칭 무기 텍스처는 2048² 이하. 이미지가 내장된 외부 GLB도 §9.2 폴더·이름 규칙을 따른다: 도구 스크립트가 내장 이미지를 예산 크기의 `T_<이름>_BC.png`로, 재질을 `MAT_<이름>.tres`로 꺼내고 `.glb.import`가 내장 이미지를 버리고(`gltf/embedded_image_handling=0`) 그 재질을 `use_external`로 연결한다. GLB 원본은 고치지 않는다. Godot의 자동 추출(`embedded_image_handling=1`)은 모델 폴더에 `<glb>_<이미지>.jpg` 이름으로 꺼내므로 쓰지 않는다 외부 GLB를 추가하면 `tools/external_models/build_external_models.gd`의 `MODELS`에 세트·이름·예산 크기를 넣고 파일 주석의 순서로 실행한다 (검사: `test_pickup_assets.gd`, `test_asset_naming.gd`).
 - 검증: ① 빌드 스크립트 `--preview <png>` 렌더로 참조와 비교 ② 헤드리스 가져오기 + GUT ③ `--write-movie` 엔진 화면 캡처 (Forward+ 화면으로 최종 판단).
 
 ### 9.4 Git LFS
@@ -299,7 +304,8 @@ G="C:/Program Files/Godot/Godot.exe"
 ### 9.5 세트 현황
 - `apartment_kit`(외관 모듈 31개): 외피 층 외관만 연동 (`FacadeShell`, DESIGN.md §5 "외관"). 작업층 외벽 조각은 색 띠만 같다.
 - `interior_kit`(내피 표면 재질·소품 28개, 월드 투영 셰이더 `interior_surface.gdshader`): 문·창·천장 몰딩만 연동 (`InteriorDressing`, DESIGN.md §5 "조각 꾸미기"). 나머지 연동은 미정.
-- `pickups`(골재 돌 메쉬 3종 `SM_Stone01~03.glb`, 외부 제공 GLB): `PickupMeshes.AGGREGATE_MODELS`로 연동. 텍스처·재질은 `tools/pickups/build_pickup_assets.gd`로 다시 만든다 (실행 순서는 파일 주석).
+- `pickups`(골재 돌 메쉬 3종 `SM_Stone01~03.glb`, 외부 제공 GLB): `PickupMeshes.AGGREGATE_MODELS`로 연동. 텍스처·재질(512²)은 `tools/external_models/build_external_models.gd`로 다시 만든다.
+- `weapons`(1인칭 무기 5종 `SM_<무기 id PascalCase>.glb`, 외부 제공 GLB): `WeaponDB`의 `model`로 연동. 텍스처·재질(2048²)은 위 도구로 다시 만든다.
 - 모듈·재질·텍스처 목록, 다시 빌드 명령, 연동 시 정할 것은 [tools/blender/README.md](tools/blender/README.md).
 
 ---

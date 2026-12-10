@@ -4,7 +4,7 @@ extends RefCounted
 ## 메쉬는 조각 하나에 하나씩 붙고 조각이 부서지면 같이 사라진다. 그래서 문·창 메쉬 폭은 개구부 폭이 아니라
 ## 조각 폭(Building.wall_layout 의 "len")이다. 이름의 폭 태그 규칙은 width_tag().
 
-const KIT_PATH := "res://assets/models/interior/interior_props.glb"
+const KIT_PATH := "res://assets/models/interior/interior_kit.glb"
 const MATERIAL_DIR := "res://assets/materials/interior/"
 
 ## 문 조각: 폭 태그 → [문짝(조각 본체), 문틀]

@@ -2,20 +2,17 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cyuaxralsor04"
-path.s3tc="res://.godot/imported/massive_breaker_breaker_with_texture_basecolor.jpg-20b007a4a2757821a349c8b81a6e5e4a.s3tc.ctex"
+uid="uid://k8doymag0sub"
+path.s3tc="res://.godot/imported/T_Morningstar_BC.png-3fab6bdf07e30fdc4a91629e7e74ac6d.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
-generator_parameters={
-"md5": "f98cc8ab980d041058d301bab673538d"
-}
 
 [deps]
 
-source_file="res://assets/models/weapons/massive_breaker_breaker_with_texture_basecolor.jpg"
-dest_files=["res://.godot/imported/massive_breaker_breaker_with_texture_basecolor.jpg-20b007a4a2757821a349c8b81a6e5e4a.s3tc.ctex"]
+source_file="res://assets/textures/weapons/T_Morningstar_BC.png"
+dest_files=["res://.godot/imported/T_Morningstar_BC.png-3fab6bdf07e30fdc4a91629e7e74ac6d.s3tc.ctex"]
 
 [params]
 

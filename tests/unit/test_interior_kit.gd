@@ -4,7 +4,7 @@ extends GutTest
 ## 걸레받이·징두리)은 층고에 맞춰 그렸으므로, 게임 격자(Balance)가 바뀌었는데 키트를 다시
 ## 만들지 않았으면 실패한다.
 
-const PROPS_PATH := "res://assets/models/interior/interior_props.glb"
+const PROPS_PATH := "res://assets/models/interior/interior_kit.glb"
 const MATERIAL_DIR := "res://assets/materials/interior/"
 const SHADER_PATH := "res://assets/shader/interior_surface.gdshader"
 const EPS := 0.011

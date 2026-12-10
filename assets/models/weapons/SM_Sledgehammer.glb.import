@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://mdsjuoruda7h"
-path="res://.godot/imported/morningstar.glb-3cf9572250231fd9def3f549a85ce5c8.scn"
+uid="uid://cw5ay4bi8rll2"
+path="res://.godot/imported/SM_Sledgehammer.glb-e0473b2e243d9338ca20f94318d15418.scn"
 
 [deps]
 
-source_file="res://assets/models/weapons/morningstar.glb"
-dest_files=["res://.godot/imported/morningstar.glb-3cf9572250231fd9def3f549a85ce5c8.scn"]
+source_file="res://assets/models/weapons/SM_Sledgehammer.glb"
+dest_files=["res://.godot/imported/SM_Sledgehammer.glb-e0473b2e243d9338ca20f94318d15418.scn"]
 
 [params]
 
@@ -39,7 +39,15 @@ import_script/path=""
 materials/extract=0
 materials/extract_format=0
 materials/extract_path=""
-_subresources={}
+_subresources={
+"materials": {
+"fdd991a6_a700_4529_960a_3bedca926907": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/materials/weapons/MAT_Sledgehammer.tres",
+"use_external/path": "res://assets/materials/weapons/MAT_Sledgehammer.tres"
+}
+}
+}
 gltf/naming_version=2
-gltf/embedded_image_handling=1
+gltf/embedded_image_handling=0
 gltf/texture_map_mode=1
