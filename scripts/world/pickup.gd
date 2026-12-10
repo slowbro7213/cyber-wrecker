@@ -8,9 +8,9 @@ const COLLECT_DIST := 0.6
 const HOMING_DELAY := 0.35   # homing 자원이 튀어 오른 뒤 날아가기 시작할 때까지(초)
 
 const AGGREGATE_MODELS: Array[PackedScene] = [
-	preload("res://assets/models/pickups/stone01_with_texture.glb"),
-	preload("res://assets/models/pickups/stone02_with_texture.glb"),
-	preload("res://assets/models/pickups/stone03_with_texture.glb"),
+	preload("res://assets/models/pickups/SM_Stone01.glb"),
+	preload("res://assets/models/pickups/SM_Stone02.glb"),
+	preload("res://assets/models/pickups/SM_Stone03.glb"),
 ]
 const PICKUP_SIZE := 0.22
 
@@ -36,6 +36,7 @@ func setup(resource_id: String, count: int, ground_y: float, homing := false) ->
 	_ground_y = ground_y + 0.12
 	_vel = Vector3(randf_range(-1.5, 1.5), randf_range(1.0, 3.0), randf_range(-1.5, 1.5))
 	_mesh = MeshInstance3D.new()
+	_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # 작은 대량 개체 (AGENTS.md §5)
 	if res_id == Res.AGGREGATE:
 		_mesh.mesh = _get_aggregate_mesh()
 		_mesh.scale = Vector3.ONE * PICKUP_SIZE

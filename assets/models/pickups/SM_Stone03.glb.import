@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://v287sgkpxx5f"
-path="res://.godot/imported/stone01_with_texture.glb-6630188a9663c1d5565d6f2166aae645.scn"
+uid="uid://bwlsocn2k2r6f"
+path="res://.godot/imported/SM_Stone03.glb-4c04d8b05fe6f636f97f33968fd3f01a.scn"
 
 [deps]
 
-source_file="res://assets/models/pickups/stone01_with_texture.glb"
-dest_files=["res://.godot/imported/stone01_with_texture.glb-6630188a9663c1d5565d6f2166aae645.scn"]
+source_file="res://assets/models/pickups/SM_Stone03.glb"
+dest_files=["res://.godot/imported/SM_Stone03.glb-4c04d8b05fe6f636f97f33968fd3f01a.scn"]
 
 [params]
 
@@ -39,7 +39,15 @@ import_script/path=""
 materials/extract=0
 materials/extract_format=0
 materials/extract_path=""
-_subresources={}
+_subresources={
+"materials": {
+"tripo_node_c29f017e-95c7-4047-9cb2-3eee53a133fa_material": {
+"use_external/enabled": true,
+"use_external/fallback_path": "res://assets/materials/pickups/MAT_Stone03.tres",
+"use_external/path": "res://assets/materials/pickups/MAT_Stone03.tres"
+}
+}
+}
 gltf/naming_version=2
-gltf/embedded_image_handling=2
+gltf/embedded_image_handling=0
 gltf/texture_map_mode=1

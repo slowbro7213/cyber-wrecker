@@ -75,7 +75,7 @@ scripts/ui/     HUD·메뉴·팝업, 공통 UI 헬퍼 UiKit
 scripts/main.gd 하루 사이클 상태 머신 + 씬 조립
 localization/   Godot 번역 CSV (keys, ko, en) — §4.6
 tests/          GUT — unit/(순수 로직), integration/(하루 사이클 흐름), hooks/(세이브·설정 경로 격리)
-tools/          balance_sim/(§8), blender/(§9) — 개발 도구, 빌드에 넣지 않는다
+tools/          balance_sim/(§8), blender/(§9), pickups/(§9.5), perf/(§5) — 개발 도구, 빌드에 넣지 않는다
 assets/         models/, textures/, materials/, shader/ — Git LFS (§9)
 ```
 
@@ -152,6 +152,12 @@ assets/         models/, textures/, materials/, shader/ — Git LFS (§9)
 - 물리 질의·이동은 `_physics_process`, 시각 보간·UI는 `_process`. 할 일 없는 노드는 `set_process(false)`. 물리 질의는 `collision_mask`로 좁힌다.
 - 해제됐을 수 있는 참조(`await` 뒤 포함)는 `is_instance_valid()`. 데이터·로직 클래스는 `RefCounted`.
 - 최적화는 프로파일러로 측정한 다음에 한다.
+- **대량 반복 오브젝트** (자원 픽업, 파편, 바닥 소품처럼 같은 메쉬가 수백 개 놓이는 것):
+  - 메쉬·재질은 공유 캐시 하나를 쓴다 (§4.4). 색 차이는 인스턴스 색·재질 틴트로 낸다.
+  - 재질은 불투명(Opaque) + 기본 PBR. 알파 클립·투명 블렌딩·추가 패스(`next_pass`)·무거운 셰이더를 쓰지 않는다.
+  - 장식용에는 물리 바디·충돌체를 붙이지 않는다. 충돌이 필요한 개체는 게임플레이가 일어나는 소수로 한정하고 기본 도형(Box·Sphere·Capsule)을 쓴다. 자원 픽업은 충돌체 없이 고정 착지 높이를 쓴다.
+  - 작은 개체는 그림자를 드리우지 않는다 (`cast_shadow = OFF`). 가시 거리(`visibility_range_end`)는 화면에서 2px 안팎이 되는 거리 안쪽에서만 의미가 있고, 게임플레이 아이템(픽업)은 숨기지 않는다. 쓰게 되면 투명 페이드(`VISIBILITY_RANGE_FADE_SELF`) 대신 즉시 전환(`FADE_DISABLED`).
+  - `MultiMeshInstance3D`는 측정으로 병목(프레임 시간, 노드별 `_process`)이 확인된 뒤에 쓴다. Forward+는 같은 메쉬·재질의 개별 `MeshInstance3D`도 묶어 그리므로 드로우 콜만으로는 판단하지 않는다. 쓰게 되면 구역·층 단위로 나눠 컬링이 유지되게 한다. 측정: `"$G" --path . -s res://tools/perf/run_pickup_bench.gd` (창 모드, 옵션은 파일 주석).
 - **충돌 레이어**는 `Layers` 상수(`scripts/core/layers.gd`)로 참조한다: 1 `WORLD`, 2 `DESTRUCTIBLE`, 4 `PLAYER`, 8 `CLICKABLE`. 좌클릭 대상 규약 = `CLICKABLE` 레이어 + `click()` + `click_prompt()` (예: `AdjutantNpc`, `Fabricator`).
 - **버전 관리**: `project.godot`, `.tscn`, `.tres`, `.gd`, `*.uid`, `*.import`는 커밋하고 `.godot/`는 커밋하지 않는다. 리소스는 텍스트 포맷(`.tscn`/`.tres`)만. 파일 이동·이름 변경은 Godot FileSystem 독에서 (밖에서 옮겼으면 `.uid`도 함께). `project.godot`을 직접 고칠 때는 섹션 형식을 지킨다.
 - **`addons/` 아래 플러그인(GUT 등)은 수정하지 않는다.** 외부 코드이므로 파일을 고치거나 지우거나 서식을 바꾸지 않는다. 플러그인 동작을 바꿔야 하면 프로젝트 쪽(설정 `.gutconfig.json`, 훅 `tests/hooks/` 등)에서 처리하고, 그래도 안 되면 사용자에게 묻는다. 작업 중 `addons/` 파일이 바뀌어 있으면 커밋에 넣지 않고 사용자에게 알린다.
@@ -282,6 +288,7 @@ G="C:/Program Files/Godot/Godot.exe"
 - 색 변형은 텍스처를 늘리지 않고 재질 틴트(`albedo_color`)로. 인스턴스별 색은 `set_surface_override_material`.
 - 반사 환경이 약한 실내에서는 금속성이 높은 재질이 검게 보인다. 소품 금속 재질은 금속성 0.4 안팎.
 - 예산: 외관 모듈 1개당 1k 삼각형 이하, 타일 텍스처 2048². LOD는 Godot 자동 생성(`meshes/generate_lods`). 외관 모듈은 충돌체가 없다.
+- 소형 소품(픽업·파편 등 1m 미만, 대량 배치) 텍스처는 512² 이하. 이미지가 내장된 외부 GLB도 §9.2 폴더·이름 규칙을 따른다: 도구 스크립트가 내장 이미지를 예산 크기의 `T_<이름>_BC.png`로, 재질을 `MAT_<이름>.tres`로 꺼내고 `.glb.import`가 내장 이미지를 버리고(`gltf/embedded_image_handling=0`) 그 재질을 `use_external`로 연결한다. GLB 원본은 고치지 않는다. Godot의 자동 추출(`embedded_image_handling=1`)은 모델 폴더에 `<glb>_<이미지>.jpg` 이름으로 꺼내므로 쓰지 않는다 (예: `tools/pickups/build_pickup_assets.gd`, `test_pickup_assets.gd`).
 - 검증: ① 빌드 스크립트 `--preview <png>` 렌더로 참조와 비교 ② 헤드리스 가져오기 + GUT ③ `--write-movie` 엔진 화면 캡처 (Forward+ 화면으로 최종 판단).
 
 ### 9.4 Git LFS
@@ -291,6 +298,7 @@ G="C:/Program Files/Godot/Godot.exe"
 ### 9.5 세트 현황
 - `apartment_kit`(외관 모듈 31개): 외피 층 외관만 연동 (`FacadeShell`, DESIGN.md §5 "외관"). 작업층 외벽 조각은 색 띠만 같다.
 - `interior_kit`(내피 표면 재질·소품 28개, 월드 투영 셰이더 `interior_surface.gdshader`): 문·창·천장 몰딩만 연동 (`InteriorDressing`, DESIGN.md §5 "조각 꾸미기"). 나머지 연동은 미정.
+- `pickups`(골재 돌 메쉬 3종 `SM_Stone01~03.glb`, 외부 제공 GLB): `Pickup.AGGREGATE_MODELS`로 연동. 텍스처·재질은 `tools/pickups/build_pickup_assets.gd`로 다시 만든다 (실행 순서는 파일 주석).
 - 모듈·재질·텍스처 목록, 다시 빌드 명령, 연동 시 정할 것은 [tools/blender/README.md](tools/blender/README.md).
 
 ---
