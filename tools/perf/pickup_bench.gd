@@ -9,7 +9,7 @@ const AREA := 20.0
 const CAMERA_HEIGHT := 1.7
 
 var _counts: Array[int] = [100, 300, 1000]
-var _variants: Array[String] = ["nodes", "nodes_shadow", "multimesh"]
+var _variants: Array[String] = ["field", "field_shadow", "nodes"]
 var _measure_frames := 180
 var _with_player := false
 
@@ -107,10 +107,10 @@ func _next_case() -> void:
 	for i in count:
 		positions.append(Vector3(rng.randf_range(-AREA * 0.5, AREA * 0.5), 0.0,
 			rng.randf_range(-AREA * 0.5, AREA * 0.5)))
-	if variant == "multimesh":
-		_spawn_multimesh(positions)
+	if variant == "nodes":
+		_spawn_nodes(positions)
 	else:
-		_spawn_nodes(positions, variant == "nodes_shadow")
+		_spawn_field(positions, variant == "field_shadow")
 	_frame = 0
 	_frame_ms.clear()
 	_draw_calls.clear()
@@ -119,7 +119,7 @@ func _next_case() -> void:
 	_last_usec = Time.get_ticks_usec()
 
 
-func _spawn_nodes(positions: Array[Vector3], shadow: bool) -> void:
+func _spawn_field(positions: Array[Vector3], shadow: bool) -> void:
 	var field: Node3D = _field_script.new()
 	_case_root.add_child(field)
 	for p in positions:
@@ -129,27 +129,19 @@ func _spawn_nodes(positions: Array[Vector3], shadow: bool) -> void:
 			(c as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 
-func _spawn_multimesh(positions: Array[Vector3]) -> void:
-	var size: float = _meshes_script.get("PICKUP_SIZE")
-	var models: Array = _meshes_script.get("AGGREGATE_MODELS")
-	var kinds := models.size()
-	for k in kinds:
-		var mesh: Mesh = _meshes_script.call("mesh_for", "aggregate")
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = mesh
-		var mine: Array[Vector3] = []
-		for i in range(k, positions.size(), kinds):
-			mine.append(positions[i])
-		mm.instance_count = mine.size()
-		var lift := -mesh.get_aabb().get_center().y * size + 0.12
-		for i in mine.size():
-			var basis := Basis(Vector3.UP, randf() * TAU).scaled(Vector3.ONE * size)
-			mm.set_instance_transform(i, Transform3D(basis, mine[i] + Vector3(0, lift, 0)))
-		var mmi := MultiMeshInstance3D.new()
-		mmi.multimesh = mm
-		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_case_root.add_child(mmi)
+## 비교 기준: 픽업마다 정지한 MeshInstance3D (진행·회전 없음, 그리기 비용만)
+func _spawn_nodes(positions: Array[Vector3]) -> void:
+	var kinds: int = _meshes_script.get("STONE_COUNT")
+	for i in positions.size():
+		var kind := i % kinds
+		var view := MeshInstance3D.new()
+		view.mesh = _meshes_script.call("mesh", kind)
+		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var size: float = _meshes_script.call("scale_of", kind)
+		var lift: float = _meshes_script.call("lift_of", kind)
+		view.transform = Transform3D(Basis(Vector3.UP, randf() * TAU).scaled(Vector3.ONE * size),
+			positions[i] + Vector3(0, 0.12 + lift, 0))
+		_case_root.add_child(view)
 
 
 func _process(_delta: float) -> void:

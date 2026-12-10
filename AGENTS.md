@@ -157,7 +157,7 @@ assets/         models/, textures/, materials/, shader/ — Git LFS (§9)
   - 재질은 불투명(Opaque) + 기본 PBR. 알파 클립·투명 블렌딩·추가 패스(`next_pass`)·무거운 셰이더를 쓰지 않는다.
   - 장식용에는 물리 바디·충돌체를 붙이지 않는다. 충돌이 필요한 개체는 게임플레이가 일어나는 소수로 한정하고 기본 도형(Box·Sphere·Capsule)을 쓴다. 자원 픽업은 충돌체 없이 고정 착지 높이를 쓴다.
   - 작은 개체는 그림자를 드리우지 않는다 (`cast_shadow = OFF`). 가시 거리(`visibility_range_end`)는 화면에서 2px 안팎이 되는 거리 안쪽에서만 의미가 있고, 게임플레이 아이템(픽업)은 숨기지 않는다. 쓰게 되면 투명 페이드(`VISIBILITY_RANGE_FADE_SELF`) 대신 즉시 전환(`FADE_DISABLED`).
-  - `MultiMeshInstance3D`는 측정으로 병목(프레임 시간, 노드별 `_process`)이 확인된 뒤에 쓴다. Forward+는 같은 메쉬·재질의 개별 `MeshInstance3D`도 묶어 그리므로 드로우 콜만으로는 판단하지 않는다. 쓰게 되면 구역·층 단위로 나눠 컬링이 유지되게 한다. 측정: `"$G" --path . -s res://tools/perf/run_pickup_bench.gd` (창 모드, 옵션은 파일 주석).
+  - `MultiMeshInstance3D`는 측정으로 병목(프레임 시간, 노드별 `_process`)이 확인된 뒤에 쓴다. Forward+는 같은 메쉬·재질의 개별 `MeshInstance3D`도 묶어 그리므로 드로우 콜만으로는 판단하지 않는다. 쓰게 되면 구역·층 단위로 나눠 컬링이 유지되게 하고, 제자리 회전 같은 반복 움직임은 셰이더로, 인스턴스별 색·값은 인스턴스 사용자 데이터로 넘겨 움직이는 개체만 변환을 고친다 (예: `PickupField`). 측정: `"$G" --path . -s res://tools/perf/run_pickup_bench.gd` (창 모드, 옵션은 파일 주석).
 - **충돌 레이어**는 `Layers` 상수(`scripts/core/layers.gd`)로 참조한다: 1 `WORLD`, 2 `DESTRUCTIBLE`, 4 `PLAYER`, 8 `CLICKABLE`. 좌클릭 대상 규약 = `CLICKABLE` 레이어 + `click()` + `click_prompt()` (예: `AdjutantNpc`, `Fabricator`).
 - **버전 관리**: `project.godot`, `.tscn`, `.tres`, `.gd`, `*.uid`, `*.import`는 커밋하고 `.godot/`는 커밋하지 않는다. 리소스는 텍스트 포맷(`.tscn`/`.tres`)만. 파일 이동·이름 변경은 Godot FileSystem 독에서 (밖에서 옮겼으면 `.uid`도 함께). `project.godot`을 직접 고칠 때는 섹션 형식을 지킨다.
 - **`addons/` 아래 플러그인(GUT 등)은 수정하지 않는다.** 외부 코드이므로 파일을 고치거나 지우거나 서식을 바꾸지 않는다. 플러그인 동작을 바꿔야 하면 프로젝트 쪽(설정 `.gutconfig.json`, 훅 `tests/hooks/` 등)에서 처리하고, 그래도 안 되면 사용자에게 묻는다. 작업 중 `addons/` 파일이 바뀌어 있으면 커밋에 넣지 않고 사용자에게 알린다.
@@ -187,6 +187,7 @@ assets/         models/, textures/, materials/, shader/ — Git LFS (§9)
 | 번역 CSV를 고쳤는데 게임·테스트에 반영되지 않음 | `.translation`은 CSV 가져오기 결과물이다. 고친 뒤 `--import`를 돌린다. 커밋은 CSV와 `.csv.import`만 한다 (`.translation`은 gitignore, 가져오기가 다시 만든다). |
 | 번역 리소스의 키 목록이 비어 있음 (`OptimizedTranslation does not store the message texts`) | 가져오기가 압축(`compress`)하므로 `get_message_list()`가 안 된다. 키 목록이 필요하면 CSV를 직접 읽는다 (`test_localization.gd`). |
 | GUT가 통과(종료 코드 0)인데 테스트 파일 하나가 통째로 안 돌았음 | 테스트 스크립트에 파싱 에러가 있으면 GUT는 그 파일을 건너뛰고 나머지만 돌린다 (종료 코드 0). 결과의 `Scripts` 개수와 출력의 `SCRIPT ERROR`/`Parse Error`를 확인한다. 흔한 원인은 타입 없는 값(`_main.hud` 등)에 `:=`. |
+| 헤드리스 테스트에서 MultiMesh 인스턴스 변환·데이터가 0이고 `buffer`가 비어 있음 | 더미 렌더러는 인스턴스 값을 저장하지 않는다. 인스턴스 값을 다시 읽지 말고(GPU 읽기도 느리다) 원본 상태 배열에서 다시 쓴다. 테스트는 그 원본 배열과 `visible_instance_count`로 확인한다 (`PickupField.Batch`). |
 | 통합 테스트 순서 | `tests/integration/test_gameplay_loop.gd`는 main 씬 하나를 공유하는 순서 의존 흐름이다. 번호 순서를 지키고 `after_each`에서 일시정지를 해제한다. |
 
 ### 6.2 게임 규칙 불변식 (상세: DESIGN.md §5~6)

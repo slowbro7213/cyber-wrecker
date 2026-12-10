@@ -44,12 +44,22 @@ func test_aggregate_models_are_opaque_with_small_textures() -> void:
 		root.free()
 
 
+func test_pickup_materials_are_opaque_single_pass() -> void:
+	assert_eq(PickupMeshes.STONE_COUNT, PickupMeshes.AGGREGATE_MODELS.size(), "돌 메쉬 수")
+	for kind in PickupMeshes.KIND_COUNT:
+		var mat := PickupMeshes.material(kind)
+		assert_null(mat.next_pass, "추가 패스 없음")
+		var code := mat.shader.code
+		assert_false(code.contains("ALPHA"), "알파 블렌딩·클립 없음")
+		assert_false(code.contains("blend_add") or code.contains("depth_draw_never"), "불투명")
+
+
 func test_pickups_do_not_cast_shadows() -> void:
 	var field := PickupField.new()
 	add_child_autofree(field)
 	for res_id: String in Res.ALL:
 		field.spawn(res_id, 1, Vector3.ZERO, 0.0)
-	assert_eq(field.get_child_count(), Res.ALL.size(), "자원마다 픽업 메쉬 하나")
+	assert_eq(field.get_child_count(), 2, "골재 돌 묶음 + 나머지 자원 상자 묶음")
 	for c in field.get_children():
 		assert_eq((c as GeometryInstance3D).cast_shadow,
 			GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "픽업은 그림자를 드리우지 않는다")

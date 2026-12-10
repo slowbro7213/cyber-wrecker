@@ -4,14 +4,14 @@ extends SceneTree
 ##
 ## 옵션
 ##   --counts=100,300,1000   동시에 놓인 픽업 수 (쉼표 목록)
-##   --variants=nodes,nodes_shadow,multimesh
-##       nodes        현재 방식 (PickupField, 픽업마다 MeshInstance3D, 그림자 끔)
-##       nodes_shadow 위 + 그림자 켬 (비교용)
-##       multimesh    같은 배치를 돌 메쉬별 MultiMeshInstance3D 로 그린 비교 기준 (움직임 없음)
+##   --variants=field,field_shadow,nodes
+##       field        현재 방식 (PickupField, 구역·메쉬별 MultiMesh, 셰이더 회전, 그림자 끔)
+##       field_shadow 위 + 그림자 켬 (비교용)
+##       nodes        비교 기준: 픽업마다 정지한 MeshInstance3D (진행·회전 없음)
 ##   --frames=180            측정 프레임 수 (앞에 워밍업 60프레임)
 ##   --player=1              습득 반경 밖에 가짜 플레이어를 둔다 (실제 게임 조건, 기본 없음)
 ## 결과: 변형·개수별 평균/최대 프레임 시간(ms), 드로우 콜, 그린 오브젝트 수, 프리미티브 수.
-## 프리미티브 모니터는 MultiMesh 인스턴스를 세지 않으므로 multimesh 행의 프리미티브는 비교하지 않는다.
+## 프리미티브 모니터는 MultiMesh 인스턴스를 세지 않으므로 field 행의 프리미티브는 비교하지 않는다.
 ## 수직 동기화를 끄고 재므로 절대값보다 변형 간 비교로 본다.
 
 ## 이 파일은 실행 진입점일 뿐이다. -s 스크립트는 오토로드보다 먼저 컴파일되므로
