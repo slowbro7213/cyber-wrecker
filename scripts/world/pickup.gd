@@ -7,7 +7,16 @@ const FLY_SPEED := 14.0
 const COLLECT_DIST := 0.6
 const HOMING_DELAY := 0.35   # homing 자원이 튀어 오른 뒤 날아가기 시작할 때까지(초)
 
+const AGGREGATE_MODELS: Array[PackedScene] = [
+	preload("res://assets/models/pickups/stone01_with_texture.glb"),
+	preload("res://assets/models/pickups/stone02_with_texture.glb"),
+	preload("res://assets/models/pickups/stone03_with_texture.glb"),
+]
+const PICKUP_SIZE := 0.22
+
 static var _meshes := {}
+static var _aggregate_meshes: Array[Mesh] = []
+static var _next_aggregate_mesh := 0
 
 var res_id := Res.AGGREGATE
 var amount := 1
@@ -27,7 +36,12 @@ func setup(resource_id: String, count: int, ground_y: float, homing := false) ->
 	_ground_y = ground_y + 0.12
 	_vel = Vector3(randf_range(-1.5, 1.5), randf_range(1.0, 3.0), randf_range(-1.5, 1.5))
 	_mesh = MeshInstance3D.new()
-	_mesh.mesh = _get_mesh(res_id)
+	if res_id == Res.AGGREGATE:
+		_mesh.mesh = _get_aggregate_mesh()
+		_mesh.scale = Vector3.ONE * PICKUP_SIZE
+		_mesh.position.y = -_mesh.mesh.get_aabb().get_center().y * PICKUP_SIZE
+	else:
+		_mesh.mesh = _get_mesh(res_id)
 	add_child(_mesh)
 	rotation.y = randf() * TAU
 
@@ -63,10 +77,22 @@ func _process(delta: float) -> void:
 			_landed = true
 
 
+static func _get_aggregate_mesh() -> Mesh:
+	if _aggregate_meshes.is_empty():
+		for model_scene in AGGREGATE_MODELS:
+			var model := model_scene.instantiate()
+			var stone := model.get_child(0) as MeshInstance3D
+			_aggregate_meshes.append(stone.mesh)
+			model.free()
+	var mesh := _aggregate_meshes[_next_aggregate_mesh]
+	_next_aggregate_mesh = (_next_aggregate_mesh + 1) % _aggregate_meshes.size()
+	return mesh
+
+
 static func _get_mesh(id: String) -> Mesh:
 	if not _meshes.has(id):
 		var m := BoxMesh.new()
-		m.size = Vector3(0.22, 0.22, 0.22)
+		m.size = Vector3.ONE * PICKUP_SIZE
 		var mat := StandardMaterial3D.new()
 		mat.albedo_color = Res.COLORS[id]
 		mat.emission_enabled = true

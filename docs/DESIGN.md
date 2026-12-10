@@ -126,6 +126,7 @@ CAMP(캠프 자유 이동) ─[1층 로비 엘리베이터 앞 진입 = 하루 �
 - **행운**: 조각이 자원을 떨어뜨리며 부서질 때(플레이어·드론·충격파·약점 연쇄, 붕괴 제외) `luck_chance` 확률로 습득 자원 × `luck_yield_mult` (`Combat.roll_luck`, `Building._on_piece_broken`). 연출 금색 "행운! ×N".
 - **오버클럭** (발동형, 규칙 `Overclock` / 컴포넌트 `OverclockController`): 대기 중 플레이어 공격(빗맞음 포함)을 세어 `OVERCLOCK_MIN_HITS`번째부터 매 공격 `overclock_chance` 판정, `OVERCLOCK_RAMP_HITS`타마다 `overclock_chance_ramp`만큼 오른다. 발동하면 `overclock_duration` 동안 `GameState.overclock_active` → `Overclock.active_mods`(공격 속도·반경·공격당 에너지). 지속 중에는 세지 않는다. 작업이 끝나면 즉시 끝난다. HUD "오버클럭 발동!!".
 - **자원 드랍**: 무기의 `harvest` 목록에 없는 자원은 드랍되지 않는다 (해머드릴·브레이커는 철근을 얻는다). 드랍 확률 가산 스탯(`drop_chance_<자원>`, `Balance.DROP_CHANCE_STATS`)이 있으면 드랍 표에 그 자원이 있는 재질에서 `(채취 가능 ? 표 확률 : 0) + 가산` (`Combat.drop_chance`, 게임·시뮬레이터 공용).
+- 골재 아이템은 `assets/models/pickups/`의 텍스처가 포함된 돌 메쉬 세 종을 공유하고, 생성된 아이템마다 하나를 사용한다.
 - 자원 가치(골재 환산): 철근 5, 목재 10, 구리 100, 유리 500, 고무 1000. 용도(기획): 골재·철근(일반)은 아이템, 에너지 충전/확장, 무기 강화. 유리·목재·구리·고무(특수)는 아이템, 무기 특수 강화, 무기 특수 조합(미구현, §9).
 - **상태 팝업**(`StatusPopup`)은 로봇 스탯과 [약점]·[충격파]·[오버클럭]·[궤도 파쇄 드론] 묶음을 보여 준다. 관통·행운·드랍 가산은 얻었을 때만 보인다 (`Balance.PIERCE_STATS`, `LUCK_STATS`).
 - 시뮬레이터 반영 방식은 `progression_sim.gd` 상단 주석에 있다 (약점 계열·드론 작업 반경·사거리·이동 속도는 반영하지 않는다).
