@@ -127,10 +127,12 @@ static func roll_weak_spot(stats: StatBlock, rng: RandomNumberGenerator) -> bool
 
 ## 드랍 테이블 굴림. 반환: {res_id: amount}
 ## drop_bonus = {res_id: 확률 가산} (drop_bonuses). 확률 규칙은 drop_chance.
+## stage: 단계 조각에서 깨진 단계 (Balance.drop_table). 단계가 없는 재질은 무시된다.
 static func roll_drops(material_id: String, harvest: Array, yield_mult: float, rng: RandomNumberGenerator,
-		drop_bonus: Dictionary = {}) -> Dictionary:
+		drop_bonus: Dictionary = {}, stage := -1) -> Dictionary:
 	var out := {}
-	var table: Array = Balance.DROP_TABLES.get(material_id, [])
+	var table: Array = Balance.DROP_TABLES.get(material_id, []) if stage < 0 \
+		else Balance.drop_table(material_id, stage)
 	for entry: Dictionary in table:
 		var res_id: String = entry["res"]
 		var chance := drop_chance(entry, harvest, drop_bonus)

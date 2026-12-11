@@ -107,7 +107,7 @@ func _perform_attack() -> void:
 		if Combat.roll_execute(GameState.stats, GameState.rng):   # 일격: 남은 HP 전부
 			EventBus.execute_triggered.emit(point if is_primary else t.global_position)
 			dealt = true
-			t.take_hit(t.hp, false, point, is_primary)
+			t.take_hit(t.remaining_hp(), false, point, is_primary)
 			_pierce(behind, Combat.hit_amount(GameState.stats))   # 일격의 관통은 치명타 아닌 기본 피해 기준
 			continue
 		var hit := Combat.roll_hit(GameState.stats, GameState.rng, is_primary and weak_hit)

@@ -64,18 +64,20 @@ func test_door_piece_has_leaf_and_frame() -> void:
 		assert_has(meshes, InteriorDressing.mesh(m), "문 메쉬 %s" % m)
 
 
+## 창 유리는 HP 1 단계라 바로 사라진다 (test_piece_stages). 유리가 금 가는 모습은 욕실 문 간유리로 확인한다.
 func test_damage_swaps_glass_to_cracked() -> void:
-	var entry := _find(func(e: Dictionary) -> bool: return e["mat"] == "window")
+	var entry := _find(func(e: Dictionary) -> bool:
+		return e["mat"] == "door" and InteriorModelDB.width_tag(e["len"]) == "1p12m")
 	var piece := _make_piece(entry)
 	var mesh := InteriorDressing.mesh(InteriorModelDB.opening_models(entry["span"], entry["len"])[0])
 	var mi := _model_instance(piece, mesh)
-	var glass := load(InteriorModelDB.MATERIAL_DIR + "MAT_Int_Glass_Clear.tres")
+	var glass := load(InteriorModelDB.MATERIAL_DIR + "MAT_Int_Glass_Pattern.tres")
 	var cracked := load(InteriorModelDB.MATERIAL_DIR + "MAT_Int_Window_Glass_Damaged.tres")
 	var idx := -1
 	for i in mesh.get_surface_count():
 		if mesh.surface_get_material(i) == glass:
 			idx = i
-	assert_gt(idx, -1, "창 메쉬에 유리 표면이 있다")
+	assert_gt(idx, -1, "욕실 문 메쉬에 간유리 표면이 있다")
 	assert_null(mi.get_surface_override_material(idx), "처음엔 멀쩡한 유리")
 	piece.take_hit(piece.max_hp - 1, false, piece.global_position, false)
 	assert_eq(mi.get_surface_override_material(idx), cracked, "HP 절반 이하 → 깨진 유리")

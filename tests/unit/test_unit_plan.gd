@@ -181,9 +181,9 @@ func test_outline_is_closed_and_faces_outward() -> void:
 	assert_true(ends.values().all(func(c: int) -> bool: return c == 2), "모든 꼭짓점이 두 선분에 이어짐 (닫힘)")
 
 
-func test_door_hp_lower_than_walls() -> void:
-	assert_eq(Balance.piece_hp("door"), 5, "문은 HP 5")
-	assert_eq(Balance.piece_hp("wall"), Balance.PIECE_HP, "나머지는 기본 HP")
+func test_opening_hp() -> void:
+	assert_eq(Balance.piece_hp("door"), 15, "문은 HP 15")
+	assert_eq(Balance.stage_hps("window"), [1, 5] as Array[int], "창은 유리 1 → 틀 5")
 
 
 # ---------------------------------------------------------------- 세이브 마이그레이션

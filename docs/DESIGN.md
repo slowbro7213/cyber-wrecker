@@ -74,7 +74,8 @@ CAMP(캠프 자유 이동) ─[1층 로비 엘리베이터 카 안 진입 = 하�
   - **엘리베이터**(`Elevator`, AnimatableBody3D): 정지층은 1층과 작업층(철거 완료 후 내려가기 전에는 아래층도). 카 안 버튼은 카를 움직이지 않고 `car_button_pressed`만 알리고, main이 워프로 처리한다 (사용자 결정): 로비(캠프)에서는 하루 시작, 작업 중에는 **로비로 워프 + 그날 작업 종료**(남은 에너지와 무관, 결과 팝업 → 캠프), 층 철거 완료 후 내려가기 전(아래층 정지가 열려 있음)에는 선택 팝업(`ChoicePopup`: 로비로 / 아래층으로, Esc·닫기는 취소)을 연다. 승강장 버튼(`ClickPanel`)으로 카를 부를 수는 있다. 승강장 문은 카가 서 있을 때만 열리고, 정지층이 아닌 층의 승강기 문은 벽이다.
   - **외곽 이탈 차단**: 작업층 외곽선(`BuildingPlanDB.outline()`) 바로 바깥의 보이지 않는 벽.
 - **조각 분할**: 천장은 평면 직사각형을 타일로, 벽은 개구부 기준으로 자른 뒤 열로 나누고(`CEILING_TILE_MAX`, `WALL_SEG_MAX`) 세로는 구간 종류로 정한다 (솔리드 2단 / 문 + 인방 / 허리벽 + 창 + 인방 / 큰 창 + 인방). 벽이 없는 곳(복도 입구, 거실↔주방, 거실↔현관)은 트인 통로다. 조각 id 형식은 AGENTS.md §6.2.
-- **재질**: ceiling / wall / window(유리) / door(목재). 재질별로 HP(`Balance.PIECE_HP_BY_MATERIAL`, 문 5 / 나머지 10), 드랍 테이블, 철거량이 다르다.
+- **재질**: ceiling / wall / window(유리) / door(목재). 재질별로 HP(문 15 = `Balance.PIECE_HP_BY_MATERIAL`, 창은 아래 단계 HP, 겹 조각은 아래 겹 HP), 드랍 테이블, 철거량이 다르다.
+- **단계 조각**(`Balance.PIECE_STAGES`): 창(발코니 미닫이 포함)은 유리 1 → 틀 5 두 단계다 (사용자 결정). 피해는 앞 단계부터 깎이고 깨고 남은 피해는 다음 단계로 넘어간다 (`Destructible.stage()`, `hp`/`max_hp`는 지금 단계 값). 유리 단계가 깨지면 유리 표면을 뺀 메쉬로 바꾸고(`InteriorModelDB.STAGE_MATERIALS`, `InteriorDressing.stage_meshes`) 유리색 파편과 함께 유리 자원을 굴린다 (`stage_broken`, 단계 항목의 `drops`, `Balance.drop_table`, '행운' 포함). 나머지 자원(골재·고무)과 철거량은 틀이 깨져 조각이 부서질 때 준다 (사용자 결정). 충돌·조준 상자는 유리가 깨져도 그대로다. 일격은 남은 단계까지 모두 깎는다 (`remaining_hp`).
 - **겹 구조**: 자리마다 두께 방향으로 겹을 나눈다 (전체 두께 그대로).
   | 대상 | 겹 (바깥 → 안) | 표면 |
   |---|---|---|
@@ -86,10 +87,10 @@ CAMP(캠프 자유 이동) ─[1층 로비 엘리베이터 카 안 진입 = 하�
   - 벽 종류는 중심선 양옆이 세대 안인지로 판정한다 (`Building._classify_wall`). 표면 표는 `Building.WALL_SKINS`/`CEILING_SKINS`, 머티리얼은 `SurfaceMaterials`(interior_surface 셰이더의 face 세트로 한 방향 면만 마감).
   - 겹 밖 구조 표면: 코어 홀 벽 = 민트 도장 + 징두리(건물 바깥 면만 외벽 마감), 홀 슬래브·계단 = 테라조 + 천장재, 아래층 외피 = 외관(아래 "외관"), 승강장 문·카 바닥 = 도장 강판. 클릭 버튼과 캠프는 단색.
   - 외벽·코어에 닿는 벽의 맨 윗줄 조각은 위층 바닥(`FLOOR_HEIGHT`)까지 올린다. 슬래브가 벽 중심선까지만 덮어서, 이렇게 해야 천장 겹을 깨도 외벽 위로 하늘이 보이지 않는다. 칸막이벽은 `CEILING_HEIGHT`까지.
-  - 밸런스는 자리 단위로 유지한다 (사용자 결정): 겹 HP(`Balance.layer_hp`, 10 → 4/3/3, 5 → 5/5), 철거량·자원 × 1/겹 수(`Destructible.share`). 범위 타격은 **보는 쪽에서 드러난 겹에만** 들어가고 (사용자 결정, `query_pieces`의 `viewpoint`), 겹을 깨고 남은 피해는 바로 뒤 겹으로 넘어간다 (이월이 없으면 피해가 큰 후반 무기가 한 타에 한 겹만 깨서 진행이 몇 배 느려진다).
+  - 겹 HP는 겹 위치로 정한다 (사용자 결정, `Balance.layer_hp`): 양쪽 겉면 겹 `SURFACE_LAYER_HP` 20, 가운데 겹 `INNER_LAYER_HP` 30 (3겹 20/30/20, 2겹 칸막이벽 20/20). 철거량·자원은 자리 단위로 유지한다 (× 1/겹 수, `Destructible.share`). 범위 타격은 **보는 쪽에서 드러난 겹에만** 들어가고 (사용자 결정, `query_pieces`의 `viewpoint`), 겹을 깨고 남은 피해는 바로 뒤 겹으로 넘어간다 (이월이 없으면 피해가 큰 후반 무기가 한 타에 한 겹만 깨서 진행이 몇 배 느려진다).
 - **조각 꾸미기**(`InteriorDressing`, 메쉬 정의 `InteriorModelDB`): 벽 조각의 자식으로 interior 키트 메쉬를 붙이고, **조각이 파괴되면 같이 사라진다.** 충돌·조준 판정은 상자 그대로다.
   - 문·창 조각은 상자 대신 메쉬로 그리고(`Destructible.use_model`) 문틀은 장식(`add_decor`)이다. 폭은 조각 폭이고(긴 개구부는 조각 2개), 실내 쪽(`BuildingPlanDB.unit_at`)을 향한다.
-  - 손상(HP 절반 이하) 때는 표면 재질만 바꾼다 (`InteriorModelDB.DAMAGED_SWAPS`).
+  - 손상(HP 절반 이하) 때는 표면 재질만 바꾼다 (`InteriorModelDB.DAMAGED_SWAPS`). 창 유리는 HP 1 단계라 금 간 상태 없이 바로 사라지고, 금 간 유리는 욕실 문 간유리에서만 보인다.
   - 천장 몰딩: 맨 윗줄 벽 조각의 내장 마감 겹, 실내 쪽 면마다 한 번 (`InteriorDressing.finish_sides`).
 - **외관**(`FacadeDB` 데이터, `FacadeLayout` 배치 계산, `FacadeShell` 그리기, apartment 키트): 사용자 결정으로 외피 층에만 키트를 쓴다. 작업층 외벽은 조각 그대로이고 색 띠만 같다.
   - 색 띠: 외벽 조각마다 조각 중심으로 고른다 (`FacadeDB.band_for`, `wall_layout` 항목의 `band`). 세대·면별 색(A 크림, B 회색, 옆면 밝은 회색), 거실 전창 둘레 강조 띠(갈색), 코어 바깥 면은 진갈색(`CORE_BAND`, `BuildingCore`). 띠 경계 = 조각 경계라 작업층과 외피가 이어진다. 색은 `SurfaceMaterials`의 `band`(키트 `MAT_Panel_*` 색)로 입힌다.
@@ -121,7 +122,7 @@ CAMP(캠프 자유 이동) ─[1층 로비 엘리베이터 카 안 진입 = 하�
   - **약점 적중 성공**(약점 조준 + 주 타격 빗맞지 않음): 반경 + `weak_hit_radius_bonus` (`Combat.attack_radius`).
   - **약점 연쇄**: 적중 성공 시 `weak_chain_radius` 안의 다른 조각 약점 중 가까운 것부터 `weak_chain_count`곳에 기본 피해 × `weak_chain_damage_ratio`(최소 1, 판정 없음, 약점 이동 없음; `Combat.pick_chain_targets`, `AttackController.weak_chain`). 연출 `Fx.chain_bolt`.
 - **충격파**: 플레이어 공격에 치명타가 하나라도 나면 `shockwave_chance` 확률 (`Combat.roll_shockwave`). 조준점 중심, 반지름 = 공격 반경 × `shockwave_radius_mult` 구 안의 현재 층 조각 전부(상한 `SHOCKWAVE_MAX_PIECES`)에 기본 피해 × `shockwave_damage_ratio`(최소 1, 빗맞음 없음). 드론은 일으키지 않는다. 연출 `Fx.shockwave`.
-- **일격**: 플레이어 공격이 맞힌 조각(주 타격·범위)마다 `execute_chance` 확률로 남은 HP 전부를 잃고 파괴 (`Combat.roll_execute`). 드론·충격파·약점 연쇄에는 없다. 연출 붉은 "일격!".
+- **일격**: 플레이어 공격이 맞힌 조각(주 타격·범위)마다 `execute_chance` 확률로 남은 HP 전부(단계 조각은 뒤 단계 포함)를 잃고 파괴 (`Combat.roll_execute`). 드론·충격파·약점 연쇄에는 없다. 연출 붉은 "일격!".
 - **관통**: 플레이어 공격이 맞힌 조각의 뒤 겹(`Destructible.layers_behind`, 가까운 것부터)에 이번 타격 피해(치명타 포함, 일격이면 기본 피해) × 비율(최소 1, `Combat.pierce_amount`). 비율은 `Combat.pierce_ratio`: 바로 뒤 = `pierce_ratio`, `pierce_falloff` > 0이면 뒤 모든 겹에 한 겹마다 × 감쇠 (0이면 바로 뒤만). 감쇠가 있는 장비를 들면 스킬 `pierce_ratio`에도 같은 감쇠가 적용된다 (사용자 결정). 출처: 스킬, 해머드릴, 브레이커(감쇠). 충격파 관통(`shockwave_pierce_ratio`)은 충격파가 맞힌 겹 바로 뒤 한 겹 (`Combat.shockwave_pierce_damage`). 대상은 앞 겹을 때리기 전에 정하고, 이월로 이미 깨진 겹은 건너뛴다. 1겹 조각·드론·약점 연쇄·빗나감 피해에는 없다. "뒤 = 같은 자리 뒤 겹" 해석과 비율 기준은 임시 구현 결정이다.
 - **행운**: 조각이 자원을 떨어뜨리며 부서질 때(플레이어·드론·충격파·약점 연쇄, 붕괴 제외) `luck_chance` 확률로 습득 자원 × `luck_yield_mult` (`Combat.roll_luck`, `Building._on_piece_broken`). 연출 금색 "행운! ×N".
 - **오버클럭** (발동형, 규칙 `Overclock` / 컴포넌트 `OverclockController`): 대기 중 플레이어 공격(빗맞음 포함)을 세어 `OVERCLOCK_MIN_HITS`번째부터 매 공격 `overclock_chance` 판정, `OVERCLOCK_RAMP_HITS`타마다 `overclock_chance_ramp`만큼 오른다. 발동하면 `overclock_duration` 동안 `GameState.overclock_active` → `Overclock.active_mods`(공격 속도·반경·공격당 에너지). 지속 중에는 세지 않는다. 작업이 끝나면 즉시 끝난다. HUD "오버클럭 발동!!".

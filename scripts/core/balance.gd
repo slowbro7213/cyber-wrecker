@@ -209,7 +209,8 @@ const CEILING_TILE_MAX := 2.0 * PLAN_SCALE  # 천장 타일 최대 한 변
 const WALL_SEG_MAX := 2.0 * PLAN_SCALE      # 벽 조각 최대 폭
 const WALL_ROWS := 2              # 개구부 없는 벽은 높이 방향 2분할
 ## 겹 구조: 벽·천장 조각은 두께 방향으로 여러 겹이다 (전체 두께는 WALL_THICKNESS / SLAB_THICKNESS 그대로).
-## 겹마다 HP(layer_hp)·철거량·자원을 겹 수로 나눠, 한 자리의 총량은 1겹일 때와 같다.
+## 겹 HP 는 겹 위치로 정한다 (layer_hp: 양쪽 겉면 SURFACE_LAYER_HP, 가운데 INNER_LAYER_HP, 사용자 결정).
+## 철거량·자원은 겹 수로 나눠, 한 자리의 총량은 1겹일 때와 같다.
 ## 범위 타격은 보는 쪽에서 드러난 겹에만 들어가고, 겹을 깨고 남은 피해는 바로 뒤 겹으로 넘어간다 (Destructible).
 const LAYERED_MATERIALS := ["ceiling", "wall"]   # 겹으로 나누는 재질 (문·창은 1겹)
 const CEILING_LAYERS := 3
@@ -217,8 +218,16 @@ const EXTERIOR_WALL_LAYERS := 3   # 건물 바깥·계단홀에 닿는 벽
 const INTERIOR_WALL_LAYERS := 2   # 세대 안 칸막이벽
 const ELEVATOR_SPEED := 10.0       # 엘리베이터 속도 (m/s). 1층 → 35층 약 10.5초 (작업 시작 시에는 작업층으로 바로 이동하므로 출근 이동에는 안 씀)
 const PIECE_HP := 10
-## 재질별 조각 HP (없으면 PIECE_HP). 문은 쉽게 깨지게
-const PIECE_HP_BY_MATERIAL := {"door": 5}
+## 재질별 1겹 조각 HP (없으면 PIECE_HP. 창은 아래 PIECE_STAGES). 이전 값: 문 5
+const PIECE_HP_BY_MATERIAL := {"door": 15}
+## 단계 조각: 재질 → 단계별 HP (앞 단계부터 깎이고, 깨고 남은 피해는 다음 단계로 넘어간다. 마지막 단계가 깨지면 조각 파괴).
+## 창 = 유리 1 → 틀 5 (사용자 결정). drops: 그 단계가 깨질 때 굴리는 드랍 표 항목의 자원
+## (DROP_TABLES 에서 앞 단계가 가져간 자원을 뺀 나머지와 철거량은 조각이 부서질 때 준다. drop_table).
+## 단계 이름은 표현 쪽(InteriorModelDB.STAGE_MATERIALS)이 그 단계에서 숨길 표면을 찾는 데 쓴다.
+const PIECE_STAGES := {"window": [{"name": "glass", "hp": 1, "drops": ["glass"]}, {"name": "frame", "hp": 5}]}
+## 겹 조각 HP (사용자 결정). 이전에는 자리 HP 10 을 겹 수로 나눴다 (4/3/3, 5/5)
+const SURFACE_LAYER_HP := 20   # 겹 묶음의 양쪽 겉면 겹 (2겹 칸막이벽은 두 겹 모두)
+const INNER_LAYER_HP := 30     # 3겹 묶음의 가운데 겹
 ## 현재 층의 이 비율 이상을 부수면 나머지는 붕괴 처리되고 아래층으로 이동.
 ## 1.0 = 조각을 모두 부숴야 내려간다 (사용자 결정, 붕괴 없음). 이전 값 0.95
 const FLOOR_CLEAR_RATIO := 1.0
@@ -330,15 +339,54 @@ static func swing_impact_delay(attack_speed: float) -> float:
 	return swing_cycle(attack_speed) * (SWING_WINDUP_RATIO + SWING_STRIKE_RATIO)
 
 
-## 재질별 조각 HP
+## 재질별 조각 HP (단계 조각이면 단계 HP 합)
 static func piece_hp(mat_id: String) -> int:
+	var stages := stage_hps(mat_id)
+	if stages.size() > 1:
+		var total := 0
+		for v in stages:
+			total += v
+		return total
 	return int(PIECE_HP_BY_MATERIAL.get(mat_id, PIECE_HP))
 
 
-## 겹 조각 HP: 재질 HP 를 겹 수로 나누고 나머지는 바깥 겹(0번)부터 1씩 더한다. 합 = piece_hp (예: 10 → 4/3/3).
+## stage 단계가 깨질 때 굴리는 드랍 표. 단계가 없는 재질이나 마지막 단계는 앞 단계가 가져간 자원을 뺀 나머지.
+static func drop_table(mat_id: String, stage: int) -> Array:
+	var table: Array = DROP_TABLES.get(mat_id, [])
+	var stages: Array = PIECE_STAGES.get(mat_id, [])
+	if stages.size() <= 1:
+		return table
+	var out := []
+	if stage < stages.size() - 1:
+		var own: Array = stages[stage].get("drops", [])
+		for e: Dictionary in table:
+			if own.has(e["res"]):
+				out.append(e)
+		return out
+	var taken := []
+	for k in stages.size() - 1:
+		taken.append_array(stages[k].get("drops", []))
+	for e: Dictionary in table:
+		if not taken.has(e["res"]):
+			out.append(e)
+	return out
+
+
+## 1겹 조각의 단계별 HP. 단계가 없는 재질은 [piece HP] 하나.
+static func stage_hps(mat_id: String) -> Array[int]:
+	var out: Array[int] = []
+	for s: Dictionary in PIECE_STAGES.get(mat_id, []):
+		out.append(int(s["hp"]))
+	if out.is_empty():
+		out.append(int(PIECE_HP_BY_MATERIAL.get(mat_id, PIECE_HP)))
+	return out
+
+
+## 겹 조각 HP: 1겹이면 piece_hp, 여러 겹이면 양쪽 겉면(0번·마지막) SURFACE_LAYER_HP, 그 사이 INNER_LAYER_HP
+## (예: 3겹 20/30/20, 2겹 20/20).
 static func layer_hp(mat_id: String, layer: int, layers: int) -> int:
-	var total := piece_hp(mat_id)
 	if layers <= 1:
-		return total
-	@warning_ignore("integer_division")
-	return maxi(1, total / layers + (1 if layer < total % layers else 0))
+		return piece_hp(mat_id)
+	if layer == 0 or layer == layers - 1:
+		return SURFACE_LAYER_HP
+	return INNER_LAYER_HP

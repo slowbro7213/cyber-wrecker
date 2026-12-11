@@ -4,8 +4,12 @@ extends StaticBody3D
 ## 피해 처리와 연출만 담당. 파괴 시 broken 시그널 → Building 이 보상/진행을 처리.
 ## 겹 조각(set_layer)은 같은 자리의 겹 묶음(stack)을 공유한다. 보는 쪽에서 앞 겹이 남아 있으면 드러나지 않은 것이고
 ## (is_exposed_from), 겹을 깨고 남은 피해는 바로 뒤 겹으로 넘어간다 (take_hit).
+## 단계 조각(Balance.PIECE_STAGES, 예: 창 = 유리 → 틀)은 단계마다 HP 가 있고, 단계를 깨고 남은 피해는 다음 단계로 넘어간다.
+## hp / max_hp 는 지금 단계 값이다. 마지막 단계가 깨져야 조각이 부서진다.
 
 signal broken(piece: Destructible, with_drops: bool)
+## 마지막이 아닌 단계가 깨졌다. stage = 깨진 단계 번호
+signal stage_broken(piece: Destructible, stage: int)
 
 var piece_id := ""
 var floor_index := 0
@@ -27,6 +31,9 @@ var _damaged_swaps: Dictionary = {}  # 키트 메쉬 표면 재질 → 손상 �
 var _stack: Array[Destructible] = []
 var _stack_index := 0
 var _stack_axis := Vector3.ZERO
+var _stage_hps: Array[int] = []
+var _stage := 0
+var _stage_meshes: Array[Mesh] = []  # [k] = 단계 k 가 깨진 뒤 보일 메쉬 (null = 그대로)
 
 
 func setup(id: String, floor_i: int, mat_id: String, box_size: Vector3, mesh: Mesh, shape: Shape3D,
@@ -36,7 +43,8 @@ func setup(id: String, floor_i: int, mat_id: String, box_size: Vector3, mesh: Me
 	floor_index = floor_i
 	material_id = mat_id
 	size = box_size
-	max_hp = Balance.piece_hp(mat_id)
+	_stage_hps = Balance.stage_hps(mat_id)
+	max_hp = _stage_hps[0]
 	hp = max_hp
 	collision_layer = Layers.DESTRUCTIBLE
 	collision_mask = 0
@@ -68,6 +76,7 @@ func set_layer(stack: Array[Destructible], index: int, axis: Vector3, layer_hp: 
 	_stack.append(self)
 	_stack_index = index
 	_stack_axis = axis
+	_stage_hps.assign([layer_hp])
 	max_hp = layer_hp
 	hp = layer_hp
 	share = layer_share
@@ -119,6 +128,13 @@ func take_hit(amount: int, crit: bool, hit_point: Vector3, primary: bool, from_d
 func _apply_damage(amount: int, drop_bonus: Dictionary) -> bool:
 	var overflow := amount - hp
 	hp -= amount
+	if hp <= 0 and _stage < _stage_hps.size() - 1:
+		_kill_drop_bonus = drop_bonus   # 단계 드랍도 이 타격 출처의 가산을 받는다
+		_advance_stage()
+		if overflow > 0:
+			return _apply_damage(overflow, drop_bonus)
+		_play_hit_feedback()
+		return false
 	if hp <= 0:
 		_kill_drop_bonus = drop_bonus
 		var next := _next_layer()   # 앞쪽 겹은 이미 깨졌으므로 남은 겹 중 가장 가까운 것 = 바로 뒤 겹
@@ -134,12 +150,28 @@ func _apply_damage(amount: int, drop_bonus: Dictionary) -> bool:
 
 ## 상자 대신 키트 메쉬로 보이게 한다 (문·창 조각). xform 은 조각 기준 배치.
 ## damaged_swaps {Material: Material}: 손상(HP 절반 이하) 때 바꿀 표면 재질. 충돌·판정 상자는 그대로다.
-func use_model(mesh: Mesh, xform: Transform3D, damaged_swaps: Dictionary) -> void:
+## stage_meshes: [k] = 단계 k 가 깨진 뒤 보일 메쉬 (예: 유리를 뺀 창). 단계 조각이 아니면 빈 배열.
+func use_model(mesh: Mesh, xform: Transform3D, damaged_swaps: Dictionary,
+		stage_meshes: Array[Mesh] = []) -> void:
 	_mesh.mesh = mesh
 	_mesh.transform = xform
 	_mesh.material_override = null
 	_damaged_material = null
 	_damaged_swaps = damaged_swaps
+	_stage_meshes = stage_meshes
+
+
+## 조각이 부서질 때까지 남은 HP (지금 단계 + 뒤 단계). 일격이 쓴다.
+func remaining_hp() -> int:
+	var total := hp
+	for i in range(_stage + 1, _stage_hps.size()):
+		total += _stage_hps[i]
+	return total
+
+
+## 지금 단계 번호 (단계 조각이 아니면 0)
+func stage() -> int:
+	return _stage
 
 
 ## 피격 연출 없이 조각에 붙어 있는 장식 메쉬 (문틀, 몰딩). 조각이 부서지면 같이 사라진다.
@@ -217,6 +249,21 @@ func _show_damaged() -> void:
 		var mat := _mesh.mesh.surface_get_material(i)
 		if _damaged_swaps.has(mat):
 			_mesh.set_surface_override_material(i, _damaged_swaps[mat])
+
+
+## 지금 단계를 깨고 다음 단계로 넘어간다. 깨진 단계의 표면을 뺀 메쉬로 바꾼다.
+func _advance_stage() -> void:
+	var done := _stage
+	_stage += 1
+	max_hp = _stage_hps[_stage]
+	hp = max_hp
+	if done < _stage_meshes.size() and _stage_meshes[done] != null:
+		for i in _mesh.get_surface_override_material_count():
+			_mesh.set_surface_override_material(i, null)
+		_mesh.mesh = _stage_meshes[done]
+		if _highlight != null:
+			_highlight.mesh = _mesh.mesh
+	stage_broken.emit(self, done)
 
 
 ## 같은 묶음에서 남은 겹 중 이 겹과 가장 가까운 것 (없으면 null)

@@ -18,6 +18,8 @@ const WINDOW_PREFIX := {"window": "SM_Int_Window_", "sliding": "SM_Int_SlidingDo
 ## 천장과 벽이 만나는 곳의 몰딩. 맨 윗줄 벽 조각의 실내 쪽 면마다 조각 폭에 맞춰 늘여 붙인다.
 const CROWN_MOLDING := "SM_Int_Molding_Crown_2p8m"
 const MOLDING_LENGTH := 2.8
+## 단계 조각(Balance.PIECE_STAGES)의 단계 이름 → 그 단계가 깨지면 키트 메쉬에서 숨길 표면 재질 (MAT_ 이름)
+const STAGE_MATERIALS := {"glass": ["MAT_Int_Glass_Clear", "MAT_Int_Glass_Pattern"]}
 ## 손상(HP 절반 이하) 때 바꾸는 표면 재질: 원래 재질 → 손상 재질 (MAT_ 이름, MATERIAL_DIR 의 .tres)
 const DAMAGED_SWAPS := {
 	"MAT_Int_Wood_Film": "MAT_Int_Door_Wood_Damaged",

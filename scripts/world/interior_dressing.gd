@@ -10,6 +10,7 @@ const _ROOM_PROBE := 0.3  # 벽 중심선에서 이만큼 떨어진 점이 세�
 
 static var _meshes: Dictionary = {}  # 메쉬 이름 -> Mesh
 static var _swaps: Dictionary = {}   # Material -> 손상 Material
+static var _stage_meshes: Dictionary = {}  # "메쉬 이름|재질" -> Array[Mesh]
 
 
 ## 벽 조각 하나를 꾸민다. entry = Building.wall_layout() 항목.
@@ -23,7 +24,7 @@ static func dress_wall_piece(piece: Destructible, entry: Dictionary) -> void:
 		if not names.is_empty():
 			var facing: float = sides[0] if not sides.is_empty() else 1.0
 			var xf := Transform3D(facing_basis(on_x, facing), Vector3(0.0, -h * 0.5, 0.0))
-			piece.use_model(mesh(names[0]), xf, damaged_swaps())
+			piece.use_model(mesh(names[0]), xf, damaged_swaps(), stage_meshes(names[0], entry["mat"]))
 			for i in range(1, names.size()):
 				piece.add_decor(mesh(names[i]), xf)
 	if bool(entry.get("top_row", is_equal_approx(float(entry["y1"]), Balance.CEILING_HEIGHT))):
@@ -73,6 +74,37 @@ static func mesh(mesh_name: String) -> Mesh:
 	if m == null:
 		push_error("InteriorDressing: 키트에 %s 메쉬가 없다" % mesh_name)
 	return m
+
+
+## 단계 조각의 단계별 메쉬: [k] = 단계 0..k 가 깨진 뒤 보일 메쉬 (그 단계들의 표면을 뺀 복사본, 캐시).
+## 단계가 없는 재질이면 빈 배열.
+static func stage_meshes(mesh_name: String, mat_id: String) -> Array[Mesh]:
+	var key := "%s|%s" % [mesh_name, mat_id]
+	if not _stage_meshes.has(key):
+		var out: Array[Mesh] = []
+		var stages: Array = Balance.PIECE_STAGES.get(mat_id, [])
+		var hidden: Array = []
+		for k in stages.size() - 1:
+			hidden.append_array(InteriorModelDB.STAGE_MATERIALS.get(stages[k]["name"], []))
+			out.append(without_surfaces(mesh(mesh_name), hidden))
+		_stage_meshes[key] = out
+	return _stage_meshes[key]
+
+
+## 재질 이름(MAT_)이 hidden 에 있는 표면을 뺀 메쉬 복사본. 뺄 표면이 없으면 원본을 그대로 돌려준다.
+static func without_surfaces(src: Mesh, hidden: Array) -> Mesh:
+	var keep: Array[int] = []
+	for i in src.get_surface_count():
+		var mat := src.surface_get_material(i)
+		if mat == null or not hidden.has(mat.resource_path.get_file().get_basename()):
+			keep.append(i)
+	if keep.size() == src.get_surface_count():
+		return src
+	var out := ArrayMesh.new()
+	for i in keep:
+		out.add_surface_from_arrays(src.surface_get_primitive_type(i), src.surface_get_arrays(i))
+		out.surface_set_material(out.get_surface_count() - 1, src.surface_get_material(i))
+	return out
 
 
 ## 손상 재질 교체표 {Material: Material}

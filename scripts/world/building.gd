@@ -499,6 +499,8 @@ func _add_piece(f: int, entry: Dictionary, pos: Vector3, box_size: Vector3, axis
 	piece.position = pos
 	add_child(piece)
 	piece.broken.connect(_on_piece_broken)
+	if Balance.PIECE_STAGES.has(mat_id):
+		piece.stage_broken.connect(_on_piece_stage_broken)
 	_alive[f].append(piece)
 	return piece
 
@@ -548,18 +550,30 @@ func _on_piece_broken(piece: Destructible, with_drops: bool) -> void:
 	var fx_parent := _fx_parent()
 	if with_drops:
 		Fx.debris(fx_parent, piece.global_position, MAT_COLORS[piece.material_id])
-		var luck := Combat.roll_luck(GameState.stats, GameState.rng)
-		if luck > 1.0:
-			Fx.luck_text(fx_parent, piece.global_position, luck)
-			EventBus.luck_triggered.emit(piece.global_position, luck)
-		var drops := Combat.roll_drops(piece.material_id, GameState.harvestable(),
-			GameState.stat("resource_yield") * luck * piece.share, GameState.rng,
-			Combat.drop_bonuses(GameState.stats, piece.kill_drop_bonus()))
-		for res_id in drops:
-			pickups.spawn(res_id, int(drops[res_id]), piece.global_position,
-				global_position.y + floor_surface_y(f))
+		_drop_resources(piece, piece.stage())
 	EventBus.piece_destroyed.emit(piece, with_drops)
 	_check_floor_clear(f)
+
+
+## 단계 조각의 앞 단계(예: 창 유리)가 깨졌다. 파편과 그 단계 자원(Balance.drop_table)을 준다. 철거량은 조각이 부서질 때.
+func _on_piece_stage_broken(piece: Destructible, stage: int) -> void:
+	Fx.debris(_fx_parent(), piece.global_position, MAT_COLORS[piece.material_id], 4)
+	_drop_resources(piece, stage)
+
+
+## 자원 굴림 + 픽업 생성 ('행운' 포함). stage: 깨진 단계 (단계 없는 조각은 0 = 드랍 표 전체)
+func _drop_resources(piece: Destructible, stage: int) -> void:
+	var fx_parent := _fx_parent()
+	var luck := Combat.roll_luck(GameState.stats, GameState.rng)
+	if luck > 1.0:
+		Fx.luck_text(fx_parent, piece.global_position, luck)
+		EventBus.luck_triggered.emit(piece.global_position, luck)
+	var drops := Combat.roll_drops(piece.material_id, GameState.harvestable(),
+		GameState.stat("resource_yield") * luck * piece.share, GameState.rng,
+		Combat.drop_bonuses(GameState.stats, piece.kill_drop_bonus()), stage)
+	for res_id in drops:
+		pickups.spawn(res_id, int(drops[res_id]), piece.global_position,
+			global_position.y + floor_surface_y(piece.floor_index))
 
 
 func _fx_parent() -> Node:

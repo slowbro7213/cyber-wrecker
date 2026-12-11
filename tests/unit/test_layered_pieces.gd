@@ -29,14 +29,11 @@ func test_wall_layers_by_kind() -> void:
 			expected = Balance.INTERIOR_WALL_LAYERS if kind == "interior" else Balance.EXTERIOR_WALL_LAYERS
 		assert_eq(stack.size(), expected, "%s (%s, %s) 겹 수" % [first["stack"], kind, first["mat"]])
 		var thick := 0.0
-		var hp := 0
 		var share := 0.0
 		for e: Dictionary in stack:
 			thick += float(e["thick"])
-			hp += Balance.layer_hp(e["mat"], int(e["layer"]), int(e["layers"]))
 			share += 1.0 / int(e["layers"])
 		assert_almost_eq(thick, Balance.WALL_THICKNESS, 0.0001, "겹 두께 합 = 벽 두께")
-		assert_eq(hp, Balance.piece_hp(first["mat"]), "겹 HP 합 = 재질 HP")
 		assert_almost_eq(share, 1.0, 0.0001, "몫 합 = 1")
 	for k in ["exterior", "core", "interior"]:
 		assert_true(kinds.has(k), "%s 벽이 있다" % k)
@@ -105,7 +102,7 @@ func test_surface_materials_build_all_skins() -> void:
 
 
 # ---------------------------------------------------------------- 드러난 겹 / 피해 이월
-## 축 +x 방향으로 겹 0, 1, 2 (HP 4/3/3) 를 0.1m 간격으로 놓는다
+## 축 +x 방향으로 겹 0, 1, 2 (HP 20/30/20) 를 0.1m 간격으로 놓는다
 func _make_stack() -> Array[Destructible]:
 	var stack: Array[Destructible] = []
 	var out: Array[Destructible] = []
@@ -148,9 +145,17 @@ func test_layers_behind_nearest_first() -> void:
 
 func test_overflow_damage_carries_to_next_layer() -> void:
 	var s := _make_stack()
-	assert_eq([s[0].hp, s[1].hp, s[2].hp], [4, 3, 3], "HP 10 → 4/3/3")
-	s[2].take_hit(8, false, s[2].global_position, true)
-	assert_true(s[2].is_broken(), "3 → 깨짐")
-	assert_true(s[1].is_broken(), "남은 5 → 다음 겹 3 깨짐")
-	assert_eq(s[0].hp, 2, "남은 2 → 마지막 겹 4 - 2")
+	assert_eq([s[0].hp, s[1].hp, s[2].hp], [20, 30, 20], "겉면 20, 가운데 30")
+	s[2].take_hit(55, false, s[2].global_position, true)
+	assert_true(s[2].is_broken(), "20 → 깨짐")
+	assert_true(s[1].is_broken(), "남은 35 → 다음 겹 30 깨짐")
+	assert_eq(s[0].hp, 15, "남은 5 → 마지막 겹 20 - 5")
 	assert_false(s[0].is_broken())
+
+
+func test_layer_hp_by_position() -> void:
+	assert_eq([Balance.layer_hp("wall", 0, 3), Balance.layer_hp("wall", 1, 3), Balance.layer_hp("wall", 2, 3)],
+		[Balance.SURFACE_LAYER_HP, Balance.INNER_LAYER_HP, Balance.SURFACE_LAYER_HP], "3겹: 겉면/가운데/겉면")
+	assert_eq([Balance.layer_hp("ceiling", 0, 3), Balance.layer_hp("ceiling", 1, 3)], [20, 30], "천장도 같다")
+	assert_eq([Balance.layer_hp("wall", 0, 2), Balance.layer_hp("wall", 1, 2)], [20, 20], "2겹: 둘 다 겉면")
+	assert_eq(Balance.layer_hp("window", 0, 1), Balance.piece_hp("window"), "1겹 = 재질 HP")
