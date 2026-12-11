@@ -59,6 +59,7 @@ var _weak_mesh: SphereMesh
 var _collapsing := false
 var _shell: StaticBody3D
 var _facade: FacadeShell
+var _floor_debris: FloorDebris
 var _shell_floor := -1          # 외피가 덮는 꼭대기 = 이 층 바닥면 (다 만들어진 가장 낮은 조각 층)
 var _ceiling_layout: Array = []
 var _wall_layout: Array = []
@@ -92,6 +93,13 @@ func build() -> void:
 	pickups = PickupField.new()
 	pickups.name = "Pickups"
 	add_child(pickups)
+	_floor_debris = FloorDebris.new()
+	_floor_debris.name = "FloorDebris"
+	var footprint: Array[Rect2] = []
+	for unit: Dictionary in BuildingPlanDB.UNITS:
+		footprint.append_array(BuildingPlanDB.unit_footprint(unit))
+	_floor_debris.setup(footprint)
+	add_child(_floor_debris)
 	_stream_floors(true)
 
 
@@ -335,7 +343,8 @@ static func ceiling_layout() -> Array:
 						out.append({"key": "%s_%d" % [stack, layer], "stack": stack, "unit": unit["id"],
 							"mat": "ceiling", "rect": rect, "layer": layer, "layers": n,
 							"y0": Balance.SLAB_THICKNESS - lt * (layer + 1), "y1": Balance.SLAB_THICKNESS - lt * layer,
-							"skin": CEILING_SKINS[layer], "face_dir": Vector3.ZERO})
+							"skin": CEILING_SKINS[layer], "face_dir": Vector3.ZERO,
+							"cells": Balance.FULL_SURFACE_CELLS})
 	return out
 
 
@@ -394,6 +403,9 @@ static func _append_unit_walls(out: Array, unit: Dictionary) -> void:
 						"len": w, "on_x": on_x, "axis": axis, "kind": kind, "span": span["type"], "top_row": top_row,
 						"wall_index": wi, "col": col, "band": band_of.call(mid)}
 					var nl := skins.size() if Balance.LAYERED_MATERIALS.has(part[0]) else 1
+					if part[0] == "wall":
+						base["cells"] = (Balance.FULL_SURFACE_CELLS if span["type"] == "solid"
+							else Balance.OPENING_WALL_CELLS)
 					var lt := Balance.WALL_THICKNESS / nl
 					for layer in nl:
 						var e := base.duplicate()
@@ -464,11 +476,7 @@ static func _vertical_profile(type: String) -> Array:
 				["wall", Balance.DOOR_HEIGHT, ch]]
 		"sliding":
 			return [["window", 0.0, Balance.DOOR_HEIGHT], ["wall", Balance.DOOR_HEIGHT, ch]]
-	var rows := []
-	var rh := ch / Balance.WALL_ROWS
-	for r in Balance.WALL_ROWS:
-		rows.append(["wall", rh * r, rh * (r + 1)])
-	return rows
+	return [["wall", 0.0, ch]]
 
 
 ## 조각을 만든다. 이미 파괴된 조각이면 만들지 않고 null 을 돌려준다.
@@ -499,8 +507,8 @@ func _add_piece(f: int, entry: Dictionary, pos: Vector3, box_size: Vector3, axis
 	piece.position = pos
 	add_child(piece)
 	piece.broken.connect(_on_piece_broken)
-	if VoronoiCells.supports_material(mat_id):
-		piece.enable_fracture(axis, GameState.saved_fracture(id))
+	if entry.has("cells"):
+		piece.enable_fracture(axis, GameState.saved_fracture(id), int(entry["cells"]))
 		piece.fracture_changed.connect(_on_piece_fracture_changed)
 		piece.cell_broken.connect(_on_piece_cell_broken)
 	if Balance.PIECE_STAGES.has(mat_id):
@@ -546,18 +554,11 @@ func _on_piece_fracture_changed(piece: Destructible) -> void:
 		GameState.record_fracture(piece.piece_id, piece.fracture_state())
 
 
-func _on_piece_cell_broken(piece: Destructible, point: Vector3, shard: MeshInstance3D) -> void:
-	var parent := _fx_parent()
-	Fx.debris(parent, point, MAT_COLORS[piece.material_id], 7)
-	shard.reparent(parent)
-	shard.show()
-	shard.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var outward := (point - piece.global_position).normalized()
-	var fall := shard.create_tween().set_parallel()
-	fall.tween_property(shard, "global_position",
-		shard.global_position + outward * 0.25 + Vector3.DOWN * 0.9, 0.42).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	fall.tween_property(shard, "rotation", shard.rotation + Vector3(0.6, 0.3, 0.5), 0.42)
-	fall.chain().tween_callback(shard.queue_free)
+func _on_piece_cell_broken(piece: Destructible, point: Vector3, shard: MeshInstance3D,
+		vertices: PackedVector3Array, normal: Vector3) -> void:
+	var color: Color = MAT_COLORS[piece.material_id]
+	Fx.debris(_fx_parent(), point, color, 7)
+	_floor_debris.drop(shard, vertices, normal, color, floor_surface_y(piece.floor_index))
 
 
 func _on_piece_broken(piece: Destructible, with_drops: bool) -> void:
@@ -623,6 +624,7 @@ func _check_floor_clear(f: int) -> void:
 	_lore.erase(f)
 	if f == 0:
 		# 마지막 층 → 건물 철거 완료
+		_floor_debris.clear()
 		GameState.advance_floor()
 		_stream_floors.call_deferred()
 	else:
@@ -650,6 +652,7 @@ func descend() -> void:
 		return
 	var f := GameState.current_floor
 	_break_core_with_bonus(f)
+	_floor_debris.clear()
 	GameState.advance_floor()
 	_stream_floors()   # 위층 코어를 걷어내고(코어 set_top_floor) 다음 아래층을 나눠 만든다
 	EventBus.floor_descended.emit(GameState.current_floor)

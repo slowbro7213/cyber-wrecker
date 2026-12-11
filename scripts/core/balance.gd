@@ -207,7 +207,8 @@ const DOOR_HEIGHT := 2.1 * HEIGHT_SCALE   # 문/큰 창 높이 (위는 인방 �
 const SILL_HEIGHT := 0.9 * HEIGHT_SCALE   # 허리창 창대 높이
 const CEILING_TILE_MAX := 2.0 * PLAN_SCALE  # 천장 타일 최대 한 변
 const WALL_SEG_MAX := 2.0 * PLAN_SCALE      # 벽 조각 최대 폭
-const WALL_ROWS := 2              # 개구부 없는 벽은 높이 방향 2분할
+const FULL_SURFACE_CELLS := 16    # 연속벽·천장 겹당 파쇄 셀
+const OPENING_WALL_CELLS := 4     # 개구부 위·아래의 벽 겹당 파쇄 셀
 ## 겹 구조: 벽·천장 조각은 두께 방향으로 여러 겹이다 (전체 두께는 WALL_THICKNESS / SLAB_THICKNESS 그대로).
 ## 겹 HP 는 겹 위치로 정한다 (layer_hp: 양쪽 겉면 SURFACE_LAYER_HP, 가운데 INNER_LAYER_HP, 사용자 결정).
 ## 철거량·자원은 겹 수로 나눠, 한 자리의 총량은 1겹일 때와 같다.

@@ -2,34 +2,41 @@ class_name VoronoiCells
 extends RefCounted
 ## 벽·천장 겹의 표면을 타격점 기준 보로노이 셀로 나눈다.
 
-const COUNT := 2
-
-
 ## 문과 창은 자체 단계 및 메쉬를 사용한다.
 static func supports_material(material_id: String) -> bool:
 	return material_id == "wall" or material_id == "ceiling"
 
 
 ## 각 씨앗에 더 가까운 영역만 직사각형에서 잘라낸다.
-static func split(half: Vector2, impact: Vector2, seed: int) -> Array[PackedVector2Array]:
+static func split(half: Vector2, impact: Vector2, seed: int,
+		count: int) -> Array[PackedVector2Array]:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
-	var first := impact.clamp(-half * 0.9, half * 0.9)
-	var direction := Vector2.from_angle(rng.randf_range(0.35, 1.22))
-	if first.x > 0.0:
-		direction.x *= -1.0
-	if first.y > 0.0:
-		direction.y *= -1.0
-	var second := (first + direction * half).clamp(-half * 0.95, half * 0.95)
-	var seeds := [first, second]
+	var first := impact.clamp(-half * 0.999, half * 0.999)
+	var columns := ceili(sqrt(float(count)))
+	var rows := ceili(float(count) / columns)
+	var grid := Vector2(columns, rows)
+	var impact_slot := ((first + half) / (half * 2.0) * grid).floor()
+	var seeds: Array[Vector2] = [first]
+	for i in columns * rows:
+		var slot := Vector2(i % columns, floori(float(i) / columns))
+		if slot == impact_slot:
+			continue
+		var jitter := Vector2(rng.randf_range(0.2, 0.8), rng.randf_range(0.2, 0.8))
+		seeds.append(((slot + jitter) / grid * 2.0 - Vector2.ONE) * half)
+		if seeds.size() == count:
+			break
 	var bounds := PackedVector2Array([
 		-half, Vector2(half.x, -half.y), half, Vector2(-half.x, half.y),
 	])
 	var cells: Array[PackedVector2Array] = []
-	for i in COUNT:
-		var axis: Vector2 = seeds[1 - i] - seeds[i]
-		var middle := (first + second) * 0.5
-		cells.append(clip_half_plane(bounds, middle, axis))
+	for i in seeds.size():
+		var polygon := bounds
+		for j in seeds.size():
+			if i != j:
+				var middle := (seeds[i] + seeds[j]) * 0.5
+				polygon = clip_half_plane(polygon, middle, seeds[j] - seeds[i])
+		cells.append(polygon)
 	return cells
 
 

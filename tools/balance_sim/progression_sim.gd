@@ -27,12 +27,13 @@ extends RefCounted
 ## 공격 반경(m) → 1타당 함께 맞는 셀 수 평균 (벽 조준). HitCalibrator 실측값.
 ## 평면(BuildingPlanDB/UnitPlanDB)이나 조각 분할 규칙을 바꾸면 `run_sim.gd -- --mode=calibrate` 로 다시 재서 갱신한다.
 const PIECES_PER_HIT := [
-	[0.3, 2.3], [0.4, 3.2], [0.5, 4.0], [0.75, 6.2], [1.0, 8.2], [1.5, 14.0],
+	[0.3, 4.0], [0.4, 5.9], [0.5, 7.5], [0.75, 12.9], [1.0, 19.3], [1.5, 37.5],
 ]
 
 ## 충격파 반지름(m) → 한 번에 맞는 셀 수 평균. HitCalibrator 실측값.
 const SHOCKWAVE_PIECES := [
-	[2.0, 22.5], [4.0, 64.4], [6.0, 118.2], [8.0, 179.9], [12.0, 286.5], [16.0, 361.8], [24.0, 459.9],
+	[2.0, 64.2], [4.0, 229.4], [6.0, 460.0], [8.0, 695.4],
+	[12.0, 1136.2], [16.0, 1500.6], [24.0, 2034.1],
 ]
 
 ## 일격이 터질 때 조각에 남아 있던 HP 비율 (평균 근사)
@@ -166,7 +167,7 @@ static func floor_model() -> Dictionary:
 			mats[m] = int(mats.get(m, 0)) + 1
 			weights[m] = float(weights.get(m, 0.0)) + share
 			demo += float(Balance.DEMOLITION_PER_PIECE.get(m, 1.0)) * share
-			var cells := VoronoiCells.COUNT if VoronoiCells.supports_material(m) else 1
+			var cells := int(p.get("cells", 1))
 			var unit_hp := Balance.layer_hp(m, int(p["layer"]), layers)
 			hp += unit_hp * cells
 			target_hp += unit_hp

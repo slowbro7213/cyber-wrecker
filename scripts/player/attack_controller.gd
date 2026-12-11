@@ -234,7 +234,7 @@ static func query_pieces(from_node: Node3D, center: Vector3, radius: float, max_
 		for result in results:
 			result_bodies[result["collider_id"]] = true
 		if result_bodies.size() < max_results:
-			results = space.intersect_shape(params, max_results * VoronoiCells.COUNT)
+			results = space.intersect_shape(params, max_results * Balance.FULL_SURFACE_CELLS)
 	for r in results:
 		var c: Object = r["collider"]
 		var d := c as Destructible

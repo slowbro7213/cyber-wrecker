@@ -86,6 +86,23 @@ func test_walls_axis_aligned_and_openings_fit() -> void:
 	assert_eq(bad, [], "벽/개구부 데이터 유효 (반전 배치 후에도)")
 
 
+func test_solid_wall_layers_span_the_full_height() -> void:
+	for piece: Dictionary in Building.wall_layout():
+		if piece["span"] == "solid":
+			assert_eq(piece["y0"], 0.0, piece["key"])
+			assert_true(piece["top_row"], piece["key"])
+
+
+func test_fracture_cell_counts_follow_the_layout() -> void:
+	for piece: Dictionary in Building.wall_layout():
+		var count := 0
+		if piece["mat"] == "wall":
+			count = 16 if piece["span"] == "solid" else 4
+		assert_eq(int(piece.get("cells", 0)), count, piece["key"])
+	for piece: Dictionary in Building.ceiling_layout():
+		assert_eq(int(piece.get("cells", 0)), 16, piece["key"])
+
+
 func test_piece_ids_unique_and_sizes_bounded() -> void:
 	var keys := {}
 	var dup := 0
@@ -224,7 +241,7 @@ func test_v4_save_marks_all_layers_of_broken_pieces() -> void:
 	var d := GameState.to_dict()
 	d["version"] = 4
 	d["current_floor"] = 30
-	d["destroyed_ids"] = ["f30_A_w_0_0_0", "f30_B_c_0_1_1"]
+	d["destroyed_ids"] = ["f30_A_w_0_0_0", "f30_A_w_0_0_1", "f30_B_c_0_1_1"]
 	GameState.from_dict(d)
 	assert_eq(GameState.current_floor, 30, "층 진행 유지")
 	for layer in Balance.CEILING_LAYERS:

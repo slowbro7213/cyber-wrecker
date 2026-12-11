@@ -370,18 +370,21 @@ func test_06a4_weak_chain_hits_nearest_other_weak_spots() -> void:
 	var origin := primary.weak_spot_position()
 	var hp_before := {}
 	for p in group:
-		hp_before[p] = p.hp
+		hp_before[p] = p.remaining_hp(p.weak_spot_position())
 	var chain_dmg := Combat.weak_chain_damage(GameState.stats)
 	watch_signals(EventBus)
 	_main.player.attack.weak_chain(primary, origin)
 	assert_signal_emitted(EventBus, "weak_chain_triggered", "연쇄 발동")
 	var params: Array = get_signal_parameters(EventBus, "weak_chain_triggered")
 	assert_eq((params[1] as Array).size(), 2, "최대 연쇄 2곳")
-	assert_eq(primary.hp, int(hp_before[primary]), "직접 맞힌 약점은 연쇄 대상 아님")
+	assert_eq(primary.remaining_hp(origin), int(hp_before[primary]), "직접 맞힌 약점은 연쇄 대상 아님")
 	var hit := 0
 	for p in group.slice(1):
-		if is_instance_valid(p) and p.hp < int(hp_before[p]):
-			assert_eq(p.hp, int(hp_before[p]) - chain_dmg, "연쇄 피해 = 피해량 × 50%")
+		if not is_instance_valid(p):
+			continue
+		var remaining: int = p.remaining_hp(p.weak_spot_position())
+		if remaining < int(hp_before[p]):
+			assert_eq(remaining, int(hp_before[p]) - chain_dmg, "연쇄 피해 = 피해량 × 50%")
 			hit += 1
 	assert_lte(hit, 2, "그룹 안 연쇄 대상은 최대 2곳")
 	GameState.recalc_stats()
@@ -496,6 +499,10 @@ func test_10_clearing_floor_waits_for_player_descent() -> void:
 	_main.building.core.elevator.snap_to(_top)   # 카가 철거될 층에 서 있는 경우
 	var b: Building = _main.building
 	var alive: Array[Destructible] = b.alive_pieces(_top)
+	for piece in alive:
+		if piece.material_id == "wall":
+			piece.take_hit(piece.max_hp, false, piece.global_position, true)
+			break
 	var last: Destructible = alive.pop_back()
 	for p in alive:
 		if is_instance_valid(p) and not p.is_broken():
@@ -536,6 +543,20 @@ func test_10_clearing_floor_waits_for_player_descent() -> void:
 	await wait_physics_frames(3)
 	assert_lt(_main.player.global_position.y, y - 0.4, "계단을 내려감 (y=%.2f)" % (_main.player.global_position.y - y))
 	assert_eq(GameState.current_floor, _top, "계단 중간에서는 아직 내려선 것이 아님")
+	await get_tree().create_timer(0.2).timeout
+	var debris := b.get_node_or_null("FloorDebris")
+	assert_not_null(debris, "셀 잔해는 층 완료 후에도 유지")
+	if debris != null and debris.get_child_count() > 0:
+		var landed := false
+		for child in debris.get_child(0).get_children():
+			var batch := child as MeshInstance3D
+			if batch != null and batch.mesh != null:
+				landed = true
+				assert_almost_eq(batch.get_aabb().position.y, y + 0.005, 0.003,
+					"착지 메쉬의 아랫면이 바닥에 닿음")
+		assert_true(landed, "착지한 셀 메시가 남아 있음")
+	else:
+		fail_test("층 완료 후 잔해 메시 묶음이 있어야 함")
 	_main.player.teleport(b.floor_spawn(_top))
 	await wait_physics_frames(3)
 
@@ -563,6 +584,9 @@ func test_10a_descend_by_elevator_breaks_core_and_gives_bonus() -> void:
 	core.elevator.car_panel().click()
 	choice.choose(_main.CHOICE_DOWN)
 	assert_eq(GameState.current_floor, _top - 1, "아래층 선택 → 아래층이 작업층")
+	var debris := b.get_node_or_null("FloorDebris")
+	if debris != null:
+		assert_eq(debris.get_child_count(), 0, "하강 보너스와 함께 위층 셀 잔해 정리")
 	var p: Vector3 = _main.player.global_position
 	assert_almost_eq(p.y, Building.floor_surface_y(_top - 1) + 0.2, 0.3, "아래층 엘리베이터 앞으로 워프")
 	assert_true(core.elevator.is_open_at(_top - 1), "카도 아래층에")

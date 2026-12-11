@@ -13,7 +13,8 @@ signal stage_broken(piece: Destructible, stage: int)
 ## 한 겹의 셀 HP 또는 열린 구멍이 바뀌었다.
 signal fracture_changed(piece: Destructible)
 ## 셀 하나가 떨어졌다.
-signal cell_broken(piece: Destructible, point: Vector3, shard: MeshInstance3D)
+signal cell_broken(piece: Destructible, point: Vector3, shard: MeshInstance3D,
+		vertices: PackedVector3Array, normal: Vector3)
 
 var piece_id := ""
 var floor_index := 0
@@ -188,9 +189,9 @@ func range_cells(center: Vector3, radius: float, viewpoint: Vector3) -> Array[Di
 
 
 ## 벽과 천장에 셀 파쇄를 연결하고 저장된 손상을 복원한다.
-func enable_fracture(axis: Vector3, state: Dictionary) -> void:
+func enable_fracture(axis: Vector3, state: Dictionary, cell_count: int) -> void:
 	_fracture = FractureSurface.new()
-	_fracture.setup(size, axis)
+	_fracture.setup(size, axis, cell_count)
 	add_child(_fracture)
 	if not state.is_empty():
 		_build_fracture(Vector3.ZERO, state)
@@ -241,7 +242,8 @@ func _apply_cell_damage(amount: int, point: Vector3, drop_bonus: Dictionary, cel
 			if next != null:
 				pierced.append(next)
 		_weak_spot.hide()
-		cell_broken.emit(self, point, _fracture.detached_mesh(index))
+		cell_broken.emit(self, point, _fracture.detached_mesh(index),
+			_fracture.cell_vertices(index), _stack_axis)
 		if _fracture.health.max() == 0:
 			_kill_drop_bonus = drop_bonus
 			break_piece(true)

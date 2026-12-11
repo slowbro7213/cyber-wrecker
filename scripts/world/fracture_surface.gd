@@ -9,13 +9,15 @@ var _width_axis: int
 var _height_axis: int
 var _half: Vector2
 var _depth: float
+var _cell_count: int
 var _polygons: Array[PackedVector2Array] = []
 var _meshes: Array[MeshInstance3D] = []
 var _shapes: Array[CollisionShape3D] = []
 
 
 ## 겹의 두께 방향에 수직인 2D 평면을 설정한다.
-func setup(size: Vector3, axis: Vector3) -> void:
+func setup(size: Vector3, axis: Vector3, cell_count: int) -> void:
+	_cell_count = cell_count
 	_depth_axis = axis.abs().max_axis_index()
 	_width_axis = (_depth_axis + 1) % 3
 	_height_axis = (_depth_axis + 2) % 3
@@ -30,7 +32,7 @@ func build(body: StaticBody3D, material: Material, max_hp: int, seed: int,
 	if not state.is_empty():
 		var saved_origin: Array = state["origin"]
 		origin = Vector2(float(saved_origin[0]), float(saved_origin[1]))
-	_polygons = VoronoiCells.split(_half, origin, seed)
+	_polygons = VoronoiCells.split(_half, origin, seed, _cell_count)
 	for i in _polygons.size():
 		var saved_hp: Array = state.get("hp", [])
 		health.append(clampi(int(saved_hp[i]), 0, max_hp) if i < saved_hp.size() else max_hp)
@@ -79,6 +81,11 @@ func detached_mesh(index: int) -> MeshInstance3D:
 	return shard
 
 
+## 착지 메쉬에 쓸 삼각형을 원본 셀에서 가져온다. 렌더러에서 메쉬를 다시 읽지 않는다.
+func cell_vertices(index: int) -> PackedVector3Array:
+	return _cell_surface(_polygons[index]).commit_to_arrays()[Mesh.ARRAY_VERTEX]
+
+
 ## 면 끝이나 구멍에 걸친 범위 공격은 가장 가까운 남은 셀에 피해를 준다.
 func closest_cell(local: Vector3) -> int:
 	var point := project(local).clamp(-_half, _half)
@@ -102,7 +109,7 @@ func closest_cell(local: Vector3) -> int:
 
 ## 아직 나뉘지 않은 겹은 이번 타격점으로 셀 배치를 계산한다.
 func polygons_for_hit(impact: Vector3, seed: int) -> Array[PackedVector2Array]:
-	return VoronoiCells.split(_half, project(impact), seed) if health.is_empty() else _polygons
+	return VoronoiCells.split(_half, project(impact), seed, _cell_count) if health.is_empty() else _polygons
 
 
 ## 구의 중심에 가장 가까운 겹 깊이에서 셀 노출을 비교한다.
@@ -208,6 +215,10 @@ func _point(point: Vector2, depth: float) -> Vector3:
 
 
 func _make_mesh(polygon: PackedVector2Array) -> ArrayMesh:
+	return _cell_surface(polygon).commit()
+
+
+func _cell_surface(polygon: PackedVector2Array) -> SurfaceTool:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in range(1, polygon.size() - 1):
@@ -220,7 +231,7 @@ func _make_mesh(polygon: PackedVector2Array) -> ArrayMesh:
 		var b := polygon[(i + 1) % polygon.size()]
 		_triangle(tool, _point(a, -_depth), _point(a, _depth), _point(b, _depth))
 		_triangle(tool, _point(a, -_depth), _point(b, _depth), _point(b, -_depth))
-	return tool.commit()
+	return tool
 
 
 func _triangle(tool: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:

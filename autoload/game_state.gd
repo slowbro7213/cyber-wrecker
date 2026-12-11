@@ -3,7 +3,7 @@ extends Node
 ## 월드(씬)는 이 상태를 읽어 구성되고, 변경은 반드시 이 API를 통한다.
 
 const DEFAULT_SAVE_PATH := "user://save.json"
-const SAVE_VERSION := 5  # 2: 32평형 평면(UnitPlanDB)으로 조각 id 체계 변경, 3: 6층 → 35층, 4: 계단식 2세대/층(조각 id 에 세대 추가), 5: 벽·천장 겹 구조(조각 id 끝에 겹 번호)
+const SAVE_VERSION := 6  # 이력은 DESIGN.md §5. v6: 전고 벽과 새 셀 배치.
 ## v4 조각 하나 → v5 겹 조각 id 로 옮길 때 붙일 겹 번호 수 (가장 많은 겹 수. 없는 겹 id 는 무시된다)
 const V4_LAYER_SUFFIXES := 3
 const LEGACY_FLOOR_COUNT := 6  # v2 이하 세이브의 층수
@@ -477,13 +477,28 @@ func from_dict(d: Dictionary) -> void:
 			for layer in V4_LAYER_SUFFIXES:
 				layered["%s_%d" % [id, layer]] = true
 		destroyed_ids = layered
-	_fracture_states = d.get("fractures", {})
+	_fracture_states = d.get("fractures", {}) if version >= 6 else {}
+	if version in [4, 5] and not destroyed_ids.is_empty():
+		_migrate_solid_walls()
 	lore_read.assign(d.get("lore_read", []))
 	hints_seen.assign(d.get("hints_seen", []))
 	building_done = bool(d.get("building_done", false))
 	floor_clear_pending = bool(d.get("floor_clear_pending", false))
 	recalc_stats()
 	energy = stat("energy_max")
+
+
+## 옛 상·하부가 모두 없어진 겹만 전고 벽이 완전히 철거된 것으로 이전한다.
+func _migrate_solid_walls() -> void:
+	for entry: Dictionary in Building.wall_layout():
+		if entry["span"] != "solid":
+			continue
+		var whole := "f%d_%s" % [current_floor, entry["key"]]
+		var column := String(entry["stack"]).trim_suffix("_0")
+		var upper := "f%d_%s_1_%d" % [current_floor, column, entry["layer"]]
+		if not destroyed_ids.has(upper):
+			destroyed_ids.erase(whole)
+		destroyed_ids.erase(upper)
 
 
 func save_game() -> void:
