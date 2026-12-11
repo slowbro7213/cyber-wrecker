@@ -40,6 +40,47 @@ static func split(half: Vector2, impact: Vector2, seed: int,
 	return cells
 
 
+## 볼록 다각형을 그 안의 무작위 씨앗으로 다시 나눈다. min_area 보다 작은 조각은 버린다.
+## 다각형이 작으면 넓이를 min_area 로 나눈 만큼만 나눈다 (최소 1조각 = 원래 다각형).
+static func split_polygon(polygon: PackedVector2Array, rng_seed: int, count: int,
+		min_area: float) -> Array[PackedVector2Array]:
+	var total := area(polygon)
+	count = clampi(mini(count, floori(total / maxf(min_area, 0.000001))), 1, count)
+	if count == 1:
+		return [polygon]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = rng_seed
+	var lo := polygon[0]
+	var hi := polygon[0]
+	for point in polygon:
+		lo = lo.min(point)
+		hi = hi.max(point)
+	var seeds: Array[Vector2] = []
+	for attempt in count * 16:
+		var candidate := Vector2(rng.randf_range(lo.x, hi.x), rng.randf_range(lo.y, hi.y))
+		if Geometry2D.is_point_in_polygon(candidate, polygon):
+			seeds.append(candidate)
+			if seeds.size() == count:
+				break
+	var parts: Array[PackedVector2Array] = []
+	for i in seeds.size():
+		var part := polygon
+		for j in seeds.size():
+			if i != j and part.size() >= 3:
+				part = clip_half_plane(part, (seeds[i] + seeds[j]) * 0.5, seeds[j] - seeds[i])
+		if part.size() >= 3 and area(part) >= min_area:
+			parts.append(part)
+	return parts if not parts.is_empty() else [polygon]
+
+
+## 다각형 넓이 (꼭짓점 순서와 무관한 양수).
+static func area(polygon: PackedVector2Array) -> float:
+	var sum := 0.0
+	for i in polygon.size():
+		sum += polygon[i].cross(polygon[(i + 1) % polygon.size()])
+	return absf(sum) * 0.5
+
+
 ## 다각형에서 경계의 법선 반대편 부분을 남긴다.
 static func clip_half_plane(polygon: PackedVector2Array, origin: Vector2,
 		normal: Vector2) -> PackedVector2Array:

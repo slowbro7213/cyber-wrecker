@@ -81,9 +81,16 @@ func detached_mesh(index: int) -> MeshInstance3D:
 	return shard
 
 
-## 착지 메쉬에 쓸 삼각형을 원본 셀에서 가져온다. 렌더러에서 메쉬를 다시 읽지 않는다.
-func cell_vertices(index: int) -> PackedVector3Array:
-	return _cell_surface(_polygons[index]).commit_to_arrays()[Mesh.ARRAY_VERTEX]
+## 셀을 다시 보로노이로 나눈 파편들의 삼각형(겹 로컬 좌표)을 원본 셀에서 만든다.
+## 파편을 모두 합치면 원래 셀 모양이다. 렌더러에서 메쉬를 다시 읽지 않는다.
+func cell_fragments(index: int, rng_seed: int) -> Array[PackedVector3Array]:
+	var count := rng_seed % (Balance.DEBRIS_FRAGMENTS_MAX - Balance.DEBRIS_FRAGMENTS_MIN + 1) \
+		+ Balance.DEBRIS_FRAGMENTS_MIN
+	var result: Array[PackedVector3Array] = []
+	for part in VoronoiCells.split_polygon(_polygons[index], rng_seed, count,
+			Balance.DEBRIS_FRAGMENT_MIN_AREA):
+		result.append(_cell_surface(part).commit_to_arrays()[Mesh.ARRAY_VERTEX])
+	return result
 
 
 ## 면 끝이나 구멍에 걸친 범위 공격은 가장 가까운 남은 셀에 피해를 준다.

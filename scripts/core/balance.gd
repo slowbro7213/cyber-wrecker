@@ -209,6 +209,11 @@ const CEILING_TILE_MAX := 2.0 * PLAN_SCALE  # 천장 타일 최대 한 변
 const WALL_SEG_MAX := 2.0 * PLAN_SCALE      # 벽 조각 최대 폭
 const FULL_SURFACE_CELLS := 16    # 연속벽·천장 겹당 파쇄 셀
 const OPENING_WALL_CELLS := 4     # 개구부 위·아래의 벽 겹당 파쇄 셀
+## 떨어진 셀이 바닥에 닿으면 다시 쪼개는 파편 수 (연출 전용, 진행 속도와 무관). 사용자 결정 4~6
+const DEBRIS_FRAGMENTS_MIN := 4
+const DEBRIS_FRAGMENTS_MAX := 6
+const DEBRIS_FRAGMENT_MIN_AREA := 0.01   # m². 이보다 작은 셀은 덜 쪼개고, 작은 파편은 버린다
+const DEBRIS_SCATTER := Vector2(0.1, 0.4)   # 착지 파편이 흩어지는 거리 (m, 최소~최대)
 ## 겹 구조: 벽·천장 조각은 두께 방향으로 여러 겹이다 (전체 두께는 WALL_THICKNESS / SLAB_THICKNESS 그대로).
 ## 겹 HP 는 겹 위치로 정한다 (layer_hp: 양쪽 겉면 SURFACE_LAYER_HP, 가운데 INNER_LAYER_HP, 사용자 결정).
 ## 철거량·자원은 겹 수로 나눠, 한 자리의 총량은 1겹일 때와 같다.

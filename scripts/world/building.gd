@@ -555,10 +555,10 @@ func _on_piece_fracture_changed(piece: Destructible) -> void:
 
 
 func _on_piece_cell_broken(piece: Destructible, point: Vector3, shard: MeshInstance3D,
-		vertices: PackedVector3Array, normal: Vector3) -> void:
+		fragments: Array[PackedVector3Array], normal: Vector3) -> void:
 	var color: Color = MAT_COLORS[piece.material_id]
 	Fx.debris(_fx_parent(), point, color, 7)
-	_floor_debris.drop(shard, vertices, normal, color, floor_surface_y(piece.floor_index))
+	_floor_debris.drop(shard, fragments, normal, color, floor_surface_y(piece.floor_index))
 
 
 func _on_piece_broken(piece: Destructible, with_drops: bool) -> void:

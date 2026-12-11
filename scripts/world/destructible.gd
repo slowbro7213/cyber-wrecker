@@ -12,9 +12,9 @@ signal broken(piece: Destructible, with_drops: bool)
 signal stage_broken(piece: Destructible, stage: int)
 ## 한 겹의 셀 HP 또는 열린 구멍이 바뀌었다.
 signal fracture_changed(piece: Destructible)
-## 셀 하나가 떨어졌다.
+## 셀 하나가 떨어졌다. fragments = 착지 후 다시 쪼갤 파편별 삼각형 (shard 로컬 좌표, 합치면 셀 모양)
 signal cell_broken(piece: Destructible, point: Vector3, shard: MeshInstance3D,
-		vertices: PackedVector3Array, normal: Vector3)
+		fragments: Array[PackedVector3Array], normal: Vector3)
 
 var piece_id := ""
 var floor_index := 0
@@ -243,7 +243,7 @@ func _apply_cell_damage(amount: int, point: Vector3, drop_bonus: Dictionary, cel
 				pierced.append(next)
 		_weak_spot.hide()
 		cell_broken.emit(self, point, _fracture.detached_mesh(index),
-			_fracture.cell_vertices(index), _stack_axis)
+			_fracture.cell_fragments(index, absi(hash(piece_id) + index)), _stack_axis)
 		if _fracture.health.max() == 0:
 			_kill_drop_bonus = drop_bonus
 			break_piece(true)

@@ -17,6 +17,12 @@
 // damage (0..1) reveals cracks from crack_map (visible where mask > 1 - damage).
 // grime_map adds low-frequency tone variation at a large world scale to hide tiling.
 //
+// baked_projection (fallen debris, FloorDebris): the projection uses the world position and
+// orientation the surface had before it broke, so a fallen cell keeps its finish. Per vertex,
+// CUSTOM0.xyz = original world position, CUSTOM0.w = crack amount (like fracture_damage),
+// CUSTOM1 = quaternion (x, y, z, w) rotating mesh-space directions to the original world frame.
+// Lighting still uses the current orientation.
+//
 // Textures: tools/blender/interior_kit (AGENTS.md section 9). Normal maps are OpenGL
 // style and may be imported as 2-channel (RGTC), so Z is reconstructed.
 shader_type spatial;
@@ -76,12 +82,30 @@ uniform float damage : hint_range(0.0, 1.0) = 0.0;
 instance uniform float fracture_damage = 0.0;
 uniform vec4 crack_color : source_color = vec4(0.10, 0.09, 0.085, 1.0);
 
+group_uniforms debris;
+uniform bool baked_projection = false;
+
 varying vec3 v_wpos;
 varying vec3 v_wnrm;
+varying vec4 v_rot;
+varying float v_baked_damage;
+
+vec3 rotate_by(vec4 q, vec3 v) {
+	return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v);
+}
 
 void vertex() {
-	v_wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	v_wnrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	if (baked_projection) {
+		v_wpos = CUSTOM0.xyz;
+		v_baked_damage = CUSTOM0.w;
+		v_rot = CUSTOM1;
+		v_wnrm = normalize(rotate_by(CUSTOM1, NORMAL));
+	} else {
+		v_wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		v_wnrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+		v_rot = vec4(0.0, 0.0, 0.0, 1.0);
+		v_baked_damage = 0.0;
+	}
 }
 
 vec3 decode_normal(vec3 c) {
@@ -175,16 +199,17 @@ void fragment() {
 	float g = texture(grime_map, gp / grime_scale).r;
 	col *= 1.0 + (g - 0.5) * 2.0 * grime_strength;
 
-	if (damage > 0.0 || fracture_damage > 0.0) {
+	float cell_damage = max(fracture_damage, v_baked_damage);
+	if (damage > 0.0 || cell_damage > 0.0) {
 		float c = texture(crack_map, p / crack_scale).r;
 		float vis = smoothstep(1.0 - damage, 1.0 - damage + 0.12, c);
-		if (fracture_damage > 0.0) {
+		if (cell_damage > 0.0) {
 			// Reveal the strongest cracks on the first hit, then widen and darken them.
-			float edge = mix(0.65, 0.12, fracture_damage);
+			float edge = mix(0.65, 0.12, cell_damage);
 			float cracks = smoothstep(edge, edge + 0.14, c);
-			vis = max(vis, cracks * sqrt(fracture_damage));
+			vis = max(vis, cracks * sqrt(cell_damage));
 		}
-		float darkening = max(damage * 0.15, fracture_damage * 0.34);
+		float darkening = max(damage * 0.15, cell_damage * 0.34);
 		col = mix(col * (1.0 - darkening), crack_color.rgb, vis);
 		orm.r *= 1.0 - vis * 0.6;
 		orm.g = mix(orm.g, 1.0, vis);
@@ -192,6 +217,11 @@ void fragment() {
 
 	vec3 tn = decode_normal(nrm_c);
 	vec3 wn = normalize(t_axis * tn.x + b_axis * tn.y + n * tn.z);
+	if (baked_projection) {
+		// Original world frame -> mesh space -> current world.
+		vec3 mesh_n = rotate_by(vec4(-v_rot.xyz, v_rot.w), wn);
+		wn = normalize((MODEL_MATRIX * vec4(mesh_n, 0.0)).xyz);
+	}
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
 	ALBEDO = col;
 	AO = orm.r;

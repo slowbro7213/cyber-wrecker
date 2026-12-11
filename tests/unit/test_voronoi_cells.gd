@@ -148,3 +148,36 @@ func test_range_damages_all_front_cells_then_reaches_the_open_part_of_back() -> 
 	assert_eq(hits.size(), 1)
 	if not hits.is_empty():
 		assert_eq(hits[0]["piece"], front)
+
+
+func test_split_polygon_keeps_area_and_stays_inside() -> void:
+	var cell := PackedVector2Array([
+		Vector2(-0.4, -0.3), Vector2(0.5, -0.35), Vector2(0.45, 0.4), Vector2(-0.3, 0.35),
+	])
+	var parts := VoronoiCells.split_polygon(cell, 11, 5, 0.0001)
+	assert_eq(parts.size(), 5, "충분히 큰 셀은 요청한 수로 쪼갠다")
+	var total := 0.0
+	for part in parts:
+		total += VoronoiCells.area(part)
+		for point in part:
+			assert_true(Geometry2D.is_point_in_polygon(point, cell) or _on_boundary(point, cell),
+				"파편은 셀 안에 있음")
+	assert_almost_eq(total, VoronoiCells.area(cell), 0.0001, "파편을 합치면 셀 넓이")
+
+
+func test_split_polygon_limits_small_cells() -> void:
+	var tiny := PackedVector2Array([Vector2(0, 0), Vector2(0.1, 0), Vector2(0.1, 0.1), Vector2(0, 0.1)])
+	var parts := VoronoiCells.split_polygon(tiny, 3, 6, 0.004)
+	assert_between(parts.size(), 1, 2, "넓이 0.01m² 셀은 최소 넓이 0.004 기준 2조각 이하")
+	for part in parts:
+		assert_gte(VoronoiCells.area(part), 0.004)
+	assert_eq(VoronoiCells.split_polygon(tiny, 3, 6, 0.02), [tiny], "최소 넓이보다 작으면 그대로")
+
+
+func _on_boundary(point: Vector2, polygon: PackedVector2Array) -> bool:
+	for i in polygon.size():
+		var edge := Geometry2D.get_closest_point_to_segment(point, polygon[i],
+			polygon[(i + 1) % polygon.size()])
+		if edge.distance_to(point) < 0.0001:
+			return true
+	return false
