@@ -5,11 +5,15 @@ extends StaticBody3D
 ## 겹 조각(set_layer)은 같은 자리의 겹 묶음(stack)을 공유한다. 보는 쪽에서 앞 겹이 남아 있으면 드러나지 않은 것이고
 ## (is_exposed_from), 겹을 깨고 남은 피해는 바로 뒤 겹으로 넘어간다 (take_hit).
 ## 단계 조각(Balance.PIECE_STAGES, 예: 창 = 유리 → 틀)은 단계마다 HP 가 있고, 단계를 깨고 남은 피해는 다음 단계로 넘어간다.
-## hp / max_hp 는 지금 단계 값이다. 마지막 단계가 깨져야 조각이 부서진다.
+## hp / max_hp 는 지금 단계 또는 마지막으로 맞은 셀의 값이다.
 
 signal broken(piece: Destructible, with_drops: bool)
 ## 마지막이 아닌 단계가 깨졌다. stage = 깨진 단계 번호
 signal stage_broken(piece: Destructible, stage: int)
+## 한 겹의 셀 HP 또는 열린 구멍이 바뀌었다.
+signal fracture_changed(piece: Destructible)
+## 셀 하나가 떨어졌다.
+signal cell_broken(piece: Destructible, point: Vector3, shard: MeshInstance3D)
 
 var piece_id := ""
 var floor_index := 0
@@ -21,10 +25,13 @@ var size := Vector3.ONE
 var share := 1.0
 
 var _mesh: MeshInstance3D
+var _box_collision: CollisionShape3D
+var _fracture: FractureSurface
 var _damaged_material: Material
 var _flash_material: Material
 var _weak_spot: MeshInstance3D
 var _highlight: MeshInstance3D   # 남은 잔해 안내 (set_highlighted)
+var _fracture_highlight: Material
 var _is_broken := false
 var _kill_drop_bonus: Dictionary = {}
 var _damaged_swaps: Dictionary = {}  # 키트 메쉬 표면 재질 → 손상 재질
@@ -51,9 +58,9 @@ func setup(id: String, floor_i: int, mat_id: String, box_size: Vector3, mesh: Me
 	_damaged_material = damaged_material
 	_flash_material = flash_material
 
-	var col := CollisionShape3D.new()
-	col.shape = shape
-	add_child(col)
+	_box_collision = CollisionShape3D.new()
+	_box_collision.shape = shape
+	add_child(_box_collision)
 
 	_mesh = MeshInstance3D.new()
 	_mesh.mesh = mesh
@@ -83,7 +90,7 @@ func set_layer(stack: Array[Destructible], index: int, axis: Vector3, layer_hp: 
 
 
 ## viewpoint 에서 볼 때 이 겹 앞(viewpoint 쪽)에 남은 겹이 없으면 true. 겹이 아닌 조각은 항상 true.
-func is_exposed_from(viewpoint: Vector3) -> bool:
+func is_exposed_from(viewpoint: Vector3, point := Vector3.INF) -> bool:
 	if _stack.size() <= 1:
 		return true
 	var side := signf((viewpoint - global_position).dot(_stack_axis))
@@ -91,7 +98,11 @@ func is_exposed_from(viewpoint: Vector3) -> bool:
 		return true
 	for other in _stack:
 		if other != self and _is_alive(other) and (other._stack_index - _stack_index) * side > 0.0:
-			return false
+			if point == Vector3.INF or other._fracture == null or other._fracture.health.is_empty():
+				return false
+			var target := global_position + (point - global_position).clamp(-size * 0.5, size * 0.5)
+			if other._fracture.occludes(other.to_local(viewpoint), other.to_local(target)):
+				return false
 	return true
 
 
@@ -113,14 +124,136 @@ func layers_behind(viewpoint: Vector3) -> Array[Destructible]:
 ## 없으면 reveal_weak(확률 판정은 호출부, Combat.roll_weak_spot)일 때만 새로 만든다.
 ## drop_bonus: 이 타격으로 부서지면 드랍 확률에 더할 가산 {res_id: 가산} (예: 커터 드론). kill_drop_bonus 로 읽는다.
 func take_hit(amount: int, crit: bool, hit_point: Vector3, primary: bool, from_drone := false,
-		reveal_weak := false, drop_bonus: Dictionary = {}) -> void:
+		reveal_weak := false, drop_bonus: Dictionary = {}, cell := -1,
+		split_at := Vector3.INF) -> void:
 	if _is_broken or amount <= 0:
 		return
-	EventBus.damage_dealt.emit(hit_point if primary else global_position, amount, crit, from_drone)
-	if _apply_damage(amount, drop_bonus):
+	EventBus.damage_dealt.emit(hit_point if primary or cell >= 0 else global_position, amount, crit, from_drone)
+	if _fracture != null:
+		if _apply_cell_damage(amount, hit_point, drop_bonus, cell, split_at):
+			return
+	elif _apply_damage(amount, drop_bonus):
 		return
 	if primary and (_weak_spot.visible or reveal_weak):
 		_relocate_weak_spot(hit_point)
+
+
+## 범위 판정에서 선택한 셀에 피해를 적용한다.
+func take_cell_hit(amount: int, crit: bool, target: Dictionary, primary := false,
+		reveal_weak := false) -> void:
+	take_hit(amount, crit, target["point"], primary, false, reveal_weak, {},
+		int(target["cell"]), target["split_at"])
+
+
+## 첫 타격이면 씨앗이 놓인 셀이 주 타격 지점이다.
+func target_cell_at(point: Vector3) -> int:
+	if _fracture == null:
+		return -1
+	return 0 if _fracture.health.is_empty() else _fracture.closest_cell(to_local(point))
+
+
+## 범위 판정과 같은 셀의 남은 HP를 반환한다.
+func cell_hp(index: int) -> int:
+	if index < 0:
+		return remaining_hp()
+	return max_hp if _fracture.health.is_empty() else _fracture.health[index]
+
+
+## 타격 반경과 겹의 시야가 겹치는 셀을 각각 반환한다.
+func range_cells(center: Vector3, radius: float, viewpoint: Vector3) -> Array[Dictionary]:
+	var targets: Array[Dictionary] = []
+	if _fracture == null:
+		if is_exposed_from(viewpoint, center):
+			targets.append({"piece": self, "cell": -1, "point": center, "split_at": center})
+		return targets
+	var local := to_local(center)
+	var eye := to_local(viewpoint)
+	var shadows: Array[PackedVector2Array] = []
+	var side := signf((viewpoint - global_position).dot(_stack_axis))
+	for other in _stack:
+		if not _is_alive(other) or (other._stack_index - _stack_index) * side <= 0.0:
+			continue
+		if other._fracture == null or other._fracture.health.is_empty():
+			return targets
+		shadows.append_array(other._fracture.shadows_on(eye, to_local(other.global_position),
+			_fracture.slice_depth(local)))
+	var polygons := _fracture.polygons_for_hit(local, piece_id.hash())
+	for i in polygons.size():
+		if cell_hp(i) == 0:
+			continue
+		var point := _fracture.exposed_hit_point(polygons[i], local, radius, shadows)
+		if point != Vector3.INF:
+			targets.append({"piece": self, "cell": i, "point": to_global(point), "split_at": center})
+	return targets
+
+
+## 벽과 천장에 셀 파쇄를 연결하고 저장된 손상을 복원한다.
+func enable_fracture(axis: Vector3, state: Dictionary) -> void:
+	_fracture = FractureSurface.new()
+	_fracture.setup(size, axis)
+	add_child(_fracture)
+	if not state.is_empty():
+		_build_fracture(Vector3.ZERO, state)
+		hp = _fracture.health.max()
+
+
+## 현재 셀 배치 기준점과 HP를 저장한다.
+func fracture_state() -> Dictionary:
+	if _fracture == null or _fracture.health.is_empty():
+		return {}
+	return {"origin": [_fracture.origin.x, _fracture.origin.y], "hp": _fracture.health.duplicate()}
+
+
+## 겹의 해당 위치에 재료가 남아 있는지 확인한다.
+func has_solid_at(point: Vector3) -> bool:
+	return not _is_broken and (_fracture == null or _fracture.health.is_empty()
+		or _fracture.has_solid_at(to_local(point)))
+
+
+func _build_fracture(local: Vector3, state := {}) -> void:
+	_fracture.build(self, _mesh.material_override, max_hp, piece_id.hash(), local, state)
+	if _highlight != null:
+		_fracture_highlight = _highlight.material_override
+		_highlight.hide()
+		_highlight.queue_free()
+		_highlight = null
+		_fracture.set_highlight(_fracture_highlight)
+	_box_collision.set_deferred("disabled", true)
+	_mesh.hide()
+
+
+func _apply_cell_damage(amount: int, point: Vector3, drop_bonus: Dictionary, cell := -1,
+		split_at := Vector3.INF) -> bool:
+	var local := to_local(point)
+	if _fracture.health.is_empty():
+		_build_fracture(local if split_at == Vector3.INF else to_local(split_at))
+	var index := _fracture.closest_cell(local) if cell < 0 else cell
+	if index < 0 or _fracture.health[index] <= 0:
+		return true
+	var overflow := amount - _fracture.health[index]
+	hp = maxi(0, -overflow)
+	_fracture.health[index] = hp
+	_fracture.refresh_cell(index, max_hp)
+	if hp == 0:
+		var pierced := layers_behind(point)
+		if pierced.is_empty() and absf((point - global_position).dot(_stack_axis)) < 0.0001:
+			var next := _next_layer()
+			if next != null:
+				pierced.append(next)
+		_weak_spot.hide()
+		cell_broken.emit(self, point, _fracture.detached_mesh(index))
+		if _fracture.health.max() == 0:
+			_kill_drop_bonus = drop_bonus
+			break_piece(true)
+		if overflow > 0:
+			for next in pierced:
+				if next._fracture != null and next.has_solid_at(point):
+					next._apply_cell_damage(overflow, point, drop_bonus, -1, split_at)
+					break
+		if _is_broken:
+			return true
+	fracture_changed.emit(self)
+	return hp == 0
 
 
 ## HP 를 깎고, 깨지면 남은 피해를 바로 뒤 겹으로 넘긴다 (피해 숫자는 처음 맞은 조각에서 한 번만 표시).
@@ -162,7 +295,12 @@ func use_model(mesh: Mesh, xform: Transform3D, damaged_swaps: Dictionary,
 
 
 ## 조각이 부서질 때까지 남은 HP (지금 단계 + 뒤 단계). 일격이 쓴다.
-func remaining_hp() -> int:
+func remaining_hp(point := Vector3.INF) -> int:
+	if _fracture != null:
+		if _fracture.health.is_empty() or point == Vector3.INF:
+			return max_hp if _fracture.health.is_empty() else _fracture.health.max()
+		var index := _fracture.closest_cell(to_local(point))
+		return _fracture.health[index] if index >= 0 else 0
 	var total := hp
 	for i in range(_stage + 1, _stage_hps.size()):
 		total += _stage_hps[i]
@@ -186,6 +324,10 @@ func add_decor(mesh: Mesh, xform: Transform3D) -> void:
 func set_highlighted(on: bool, material: Material = null) -> void:
 	if on == is_highlighted():
 		return
+	if _fracture != null and not _fracture.health.is_empty():
+		_fracture_highlight = material if on else null
+		_fracture.set_highlight(_fracture_highlight)
+		return
 	if not on:
 		_highlight.queue_free()
 		_highlight = null
@@ -199,7 +341,7 @@ func set_highlighted(on: bool, material: Material = null) -> void:
 
 
 func is_highlighted() -> bool:
-	return _highlight != null
+	return _highlight != null or _fracture_highlight != null
 
 
 ## 빗맞음. 피해 없음, 약점도 생기거나 옮겨지지 않는다. "빗나감!" 표시용 시그널만 낸다.
@@ -307,6 +449,9 @@ func _relocate_weak_spot(world_hit: Vector3) -> void:
 			axis = i
 	var p := Vector3(randf_range(-half.x, half.x) * 0.75, randf_range(-half.y, half.y) * 0.75, randf_range(-half.z, half.z) * 0.75)
 	p[axis] = signf(local[axis]) * (half[axis] + 0.01)
+	if _fracture != null and not _fracture.has_solid_at(p):
+		p = local
+		p[axis] = signf(local[axis]) * (half[axis] + 0.01)
 	_weak_spot.position = p
 	if not _weak_spot.visible:
 		_weak_spot.visible = true

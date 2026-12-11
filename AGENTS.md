@@ -30,7 +30,7 @@
 - 층 철거는 조각을 **100%** 부숴야 완료다 (붕괴 없음). 완료해도 **자동으로 내려가지 않는다.** 플레이어가 계단·엘리베이터로 직접 내려서면 위층 코어를 부수고 보너스를 준다. 마지막 층(1층)은 완료 즉시 엔딩이다.
 - **플레이어는 계단을 쓸 수 없다** (층 이동은 엘리베이터만). 층을 철거 완료하고 내려가기 전에만 막이가 풀린다.
 - 건물 밖으로 나가거나 떨어질 수 없다. 출근 이동 시간 개념은 쓰지 않는다. 상태 팝업은 캠프에서만 연다.
-- 겹 구조에서 범위 타격은 **보는 쪽에서 드러난 겹에만** 들어가고, 철거량·자원은 자리 단위로 유지하고, HP는 겹마다 정한다 (겉면 20 / 가운데 30).
+- 겹 구조에서 범위 타격은 **반경 안에서 보이는 모든 셀**에 들어간다. 앞 겹의 구멍을 통해 드러난 뒤 겹 셀도 포함한다. 철거량·자원은 자리 단위로 유지한다. 벽·천장은 셀마다 겹 위치의 최대 HP를 적용한다 (겉면 20 / 가운데 30). HP 손실에 따라 균열이 늘고 0 HP가 된 셀의 메쉬와 충돌이 제거된다.
 - 문·창·몰딩 메쉬는 조각의 자식이라 **조각이 파괴되면 같이 사라진다.**
 - 그 밖의 개별 결정은 DESIGN.md에 "(사용자 결정)"으로 표시되어 있다.
 
@@ -104,7 +104,7 @@ assets/         models/, textures/, materials/, shader/ — Git LFS (§9)
 - 표시 문자열은 번역 CSV(§4.6)에 둔다. 코드·DB에 표시 문구를 쓰지 않는다 (개발용 로그·평면 데이터의 실 이름은 예외). 로직 비교에는 문자열 id 상수만 쓴다 (저장 JSON 호환).
 
 ### 4.4 재사용
-- 공통 기능은 헬퍼로: UI `UiKit`, 연출 `Fx`, 정적 상자 `StaticGeo`, 범위 조각 질의 `AttackController.query_pieces`. 비슷한 코드를 세 번째로 쓰면 추출한다.
+- 공통 기능은 헬퍼로: UI `UiKit`, 연출 `Fx`, 정적 상자 `StaticGeo`, 범위 질의 `AttackController.query_cell_hits`·`query_pieces`. 비슷한 코드를 세 번째로 쓰면 추출한다.
 - 메시·셰이프·머티리얼은 **공유 캐시**(`Building._get_mesh`, `PickupMeshes`). 공유 `Resource`를 인스턴스별로 직접 고치지 않는다 (`duplicate`, `material_overlay`/`override`, 인스턴스 셰이더 파라미터).
 - 범용 UI(`TextPopup` 등)는 특정 콘텐츠를 모르게 만든다.
 - 과설계하지 않는다. 지금 필요한 확장점만 만든다.
@@ -227,7 +227,7 @@ assets/         models/, textures/, materials/, shader/ — Git LFS (§9)
 밸런스 작업에는 임시 스크립트를 새로 만들지 않는다. **`tools/balance_sim/` 시뮬레이터를 쓰고, 필요한 기능은 시뮬레이터에 추가한다.**
 
 ### 8.1 대상
-`Balance`의 수치, 수치 DB(`WeaponDB`, `SkillTreeDB`, `CardDB`, `ShopDB`)의 비용·모디파이어, 평면(`BuildingPlanDB`, `UnitPlanDB`)·조각 분할 규칙·공격 판정(`AttackController.query_pieces`), 진행 속도에 영향을 주는 새 시스템.
+`Balance`의 수치, 수치 DB(`WeaponDB`, `SkillTreeDB`, `CardDB`, `ShopDB`)의 비용·모디파이어, 평면(`BuildingPlanDB`, `UnitPlanDB`)·조각 분할 규칙·공격 판정(`AttackController.query_cell_hits`, `query_pieces`), 진행 속도에 영향을 주는 새 시스템.
 
 ### 8.2 절차
 1. **변경 전 기준선**: `--mode=summary` 결과를 기록한다.

@@ -25,6 +25,7 @@ var equipped_weapon := WeaponDB.DEFAULT_WEAPON
 var item_levels := {}
 var current_floor := Balance.FLOOR_COUNT - 1  # 현재 철거 중인 층 (0 = 1층, -1 = 완료)
 var destroyed_ids := {}                       # 현재 층에서 파괴된 조각 id
+var _fracture_states: Dictionary = {}
 var lore_read: Array[String] = []
 var hints_seen: Array[String] = []          # 한 번 보여 준 HUD 힌트 id (HintDB)
 var building_done := false
@@ -63,6 +64,7 @@ func reset_new_game() -> void:
 	item_levels = {}
 	current_floor = Balance.FLOOR_COUNT - 1
 	destroyed_ids = {}
+	_fracture_states = {}
 	lore_read = []
 	hints_seen = []
 	building_done = false
@@ -326,10 +328,21 @@ func resolve_ending() -> String:
 ## 현재 층 조각 파괴 기록 (+ 하루 통계: 조각 수, 재질별 수)
 func mark_destroyed(piece_id: String, material_id := "") -> void:
 	destroyed_ids[piece_id] = true
+	_fracture_states.erase(piece_id)
 	day_stats["pieces"] = int(day_stats["pieces"]) + 1
 	if not material_id.is_empty():
 		var broken: Dictionary = day_stats["broken"]
 		broken[material_id] = int(broken.get(material_id, 0)) + 1
+
+
+## 현재 층에서 부분 파괴된 벽·천장 겹의 상태를 기록한다.
+func record_fracture(piece_id: String, state: Dictionary) -> void:
+	_fracture_states[piece_id] = state
+
+
+## 다시 만드는 겹에 적용할 셀 배치와 HP를 반환한다.
+func saved_fracture(piece_id: String) -> Dictionary:
+	return _fracture_states.get(piece_id, {})
 
 
 ## 현재 층 철거 완료: 아래층으로 내려가기를 기다린다 (advance_floor 는 내려선 뒤에)
@@ -341,6 +354,7 @@ func advance_floor() -> void:
 	current_floor -= 1
 	floor_clear_pending = false
 	destroyed_ids = {}
+	_fracture_states = {}
 	if current_floor < 0:
 		building_done = true
 		save_game()
@@ -407,6 +421,7 @@ func to_dict() -> Dictionary:
 		"item_levels": item_levels,
 		"current_floor": current_floor,
 		"destroyed_ids": destroyed_ids.keys(),
+		"fractures": _fracture_states.duplicate(true),
 		"lore_read": lore_read,
 		"hints_seen": hints_seen,
 		"building_done": building_done,
@@ -462,6 +477,7 @@ func from_dict(d: Dictionary) -> void:
 			for layer in V4_LAYER_SUFFIXES:
 				layered["%s_%d" % [id, layer]] = true
 		destroyed_ids = layered
+	_fracture_states = d.get("fractures", {})
 	lore_read.assign(d.get("lore_read", []))
 	hints_seen.assign(d.get("hints_seen", []))
 	building_done = bool(d.get("building_done", false))

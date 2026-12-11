@@ -78,9 +78,8 @@ func _calibrate(args: Dictionary) -> void:
 	for line in HitCalibrator.format_table(rows):
 		print(line)
 	print("")
-	print("[충격파] 반지름별 조각 수 (상한 %d)" % Balance.SHOCKWAVE_MAX_PIECES)
-	rows = await HitCalibrator.measure(host, HitCalibrator.SHOCKWAVE_RADII, int(args.get("samples", 400)) / 4, 7,
-		Balance.SHOCKWAVE_MAX_PIECES)
+	print("[충격파] 반지름별 타격 셀 수")
+	rows = await HitCalibrator.measure(host, HitCalibrator.SHOCKWAVE_RADII, int(args.get("samples", 400)) / 4)
 	for line in HitCalibrator.format_table(rows, "SHOCKWAVE_PIECES"):
 		print(line)
 	host.queue_free()

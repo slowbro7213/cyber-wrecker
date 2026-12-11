@@ -73,6 +73,7 @@ uniform float grime_strength = 0.3;
 uniform sampler2D crack_map : hint_default_black, filter_linear_mipmap, repeat_enable;
 uniform float crack_scale = 2.0;
 uniform float damage : hint_range(0.0, 1.0) = 0.0;
+instance uniform float fracture_damage = 0.0;
 uniform vec4 crack_color : source_color = vec4(0.10, 0.09, 0.085, 1.0);
 
 varying vec3 v_wpos;
@@ -174,10 +175,17 @@ void fragment() {
 	float g = texture(grime_map, gp / grime_scale).r;
 	col *= 1.0 + (g - 0.5) * 2.0 * grime_strength;
 
-	if (damage > 0.0) {
+	if (damage > 0.0 || fracture_damage > 0.0) {
 		float c = texture(crack_map, p / crack_scale).r;
 		float vis = smoothstep(1.0 - damage, 1.0 - damage + 0.12, c);
-		col = mix(col * (1.0 - damage * 0.15), crack_color.rgb, vis);
+		if (fracture_damage > 0.0) {
+			// Reveal the strongest cracks on the first hit, then widen and darken them.
+			float edge = mix(0.65, 0.12, fracture_damage);
+			float cracks = smoothstep(edge, edge + 0.14, c);
+			vis = max(vis, cracks * sqrt(fracture_damage));
+		}
+		float darkening = max(damage * 0.15, fracture_damage * 0.34);
+		col = mix(col * (1.0 - darkening), crack_color.rgb, vis);
 		orm.r *= 1.0 - vis * 0.6;
 		orm.g = mix(orm.g, 1.0, vis);
 	}

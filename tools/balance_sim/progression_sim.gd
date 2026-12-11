@@ -7,7 +7,7 @@ extends RefCounted
 ## 하루 모델 (WORKING, _work_seconds → _work):
 ## - 에너지를 다 쓸 때까지 작업. 작업 시간 = 에너지 / 초당 소모(_drain).
 ## - 그중 profile.work_efficiency 비율만 실제 타격 (이동·조준·세대 사이 이동 손실, 첫 내려치기 지연 포함).
-## - 1타당 함께 맞는 조각 수 = PIECES_PER_HIT (HitCalibrator 실측 표).
+## - 1타당 함께 맞는 셀 수 = PIECES_PER_HIT (HitCalibrator 실측 표).
 ## - 조각 파괴 수 = 총 기대 피해 / 조각 평균 HP. 조각 수·재질 구성·드랍·철거량은 실제 평면에서 센다 (floor_model).
 ## 캠프 모델 (_camp): profile 의 스킬/구매/카드 선택 정책 (SimProfiles). 무기는 WeaponDB.upgrade_path 만 만든다.
 ## 반영하는 시스템 (상세는 각 함수 주석): 빗맞음, 충격파, 오버클럭, 일격, 관통(충격파 관통 포함), 행운,
@@ -20,17 +20,19 @@ extends RefCounted
 ## - 층 마지막 잔해를 찾아다니는 시간 (남은 잔해 안내·레이더 드론), 아래층으로 내려가는 시간
 ## - 이동 속도(move_speed)·공격 사거리(attack_range) (이동·조준 손실은 work_efficiency 고정)
 ## - 기록물 태블릿 에너지, 카드 리롤, 자원 줍기 실패, 곁가지 무기(브레이커)
+## - 열린 셀을 통과한 조준 및 부위별 피해 편차. 겹 총 HP에 셀 수를 반영하고
+##   타격 범위에 드는 셀 수는 구멍이 열리기 전 상태에서 측정한다.
 ## - 출근 이동은 에너지를 쓰지 않으므로 모델에 필요 없다.
 
-## 공격 반경(m) → 1타당 함께 맞는 조각 수 평균 (벽 조준). HitCalibrator 실측값.
+## 공격 반경(m) → 1타당 함께 맞는 셀 수 평균 (벽 조준). HitCalibrator 실측값.
 ## 평면(BuildingPlanDB/UnitPlanDB)이나 조각 분할 규칙을 바꾸면 `run_sim.gd -- --mode=calibrate` 로 다시 재서 갱신한다.
 const PIECES_PER_HIT := [
-	[0.3, 2.1], [0.4, 2.6], [0.5, 3.0], [0.75, 4.0], [1.0, 5.2], [1.5, 8.4],
+	[0.3, 2.3], [0.4, 3.2], [0.5, 4.0], [0.75, 6.2], [1.0, 8.2], [1.5, 14.0],
 ]
 
-## 충격파 반지름(m) → 한 번에 맞는 조각 수 평균 (질의 상한 Balance.SHOCKWAVE_MAX_PIECES). HitCalibrator 실측값.
+## 충격파 반지름(m) → 한 번에 맞는 셀 수 평균. HitCalibrator 실측값.
 const SHOCKWAVE_PIECES := [
-	[2.0, 13.0], [4.0, 35.1], [6.0, 63.5], [8.0, 93.1], [12.0, 111.4], [16.0, 108.5], [24.0, 108.1],
+	[2.0, 22.5], [4.0, 64.4], [6.0, 118.2], [8.0, 179.9], [12.0, 286.5], [16.0, 361.8], [24.0, 459.9],
 ]
 
 ## 일격이 터질 때 조각에 남아 있던 HP 비율 (평균 근사)
@@ -152,6 +154,7 @@ static func floor_model() -> Dictionary:
 		var n := 0
 		var demo := 0.0
 		var hp := 0.0
+		var target_hp := 0.0
 		var behind: Array[float] = []
 		var entries := Building.ceiling_layout()
 		entries.append_array(Building.wall_layout())
@@ -163,7 +166,10 @@ static func floor_model() -> Dictionary:
 			mats[m] = int(mats.get(m, 0)) + 1
 			weights[m] = float(weights.get(m, 0.0)) + share
 			demo += float(Balance.DEMOLITION_PER_PIECE.get(m, 1.0)) * share
-			hp += Balance.layer_hp(m, int(p["layer"]), layers)
+			var cells := VoronoiCells.COUNT if VoronoiCells.supports_material(m) else 1
+			var unit_hp := Balance.layer_hp(m, int(p["layer"]), layers)
+			hp += unit_hp * cells
+			target_hp += unit_hp
 			# 겹 L개 묶음에서 앞 겹이 될 때 뒤에 남은 겹 수 = L-1, L-2, …, 0
 			# → d 번째 뒤 겹이 있는 경우는 L-1-d 번, 이 겹 몫은 (L-1-d) / L
 			for d in layers - 1:
@@ -172,7 +178,8 @@ static func floor_model() -> Dictionary:
 				behind[d] += (layers - 1.0 - d) / layers
 		for d in behind.size():
 			behind[d] /= n
-		_floor_model = {"pieces": n, "demo_per_piece": demo / n, "hp_per_piece": hp / n, "materials": mats,
+		_floor_model = {"pieces": n, "demo_per_piece": demo / n, "hp_per_piece": hp / n,
+			"hp_per_target": target_hp / n, "materials": mats,
 			"weights": weights, "pierce_behind": behind}
 	return _floor_model
 
@@ -226,7 +233,7 @@ func _damage_rate(s: StatBlock) -> float:
 	var execute := clampf(s.get_value("execute_chance"), 0.0, 1.0)
 	if execute > 0.0:
 		damage += attacks * per_hit * (1.0 - Combat.miss_chance(s)) * execute \
-			* float(floor_model()["hp_per_piece"]) * EXECUTE_REMAINING_HP_RATIO
+			* float(floor_model()["hp_per_target"]) * EXECUTE_REMAINING_HP_RATIO
 	damage += attacks * per_hit * (1.0 - Combat.miss_chance(s)) * _expected_pierce(s)
 	damage += attacks * _expected_shockwave(s, per_hit)
 	damage += _drone_total(s) * _drone_damage_each(s)

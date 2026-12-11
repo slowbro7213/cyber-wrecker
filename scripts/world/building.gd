@@ -499,6 +499,10 @@ func _add_piece(f: int, entry: Dictionary, pos: Vector3, box_size: Vector3, axis
 	piece.position = pos
 	add_child(piece)
 	piece.broken.connect(_on_piece_broken)
+	if VoronoiCells.supports_material(mat_id):
+		piece.enable_fracture(axis, GameState.saved_fracture(id))
+		piece.fracture_changed.connect(_on_piece_fracture_changed)
+		piece.cell_broken.connect(_on_piece_cell_broken)
 	if Balance.PIECE_STAGES.has(mat_id):
 		piece.stage_broken.connect(_on_piece_stage_broken)
 	_alive[f].append(piece)
@@ -537,6 +541,25 @@ func _spawn_lore(f: int) -> void:
 
 
 # ---------------------------------------------------------------- 파괴 처리
+func _on_piece_fracture_changed(piece: Destructible) -> void:
+	if piece.floor_index == GameState.current_floor:
+		GameState.record_fracture(piece.piece_id, piece.fracture_state())
+
+
+func _on_piece_cell_broken(piece: Destructible, point: Vector3, shard: MeshInstance3D) -> void:
+	var parent := _fx_parent()
+	Fx.debris(parent, point, MAT_COLORS[piece.material_id], 7)
+	shard.reparent(parent)
+	shard.show()
+	shard.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var outward := (point - piece.global_position).normalized()
+	var fall := shard.create_tween().set_parallel()
+	fall.tween_property(shard, "global_position",
+		shard.global_position + outward * 0.25 + Vector3.DOWN * 0.9, 0.42).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	fall.tween_property(shard, "rotation", shard.rotation + Vector3(0.6, 0.3, 0.5), 0.42)
+	fall.chain().tween_callback(shard.queue_free)
+
+
 func _on_piece_broken(piece: Destructible, with_drops: bool) -> void:
 	var f := piece.floor_index
 	(_alive.get(f, []) as Array).erase(piece)
@@ -549,7 +572,8 @@ func _on_piece_broken(piece: Destructible, with_drops: bool) -> void:
 
 	var fx_parent := _fx_parent()
 	if with_drops:
-		Fx.debris(fx_parent, piece.global_position, MAT_COLORS[piece.material_id])
+		if not VoronoiCells.supports_material(piece.material_id):
+			Fx.debris(fx_parent, piece.global_position, MAT_COLORS[piece.material_id])
 		_drop_resources(piece, piece.stage())
 	EventBus.piece_destroyed.emit(piece, with_drops)
 	_check_floor_clear(f)
