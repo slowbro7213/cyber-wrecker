@@ -4,7 +4,7 @@ extends RefCounted
 
 # ---------------------------------------------------------------- 스탯
 ## 플레이어(로봇) 기본 스탯. 무기/스킬/카드/아이템 모디파이어가 이 위에 쌓인다.
-## 최종값 = (base + Σadd) * (1 + Σmul)
+## 합산값 = (base + Σadd) * (1 + Σmul)
 const BASE_STATS := {
 	"damage": 0.0,             # 피해량 (정수로 반올림되어 적용)
 	"crit_chance": 0.01,       # 치명타 확률 1.0%
@@ -24,8 +24,7 @@ const BASE_STATS := {
 	# 약점이 없는 조각을 직접 때렸을 때 약점이 생길 확률 5%. TODO(기획): 스킬트리 등으로 확률을 올리는 노드/카드 추가
 	"weak_spot_chance": 0.05,
 	"attack_speed": 1.2,       # 초당 공격 횟수
-	# 공격 반경(반지름, m). 기획서 원안 1.5 → 0.4 로 축소 (오함마 기준 1타에 벽이 한꺼번에 깨지지 않도록).
-	# 실측(1타당 함께 맞는 조각 평균): 1.5=13.2, 1.0=7.3, 0.75=5.3, 0.5=4.0, 0.4=3.2, 0.3=2.6
+	# 공격 반경(반지름, m). 최종 배율 적용 후 오함마 기준 0.2m.
 	"attack_radius": 0.4,
 	"attack_range": 5.0,       # 사거리(m)
 	"move_speed": 5.5,         # 이동 속도(m/s)
@@ -112,6 +111,9 @@ static func stat_label(key: String) -> String:
 static func material_label(material: String) -> String:
 	return Loc.t("MATERIAL_%s" % material.to_upper())
 
+
+## 하한 적용 후 플레이어 공격 스탯에 곱하는 배율. 사거리와 자동화 스탯은 별도다.
+const STAT_SCALE := {"attack_radius": 0.5, "attack_speed": 1.0 / 1.5}
 
 ## 스탯 하한 (디버프 누적으로 0/음수가 되는 것 방지)
 const STAT_MIN := {

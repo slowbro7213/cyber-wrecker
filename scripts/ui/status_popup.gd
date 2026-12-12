@@ -171,7 +171,8 @@ static func overclock_status_lines(stats: StatBlock) -> PackedStringArray:
 	lines.append(Loc.t("UI_STATUS_OVERCLOCK_DURATION") % stats.get_value("overclock_duration"))
 	lines.append(Loc.t("UI_STATUS_OVERCLOCK_EFFECT") % [
 		UiKit.format_stat("overclock_attack_speed", stats.get_value("overclock_attack_speed")),
-		stats.get_value("overclock_attack_radius"), stats.get_value("overclock_energy_per_attack")])
+		stats.get_value("overclock_attack_radius") * float(Balance.STAT_SCALE["attack_radius"]),
+		stats.get_value("overclock_energy_per_attack")])
 	return lines
 
 

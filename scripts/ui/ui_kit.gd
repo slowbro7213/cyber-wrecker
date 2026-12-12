@@ -101,7 +101,7 @@ static func format_mods(mods: Dictionary) -> String:
 	var parts: PackedStringArray = []
 	var adds: Dictionary = mods.get("add", {})
 	for k in adds:
-		var v := float(adds[k])
+		var v := float(adds[k]) * float(Balance.STAT_SCALE.get(k, 1.0))
 		if is_zero_approx(v):   # 자리만 잡아 둔 0 모디파이어(예: 무기 miss_chance)는 표시하지 않음
 			continue
 		var s := ("%+.1f%%" % (v * 100.0)) if Balance.PERCENT_STATS.has(k) else signed_num(v)

@@ -84,7 +84,7 @@ func test_skill_and_active_stats_in_game_state() -> void:
 	GameState.skills.append_array(["coolant_pump", "amp_head", "heat_sink_fins"])
 	GameState.set_overclock_active(true)
 	assert_almost_eq(GameState.stat("attack_speed"), speed * 1.35, 0.0001, "냉각 펌프 +10%p")
-	assert_almost_eq(GameState.stat("attack_radius"), radius + 0.1, 0.0001, "출력 증폭 헤드 +0.1m")
+	assert_almost_eq(GameState.stat("attack_radius"), radius + 0.05, 0.0001, "출력 증폭 헤드 +0.05m")
 	assert_almost_eq(GameState.stat("overclock_duration"), 6.0, 0.0001, "방열 핀 +1초")
 
 
