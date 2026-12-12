@@ -202,7 +202,8 @@ func enable_fracture(axis: Vector3, state: Dictionary, cell_count: int) -> void:
 func fracture_state() -> Dictionary:
 	if _fracture == null or _fracture.health.is_empty():
 		return {}
-	return {"origin": [_fracture.origin.x, _fracture.origin.y], "hp": _fracture.health.duplicate()}
+	return {"origin": [_fracture.origin.x, _fracture.origin.y],
+		"hp": _fracture.health.duplicate(), "crack_centers": _fracture.crack_centers_state()}
 
 
 ## 겹의 해당 위치에 재료가 남아 있는지 확인한다.
@@ -231,10 +232,12 @@ func _apply_cell_damage(amount: int, point: Vector3, drop_bonus: Dictionary, cel
 	var index := _fracture.closest_cell(local) if cell < 0 else cell
 	if index < 0 or _fracture.health[index] <= 0:
 		return true
-	var overflow := amount - _fracture.health[index]
+	var previous_hp := _fracture.health[index]
+	var overflow := amount - previous_hp
 	hp = maxi(0, -overflow)
 	_fracture.health[index] = hp
-	_fracture.refresh_cell(index, max_hp)
+	var center := local if split_at == Vector3.INF else to_local(split_at)
+	_fracture.refresh_cell(index, max_hp, previous_hp, center)
 	if hp == 0:
 		var pierced := layers_behind(point)
 		if pierced.is_empty() and absf((point - global_position).dot(_stack_axis)) < 0.0001:

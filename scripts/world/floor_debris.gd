@@ -13,7 +13,8 @@ const CRACK_AMOUNT := 0.95
 ## 착지 때 튀는 돌 입자 수 (셀이 파편으로 바뀌는 순간을 가린다)
 const LANDING_PARTICLES := 4
 const ARRAY_FORMAT := (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) \
-	| (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)
+	| (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT) \
+	| (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT)
 
 ## 정점 배열 묶음. origins = 깨지기 전 월드 위치 + 균열, rotations = 메쉬 공간 → 원래 월드 회전
 class Geometry:
@@ -21,9 +22,11 @@ class Geometry:
 	var normals := PackedVector3Array()
 	var origins := PackedFloat32Array()
 	var rotations := PackedFloat32Array()
+	var impacts := PackedFloat32Array()
 
 	## local 삼각형을 pose 로 놓아 추가한다. origin = 깨지기 전 local → 월드 변환.
-	func add(local: PackedVector3Array, pose: Transform3D, origin: Transform3D) -> void:
+	func add(local: PackedVector3Array, pose: Transform3D, origin: Transform3D,
+			impact := Vector4.ZERO) -> void:
 		var q := (origin.basis.get_rotation_quaternion()
 			* pose.basis.get_rotation_quaternion().inverse()).normalized()
 		for i in range(0, local.size(), 3):
@@ -38,6 +41,7 @@ class Geometry:
 				var world := origin * source
 				origins.append_array([world.x, world.y, world.z, CRACK_AMOUNT])
 				rotations.append_array([q.x, q.y, q.z, q.w])
+				impacts.append_array([impact.x, impact.y, impact.z, impact.w])
 
 	func to_mesh() -> ArrayMesh:
 		var arrays := []
@@ -46,6 +50,7 @@ class Geometry:
 		arrays[Mesh.ARRAY_NORMAL] = normals
 		arrays[Mesh.ARRAY_CUSTOM0] = origins
 		arrays[Mesh.ARRAY_CUSTOM1] = rotations
+		arrays[Mesh.ARRAY_CUSTOM2] = impacts
 		var mesh := ArrayMesh.new()
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, ARRAY_FORMAT)
 		return mesh
@@ -84,11 +89,12 @@ func drop(shard: MeshInstance3D, fragments: Array[PackedVector3Array], normal: V
 		_holder = Node3D.new()
 		add_child(_holder)
 	var origin := shard.global_transform
+	var impact: Vector4 = shard.get_meta("fracture_impact", Vector4.ZERO)
 	var material := debris_material(shard.material_override)
 	shard.reparent(_holder)
 	var whole := Geometry.new()
 	for fragment in fragments:
-		whole.add(fragment, Transform3D.IDENTITY, origin)
+		whole.add(fragment, Transform3D.IDENTITY, origin, impact)
 	shard.mesh = whole.to_mesh()
 	shard.material_override = material
 	shard.show()
@@ -110,7 +116,8 @@ func drop(shard: MeshInstance3D, fragments: Array[PackedVector3Array], normal: V
 		var orientation := start_basis.slerp(rest, t)
 		shard.transform = Transform3D(orientation, start.lerp(end, t) - orientation * pivot)
 	, 0.0, 1.0, duration)
-	fall.tween_callback(_land.bind(shard, fragments, origin, material, pivot, color, floor_y))
+	fall.tween_callback(_land.bind(shard, fragments, origin, material, pivot, color, floor_y,
+		impact))
 
 
 ## 잔해에 쓸 재질. interior_surface 재질은 원래 좌표 투영을 켠 복제본(원본당 한 번)을 쓴다.
@@ -154,7 +161,7 @@ func _floor_point(point: Vector2) -> Vector2:
 
 
 func _land(shard: MeshInstance3D, fragments: Array[PackedVector3Array], origin: Transform3D,
-		material: Material, pivot: Vector3, color: Color, floor_y: float) -> void:
+		material: Material, pivot: Vector3, color: Color, floor_y: float, impact: Vector4) -> void:
 	var landed := shard.transform
 	var center := landed * pivot
 	Fx.debris(_holder, center, color, LANDING_PARTICLES)
@@ -177,7 +184,7 @@ func _land(shard: MeshInstance3D, fragments: Array[PackedVector3Array], origin: 
 		var at := Vector3(spot.x, floor_y - bottom + 0.005, spot.y)
 		var pose := Transform3D(spin, at - spin * local_center)
 		var batch := _batch_for(spot, material, fragment.size())
-		batch.geometry.add(fragment, pose, origin)
+		batch.geometry.add(fragment, pose, origin, impact)
 		_dirty[batch] = true
 	_landed.append(shard)
 	set_process(true)

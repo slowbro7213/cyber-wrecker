@@ -77,6 +77,23 @@ func test_wall_cell_hp_and_saved_hole() -> void:
 	assert_false(space.intersect_ray(ray).is_empty(), "남은 셀은 계속 충돌")
 
 
+func test_crack_centers_survive_repeat_hits_and_save_round_trip() -> void:
+	var piece := _make_piece("wall", Vector3.BACK)
+	var first := Vector3(-0.25, 0.125, 0.05)
+	var second := Vector3(0.5, -0.25, 0.05)
+	piece.take_hit(3, false, first, true, false, false, {}, 0)
+	piece.take_hit(4, false, second, false, false, false, {}, 1)
+	piece.take_hit(5, false, Vector3(0.625, 0.25, 0.05), false, false, false, {}, 1)
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(piece.fracture_state()))
+	var restored := _make_piece("wall", Vector3.BACK, saved)
+	var centers: Array = restored.fracture_state()["crack_centers"]
+	assert_eq(centers[0], [first.x, first.y])
+	assert_eq(centers[1], [second.x, second.y])
+	saved.erase("crack_centers")
+	var legacy := _make_piece("wall", Vector3.BACK, saved)
+	assert_eq(legacy.fracture_state()["crack_centers"][1], saved["origin"])
+
+
 func test_ceiling_impact_opens_a_hole_before_layer_completion() -> void:
 	var piece := _make_piece("ceiling", Vector3.DOWN)
 	var hit := Vector3(0.2, -0.05, 0.2)

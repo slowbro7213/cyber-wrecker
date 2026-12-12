@@ -4,6 +4,7 @@ extends Node3D
 
 var health: Array[int] = []
 var origin := Vector2.ZERO
+var _crack_centers: Array[Vector2] = []
 var _depth_axis: int
 var _width_axis: int
 var _height_axis: int
@@ -33,8 +34,14 @@ func build(body: StaticBody3D, material: Material, max_hp: int, seed: int,
 		var saved_origin: Array = state["origin"]
 		origin = Vector2(float(saved_origin[0]), float(saved_origin[1]))
 	_polygons = VoronoiCells.split(_half, origin, seed, _cell_count)
+	var saved_hp: Array = state.get("hp", [])
+	var saved_centers: Array = state.get("crack_centers", [])
 	for i in _polygons.size():
-		var saved_hp: Array = state.get("hp", [])
+		var center := origin
+		if i < saved_centers.size():
+			var coords: Array = saved_centers[i]
+			center = Vector2(float(coords[0]), float(coords[1]))
+		_crack_centers.append(center)
 		health.append(clampi(int(saved_hp[i]), 0, max_hp) if i < saved_hp.size() else max_hp)
 		var polygon := _polygons[i]
 		var mesh := MeshInstance3D.new()
@@ -57,8 +64,17 @@ func build(body: StaticBody3D, material: Material, max_hp: int, seed: int,
 
 
 ## 셀의 현재 파손율 및 표시·충돌 상태를 반영한다.
-func refresh_cell(index: int, max_hp: int) -> void:
+func refresh_cell(index: int, max_hp: int, previous_hp := -1, impact := Vector3.INF) -> void:
+	# Keep the first impact fixed as wider cracks grow on subsequent hits.
+	if previous_hp == max_hp and impact != Vector3.INF:
+		_crack_centers[index] = project(impact)
 	var mesh := _meshes[index]
+	var center := to_global(_point(_crack_centers[index], 0.0))
+	var normal := global_basis[_depth_axis].abs()
+	var projection := Vector4(center.x, center.y, center.z, normal.max_axis_index() + 1)
+	mesh.set_instance_shader_parameter("fracture_impact", projection)
+	if health[index] == 0:
+		mesh.set_meta("fracture_impact", projection)
 	mesh.visible = health[index] > 0
 	mesh.set_instance_shader_parameter("fracture_damage", 1.0 - float(health[index]) / max_hp)
 	if health[index] == 0:
@@ -70,6 +86,14 @@ func set_highlight(material: Material) -> void:
 	for mesh in _meshes:
 		if mesh != null:
 			mesh.material_overlay = material
+
+
+## Returns the crack centers as JSON-compatible plane coordinates.
+func crack_centers_state() -> Array:
+	var centers: Array = []
+	for center in _crack_centers:
+		centers.append([center.x, center.y])
+	return centers
 
 
 ## 떨어진 셀의 메쉬를 본체에서 분리해 월드 연출에 넘긴다.

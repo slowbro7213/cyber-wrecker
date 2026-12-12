@@ -21,6 +21,7 @@
 // orientation the surface had before it broke, so a fallen cell keeps its finish. Per vertex,
 // CUSTOM0.xyz = original world position, CUSTOM0.w = crack amount (like fracture_damage),
 // CUSTOM1 = quaternion (x, y, z, w) rotating mesh-space directions to the original world frame.
+// CUSTOM2 = original world impact center and plane normal axis (1 = X, 2 = Y, 3 = Z).
 // Lighting still uses the current orientation.
 //
 // Textures: tools/blender/interior_kit (AGENTS.md section 9). Normal maps are OpenGL
@@ -80,6 +81,7 @@ uniform sampler2D crack_map : hint_default_black, filter_linear_mipmap, repeat_e
 uniform float crack_scale = 2.0;
 uniform float damage : hint_range(0.0, 1.0) = 0.0;
 instance uniform float fracture_damage = 0.0;
+instance uniform vec4 fracture_impact = vec4(0.0);
 uniform vec4 crack_color : source_color = vec4(0.10, 0.09, 0.085, 1.0);
 
 group_uniforms debris;
@@ -89,12 +91,14 @@ varying vec3 v_wpos;
 varying vec3 v_wnrm;
 varying vec4 v_rot;
 varying float v_baked_damage;
+varying flat vec4 v_baked_impact;
 
 vec3 rotate_by(vec4 q, vec3 v) {
 	return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v);
 }
 
 void vertex() {
+	v_baked_impact = CUSTOM2;
 	if (baked_projection) {
 		v_wpos = CUSTOM0.xyz;
 		v_baked_damage = CUSTOM0.w;
@@ -111,6 +115,40 @@ void vertex() {
 vec3 decode_normal(vec3 c) {
 	vec2 xy = (c.rg * 2.0 - 1.0) * normal_strength;
 	return normalize(vec3(xy, sqrt(max(0.0, 1.0 - dot(xy, xy)))));
+}
+
+// The angular sectors form outward cracks. Irregular cross-links join them as damage grows.
+float impact_web(vec2 offset, float loss, float seed, float aa) {
+	float radius = length(offset);
+	float angle = atan(offset.y, offset.x + 0.000001) + seed;
+	float warp = 0.018 * sin(radius * 37.0) + 0.011 * sin(radius * 91.0 + seed);
+	float sectors = angle * (9.0 / TAU) + warp / max(0.09, radius);
+	float spoke = mod(floor(sectors + 0.5), 9.0);
+	float rank = mod(spoke * 4.0, 9.0);
+	float growth = smoothstep(0.23 + rank * 0.067, 0.49 + rank * 0.06, loss);
+	float reach = growth * (0.67 + 0.45 * fract(spoke * 0.618));
+	float spoke_distance = abs(fract(sectors + 0.5) - 0.5) * radius * (TAU / 9.0);
+	float width = mix(0.004, 0.017, loss) * mix(1.0, 0.35, radius);
+	float radial = (1.0 - smoothstep(width, width + aa, spoke_distance))
+		* (1.0 - smoothstep(reach * 0.82, reach + aa, radius)) * growth;
+
+	float links = 0.0;
+	for (int ring = 0; ring < 3; ring++) {
+		float i = float(ring);
+		float sector = mod(floor(sectors), 9.0);
+		float arc = fract(sectors);
+		float link_growth = smoothstep(0.39 + i * 0.15, 0.62 + i * 0.15, loss);
+		float link_radius = 0.15 + i * 0.20
+			+ (0.027 + i * 0.008) * sin(angle * 3.0 + i * 1.7)
+			- (0.025 + i * 0.008) * (1.0 - abs(arc * 2.0 - 1.0))
+			+ 0.009 * sin(angle * 17.0 - i);
+		float link_width = width * 0.66;
+		float link = 1.0 - smoothstep(link_width, link_width + aa, abs(radius - link_radius));
+		float reveal = smoothstep(0.0, 0.18,
+			link_growth - 0.7 * fract(sector * 0.618 + i * 0.37) - arc * 0.18);
+		links = max(links, link * reveal * min(1.0, link_width / aa));
+	}
+	return max(radial * min(1.0, width / aa), links);
 }
 
 void fragment() {
@@ -200,6 +238,7 @@ void fragment() {
 	col *= 1.0 + (g - 0.5) * 2.0 * grime_strength;
 
 	float cell_damage = max(fracture_damage, v_baked_damage);
+	float crack_aa = max(0.001, length(fwidth(v_wpos)) * 0.55);
 	if (damage > 0.0 || cell_damage > 0.0) {
 		float c = texture(crack_map, p / crack_scale).r;
 		float vis = smoothstep(1.0 - damage, 1.0 - damage + 0.12, c);
@@ -208,6 +247,17 @@ void fragment() {
 			float edge = mix(0.65, 0.12, cell_damage);
 			float cracks = smoothstep(edge, edge + 0.14, c);
 			vis = max(vis, cracks * sqrt(cell_damage));
+			vec4 impact = baked_projection ? v_baked_impact : fracture_impact;
+			if (cell_damage > 0.23 && impact.w > 0.0) {
+				vec3 delta = v_wpos - impact.xyz;
+				vec2 offset = impact.w == 1.0 ? delta.yz
+					: (impact.w == 2.0 ? delta.xz : delta.xy);
+				float face_weight = impact.w == 1.0 ? an.x : (impact.w == 2.0 ? an.y : an.z);
+				float seed = fract(dot(impact.xyz, vec3(0.071, 0.113, 0.031))) * TAU;
+				if (face_weight > 0.5 && dot(offset, offset) < 1.44) {
+					vis = max(vis, impact_web(offset, cell_damage, seed, crack_aa));
+				}
+			}
 		}
 		float darkening = max(damage * 0.15, cell_damage * 0.34);
 		col = mix(col * (1.0 - darkening), crack_color.rgb, vis);
