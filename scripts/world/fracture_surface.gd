@@ -11,6 +11,8 @@ var _height_axis: int
 var _half: Vector2
 var _depth: float
 var _cell_count: int
+var _exposed_edges: Array[Vector4] = []
+var _outline := PackedVector2Array()
 var _polygons: Array[PackedVector2Array] = []
 var _meshes: Array[MeshInstance3D] = []
 var _shapes: Array[CollisionShape3D] = []
@@ -63,6 +65,27 @@ func build(body: StaticBody3D, material: Material, max_hp: int, seed: int,
 		refresh_cell(i, max_hp)
 
 
+## Update the rendered edge where an adjoining piece has been removed.
+func expose_neighbor(bounds: AABB, removed: AABB, seed: int) -> bool:
+	var edge := FractureSeam.exposed_edge(bounds, removed, _depth_axis)
+	if edge == Vector4.ZERO or _exposed_edges.has(edge):
+		return false
+	_exposed_edges.append(edge)
+	_outline = FractureSeam.outline(_half, _exposed_edges, seed)
+	for i in _meshes.size():
+		if health[i] > 0:
+			_meshes[i].mesh = _make_mesh(_polygons[i])
+	return true
+
+
+## Render the exposed outline before the first hit splits the piece into cells.
+func exposed_mesh() -> ArrayMesh:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_append_surface(tool, _outline, Geometry2D.triangulate_polygon(_outline))
+	return tool.commit()
+
+
 ## 셀의 현재 파손율 및 표시·충돌 상태를 반영한다.
 func refresh_cell(index: int, max_hp: int, previous_hp := -1, impact := Vector3.INF) -> void:
 	# Keep the first impact fixed as wider cracks grow on subsequent hits.
@@ -113,7 +136,9 @@ func cell_fragments(index: int, rng_seed: int) -> Array[PackedVector3Array]:
 	var result: Array[PackedVector3Array] = []
 	for part in VoronoiCells.split_polygon(_polygons[index], rng_seed, count,
 			Balance.DEBRIS_FRAGMENT_MIN_AREA):
-		result.append(_cell_surface(part).commit_to_arrays()[Mesh.ARRAY_VERTEX])
+		var vertices: Variant = _render_surface(part).commit_to_arrays()[Mesh.ARRAY_VERTEX]
+		if vertices is PackedVector3Array and not vertices.is_empty():
+			result.append(vertices)
 	return result
 
 
@@ -246,23 +271,50 @@ func _point(point: Vector2, depth: float) -> Vector3:
 
 
 func _make_mesh(polygon: PackedVector2Array) -> ArrayMesh:
-	return _cell_surface(polygon).commit()
+	return _render_surface(polygon).commit()
+
+
+func _render_surface(polygon: PackedVector2Array) -> SurfaceTool:
+	if _outline.is_empty():
+		return _cell_surface(polygon)
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for part in Geometry2D.intersect_polygons(_outline, polygon):
+		if Geometry2D.is_polygon_clockwise(part):
+			part.reverse()
+		_append_surface(tool, part, Geometry2D.triangulate_polygon(part))
+	return tool
 
 
 func _cell_surface(polygon: PackedVector2Array) -> SurfaceTool:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var triangles := PackedInt32Array()
 	for i in range(1, polygon.size() - 1):
-		_triangle(tool, _point(polygon[0], _depth), _point(polygon[i + 1], _depth),
-			_point(polygon[i], _depth))
-		_triangle(tool, _point(polygon[0], -_depth), _point(polygon[i], -_depth),
-			_point(polygon[i + 1], -_depth))
+		triangles.append_array([0, i, i + 1])
+	_append_surface(tool, polygon, triangles)
+	return tool
+
+
+func _append_surface(tool: SurfaceTool, polygon: PackedVector2Array,
+		triangles: PackedInt32Array) -> void:
+	if triangles.is_empty():
+		return
+	for i in range(0, triangles.size(), 3):
+		var a := polygon[triangles[i]]
+		var b := polygon[triangles[i + 1]]
+		var c := polygon[triangles[i + 2]]
+		_triangle(tool, _point(a, _depth), _point(c, _depth), _point(b, _depth))
+	for i in range(0, triangles.size(), 3):
+		var a := polygon[triangles[i]]
+		var b := polygon[triangles[i + 1]]
+		var c := polygon[triangles[i + 2]]
+		_triangle(tool, _point(a, -_depth), _point(b, -_depth), _point(c, -_depth))
 	for i in polygon.size():
 		var a := polygon[i]
 		var b := polygon[(i + 1) % polygon.size()]
 		_triangle(tool, _point(a, -_depth), _point(a, _depth), _point(b, _depth))
 		_triangle(tool, _point(a, -_depth), _point(b, _depth), _point(b, -_depth))
-	return tool
 
 
 func _triangle(tool: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:

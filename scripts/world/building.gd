@@ -63,6 +63,7 @@ var _floor_debris: FloorDebris
 var _shell_floor := -1          # 외피가 덮는 꼭대기 = 이 층 바닥면 (다 만들어진 가장 낮은 조각 층)
 var _ceiling_layout: Array = []
 var _wall_layout: Array = []
+var _restored_seams: Dictionary[String, Array] = {}
 var _stream_queue: Array[int] = []   # 나눠 만들 층 (앞에서부터)
 var _stream_index := -1              # 만들고 있는 층의 다음 항목 (-1 = 시작 전)
 var _stream_stacks := {}             # 만들고 있는 층의 겹 묶음
@@ -101,6 +102,7 @@ func build() -> void:
 	_floor_debris.setup(footprint)
 	add_child(_floor_debris)
 	_stream_floors(true)
+	_restored_seams.clear()
 
 
 func _process(_delta: float) -> void:
@@ -485,9 +487,15 @@ func _add_piece(f: int, entry: Dictionary, pos: Vector3, box_size: Vector3, axis
 		stacks: Dictionary) -> Destructible:
 	_totals[f] = int(_totals[f]) + 1
 	var id := "f%d_%s" % [f, entry["key"]]
-	if f == GameState.current_floor and GameState.destroyed_ids.has(id):
-		return null
 	var mat_id: String = entry["mat"]
+	if f == GameState.current_floor and GameState.destroyed_ids.has(id):
+		if entry.has("cells"):
+			var bounds := AABB(pos - box_size * 0.5, box_size)
+			if not _restored_seams.has(mat_id):
+				_restored_seams[mat_id] = []
+			_restored_seams[mat_id].append(bounds)
+			_expose_fracture_seams(f, mat_id, bounds)
+		return null
 	var skin: String = entry["skin"]
 	var face_dir: Vector3 = entry["face_dir"]
 	var band: String = entry.get("band", "") if skin == "facade" else ""
@@ -511,6 +519,9 @@ func _add_piece(f: int, entry: Dictionary, pos: Vector3, box_size: Vector3, axis
 		piece.enable_fracture(axis, GameState.saved_fracture(id), int(entry["cells"]))
 		piece.fracture_changed.connect(_on_piece_fracture_changed)
 		piece.cell_broken.connect(_on_piece_cell_broken)
+		if f == GameState.current_floor:
+			for bounds: AABB in _restored_seams.get(mat_id, []):
+				piece.expose_fracture_seam(bounds)
 	if Balance.PIECE_STAGES.has(mat_id):
 		piece.stage_broken.connect(_on_piece_stage_broken)
 	_alive[f].append(piece)
@@ -561,11 +572,20 @@ func _on_piece_cell_broken(piece: Destructible, point: Vector3, shard: MeshInsta
 	_floor_debris.drop(shard, fragments, normal, color, floor_surface_y(piece.floor_index))
 
 
+func _expose_fracture_seams(f: int, mat_id: String, bounds: AABB) -> void:
+	for neighbor: Destructible in _alive[f]:
+		if neighbor.material_id == mat_id:
+			neighbor.expose_fracture_seam(bounds)
+
+
 func _on_piece_broken(piece: Destructible, with_drops: bool) -> void:
 	var f := piece.floor_index
 	(_alive.get(f, []) as Array).erase(piece)
 	if f == GameState.current_floor:
 		GameState.mark_destroyed(piece.piece_id, piece.material_id)
+		if not _collapsing and VoronoiCells.supports_material(piece.material_id):
+			_expose_fracture_seams(f, piece.material_id,
+				AABB(piece.position - piece.size * 0.5, piece.size))
 	var demo: float = Balance.DEMOLITION_PER_PIECE.get(piece.material_id, 1.0) * piece.share
 	if not with_drops:
 		demo *= Balance.COLLAPSE_DEMOLITION_RATIO

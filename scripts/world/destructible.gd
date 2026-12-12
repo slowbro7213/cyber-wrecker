@@ -198,6 +198,17 @@ func enable_fracture(axis: Vector3, state: Dictionary, cell_count: int) -> void:
 		hp = _fracture.health.max()
 
 
+## Update the visible fracture edge beside a removed piece.
+func expose_fracture_seam(removed: AABB) -> void:
+	if _fracture == null or _is_broken:
+		return
+	var bounds := AABB(position - size * 0.5, size)
+	if _fracture.expose_neighbor(bounds, removed, piece_id.hash()) and _mesh.visible:
+		_mesh.mesh = _fracture.exposed_mesh()
+		if _highlight != null:
+			_highlight.mesh = _mesh.mesh
+
+
 ## 현재 셀 배치 기준점과 HP를 저장한다.
 func fracture_state() -> Dictionary:
 	if _fracture == null or _fracture.health.is_empty():
