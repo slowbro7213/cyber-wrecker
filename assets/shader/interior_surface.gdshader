@@ -82,7 +82,6 @@ uniform float crack_scale = 2.0;
 uniform float damage : hint_range(0.0, 1.0) = 0.0;
 instance uniform float fracture_damage = 0.0;
 instance uniform vec4 fracture_impact = vec4(0.0);
-uniform vec4 crack_color : source_color = vec4(0.10, 0.09, 0.085, 1.0);
 
 group_uniforms debris;
 uniform bool baked_projection = false;
@@ -134,9 +133,19 @@ float angular_offset(float t, float phase) {
 	return mix(start, end, fract(t));
 }
 
-// Staggered diagonal splits with shorter forks, beside the original texture variant.
-float split_crack_mask(vec2 p, float aa) {
-	vec2 q = vec2(dot(p, vec2(0.82, 0.57)), dot(p, vec2(-0.57, 0.82)));
+// Width drops linearly toward a pointed tip; smoothing is limited to pixel coverage.
+float crack_taper(float along, float shoulder, float tip) {
+	return clamp((tip - along) / max(0.001, tip - shoulder), 0.0, 1.0);
+}
+
+float crack_stroke(float distance, float width, float aa) {
+	return (1.0 - smoothstep(width, width + aa, distance)) * min(1.0, width / aa);
+}
+
+// Two staggered, angular hairline patterns for fractured cells.
+float split_crack_mask(vec2 p, float aa, bool alternate) {
+	vec2 axis = alternate ? vec2(0.82, 0.57) : vec2(0.44, -0.90);
+	vec2 q = vec2(dot(p, axis), dot(p, vec2(-axis.y, axis.x)));
 	q *= vec2(2.6, 5.0);
 	q.x += floor(q.y) * 0.41;
 	vec2 tile = floor(q);
@@ -146,15 +155,11 @@ float split_crack_mask(vec2 p, float aa) {
 	float bend = 0.16 * angular_offset(local.x * 5.0 + 0.5, seed * 12.0);
 	float slope = crack_choice(vec3(tile, 1.0), 0.59) - 0.5;
 	float across = local.y - 0.52 * (seed - 0.5) - local.x * slope * 0.52 - bend;
-	float trunk = (1.0 - smoothstep(0.009, 0.009 + aa, abs(across)))
-		* (1.0 - smoothstep(0.24 + seed * 0.13, 0.46, along));
-	float fork = (1.0 - smoothstep(0.006, 0.006 + aa, abs(across - local.x * 0.72)))
-		* smoothstep(-0.02, 0.04, local.x) * (1.0 - smoothstep(0.15, 0.32, local.x));
+	float trunk = crack_stroke(abs(across), 0.009 * crack_taper(along, 0.22, 0.46), aa);
+	float fork_width = 0.006 * crack_taper(local.x, 0.10, 0.32);
+	float fork = crack_stroke(abs(across - local.x * 0.72), fork_width, aa)
+		* step(0.0, local.x);
 	return max(trunk * mix(0.30, 0.96, seed), fork * mix(0.24, 0.74, seed));
-}
-
-float crack_stroke(float distance, float width, float aa) {
-	return (1.0 - smoothstep(width, width + aa, distance)) * min(1.0, width / aa);
 }
 
 // Angular sectors form outward cracks with cross-links. A dense impact also chips at the center.
@@ -182,8 +187,8 @@ float impact_web(vec2 offset, float loss, float seed, float aa, int pattern) {
 	if (dense) {
 		width *= mix(0.32, 0.85, fract(spoke * 0.618));
 	}
-	float radial = (1.0 - smoothstep(width, width + aa, spoke_distance))
-		* (1.0 - smoothstep(reach * 0.82, reach + aa, radius)) * growth;
+	float radial = crack_stroke(spoke_distance,
+		width * crack_taper(radius, reach * 0.72, reach), aa) * growth;
 
 	float links = 0.0;
 	for (int ring = 0; ring < 3; ring++) {
@@ -209,12 +214,14 @@ float impact_web(vec2 offset, float loss, float seed, float aa, int pattern) {
 	if (dense) {
 		float growth_at_center = smoothstep(0.61, 0.98, loss);
 		float rim_sector = mod(angle, TAU) * (19.0 / TAU);
-		float rim_a = angular_offset(floor(rim_sector), phase);
-		float rim_b = angular_offset(mod(floor(rim_sector) + 1.0, 19.0), phase);
-		float rim = 0.075 + 0.055 * mix(rim_a, rim_b, fract(rim_sector));
-		center = growth_at_center * (1.0 - smoothstep(rim - 0.015, rim + aa, radius));
+		float rim_a = 0.072 + 0.09 * angular_offset(floor(rim_sector), phase);
+		float rim_b = 0.072 + 0.09 * angular_offset(mod(floor(rim_sector) + 1.0, 19.0), phase);
+		float arc = fract(rim_sector) * (TAU / 19.0);
+		float rim = rim_a * rim_b * sin(TAU / 19.0)
+			/ (rim_b * sin(TAU / 19.0 - arc) + rim_a * sin(arc));
+		center = growth_at_center * (1.0 - smoothstep(rim, rim + aa, radius));
 	}
-	return max(max(radial * min(1.0, width / aa), links), center);
+	return max(max(radial, links), center);
 }
 
 // A long split with short, tapering branches that open from its edges.
@@ -224,7 +231,7 @@ float branching_impact(vec2 point, float loss, float aa) {
 	float bend = 0.23 * (angular_offset(along * 6.0, 3.4) - angular_offset(0.0, 3.4));
 	float across = point.y - bend;
 	float reach = growth * (along > 0.0 ? 1.19 : 0.84);
-	float taper = 1.0 - smoothstep(reach * 0.35, reach + aa, abs(along));
+	float taper = crack_taper(abs(along), reach * 0.35, reach);
 	float width = mix(0.006, 0.040, loss) * taper
 		* (0.76 + 0.44 * angular_offset(along * 12.0, 6.2));
 	float mask = crack_stroke(abs(across), width, aa) * growth;
@@ -237,10 +244,9 @@ float branching_impact(vec2 point, float loss, float aa) {
 			* smoothstep(0.31 + i * 0.074, 0.66 + i * 0.067, loss);
 		float branch_x = root + outwards * (fract(i * 0.618 + 0.31) - 0.5) * 1.8
 			+ 0.12 * (angular_offset(outwards * 9.0, i) - angular_offset(0.0, i));
-		float branch_taper = smoothstep(-0.01, 0.04, outwards)
-			* (1.0 - smoothstep(length_limit * 0.55, length_limit + aa, outwards));
+		float branch_taper = crack_taper(outwards, length_limit * 0.4, length_limit);
 		mask = max(mask, crack_stroke(abs(along - branch_x), 0.02 * branch_taper, aa)
-			* branch_taper * growth);
+			* step(-0.01, outwards) * step(0.001, length_limit) * growth);
 	}
 	return mask;
 }
@@ -281,7 +287,8 @@ float plate_impact(vec2 point, float loss, float aa) {
 		}
 	}
 	float edge = (second - closest) / (6.6 * max(0.25, length(first_site - second_site)));
-	float taper = 1.0 - smoothstep(growth * 0.45, growth * 1.24 + aa, length(point));
+	float extent = max(abs(point.x), 0.52 * abs(point.x) + 0.82 * abs(point.y));
+	float taper = crack_taper(extent, growth * 0.45, growth * 1.15);
 	float seam_width = mix(0.006, 0.038, loss) * taper
 		* mix(0.33, 1.0, crack_choice(vec3(floor(first_site) + floor(second_site), 4.0), 0.25));
 	return crack_stroke(edge, seam_width, aa) * growth;
@@ -380,8 +387,8 @@ void fragment() {
 		vec3 pattern_origin = impact.w > 0.0 ? impact.xyz : v_piece_origin;
 		bool alternate_split = crack_choice(pattern_origin, 0.17) < 0.5;
 		vec2 crack_uv = p / crack_scale;
-		float c = alternate_split
-			? split_crack_mask(crack_uv, max(0.002, crack_aa * 3.0 / crack_scale))
+		float c = (cell_damage > 0.0 || alternate_split)
+			? split_crack_mask(crack_uv, max(0.002, crack_aa * 3.0 / crack_scale), alternate_split)
 			: texture(crack_map, crack_uv).r;
 		float vis = smoothstep(1.0 - damage, 1.0 - damage + 0.12, c);
 		if (cell_damage > 0.0) {
@@ -411,9 +418,11 @@ void fragment() {
 				}
 			}
 		}
-		float darkening = max(damage * 0.15, cell_damage * 0.34);
-		col = mix(col * (1.0 - darkening), crack_color.rgb, vis);
-		orm.r *= 1.0 - vis * 0.6;
+		// Recesses retain the surface color and soften reflections where the finish breaks.
+		float darkening = max(damage * 0.15, cell_damage * 0.22);
+		col *= (1.0 - darkening) * (1.0 - vis * 0.46);
+		orm.r *= 1.0 - vis * 0.20;
+		orm.g = mix(orm.g, max(orm.g, 0.88), vis * 0.5);
 		orm.g = mix(orm.g, 1.0, vis);
 	}
 
