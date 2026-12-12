@@ -251,7 +251,7 @@ func test_attack_radius_nodes() -> void:
 	for id in ["load_path_strike", "fusion_impact_field", "plasma_shock_shell"]:
 		s.add_modifiers(SkillTreeDB.get_node_def(id)["mods"])
 	s.recompute()
-	assert_almost_eq(s.get_value("attack_radius"), 0.425, 0.0001, "공격 반경 가산 후 최종 배율 적용")
+	assert_almost_eq(s.get_value("attack_radius"), 0.2125, 0.0001, "공격 반경 가산 후 최종 배율 적용")
 
 
 func test_execute_chain_level_8_to_10() -> void:
@@ -343,7 +343,8 @@ func test_attack_range_nodes() -> void:
 	for id in ["telescopic_arm", "lunge_predictor", "field_extended_head"]:
 		s.add_modifiers(SkillTreeDB.get_node_def(id)["mods"])
 	s.recompute()
-	assert_almost_eq(s.get_value("attack_range") - Balance.BASE_STATS["attack_range"], 2.5, 0.0001,
+	var base_range := Balance.BASE_STATS["attack_range"] * float(Balance.STAT_SCALE["attack_range"])
+	assert_almost_eq(s.get_value("attack_range") - base_range, 1.25, 0.0001,
 		"사거리 +0.5 / +1 / +1")
 
 

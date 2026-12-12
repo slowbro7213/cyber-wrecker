@@ -12,7 +12,8 @@ func before_all() -> void:
 func test_pieces_per_hit_table_matches_current_plan() -> void:
 	var host := Node3D.new()
 	add_child(host)
-	var radii := [Balance.BASE_STATS["attack_radius"], 1.0]
+	var base_radius := Balance.BASE_STATS["attack_radius"] * float(Balance.STAT_SCALE["attack_radius"])
+	var radii := [base_radius, 1.0]
 	var rows: Array = await HitCalibrator.measure(host, radii, 200)
 	for r in rows:
 		var expected := ProgressionSim.pieces_per_hit(r[0])

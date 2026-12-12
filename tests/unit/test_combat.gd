@@ -234,7 +234,7 @@ func test_drone_status_lines() -> void:
 func test_shockwave_defaults_and_roll() -> void:
 	var s := _stats_with_damage(20)
 	assert_false(Combat.roll_shockwave(s, _rng), "스킬 없으면 충격파 없음 (확률 0)")
-	assert_almost_eq(Combat.shockwave_radius(s), 2.0, 0.0001, "최종 공격 반경 0.2m × 10")
+	assert_almost_eq(Combat.shockwave_radius(s), 1.0, 0.0001, "최종 공격 반경 0.1m × 10")
 	assert_eq(Combat.shockwave_damage(s), 1, "피해량 20 × 5% = 1")
 	s.add_modifiers({"add": {"damage": 20, "shockwave_chance": 0.15}})
 	s.recompute()
@@ -253,7 +253,7 @@ func test_shockwave_status_lines() -> void:
 ".join(StatusPopup.shockwave_status_lines(s))
 	assert_string_contains(text, "[충격파]")
 	assert_string_contains(text, SkillTreeDB.skill_name("shockwave"), "미습득 안내 (충격파 스킬 이름)")
-	assert_string_contains(text, "반지름 2.0m")
+	assert_string_contains(text, "반지름 1.0m")
 
 
 func test_pierce_ratio_and_amount() -> void:

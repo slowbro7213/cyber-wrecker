@@ -4,7 +4,7 @@ extends RefCounted
 ## 실제 Building(현재 평면)을 만들고, 현재 층의 벽/천장 표면 위 무작위 조준점에서
 ## AttackController.query_cell_hits로 세대 안 시점에서 드러난 셀 수를 센다.
 
-const DEFAULT_RADII := [0.3, 0.4, 0.5, 0.75, 1.0, 1.5]
+const DEFAULT_RADII := [0.1, 0.15, 0.2, 0.3, 0.5, 0.75, 1.0, 1.5]
 ## 충격파 반지름(공격 반경 × 배율) 후보 → ProgressionSim.SHOCKWAVE_PIECES
 const SHOCKWAVE_RADII := [2.0, 4.0, 6.0, 8.0, 12.0, 16.0, 24.0]
 

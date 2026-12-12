@@ -113,7 +113,11 @@ static func material_label(material: String) -> String:
 
 
 ## 하한 적용 후 플레이어 공격 스탯에 곱하는 배율. 사거리와 자동화 스탯은 별도다.
-const STAT_SCALE := {"attack_radius": 0.5, "attack_speed": 1.0 / 1.5}
+const STAT_SCALE := {
+	"attack_radius": 0.25,
+	"attack_range": 0.5,
+	"attack_speed": 1.0 / 1.5,
+}
 
 ## 스탯 하한 (디버프 누적으로 0/음수가 되는 것 방지)
 const STAT_MIN := {
