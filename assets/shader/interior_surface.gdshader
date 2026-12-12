@@ -126,6 +126,14 @@ float crack_choice(vec3 point, float salt) {
 	return fract((p.x + p.y) * p.z);
 }
 
+// Interpolate straight segments between uneven fracture points.
+float angular_offset(float t, float phase) {
+	float segment = floor(t);
+	float start = fract((segment + phase) * 0.618034) - 0.5;
+	float end = fract((segment + phase + 1.0) * 0.618034) - 0.5;
+	return mix(start, end, fract(t));
+}
+
 // Staggered diagonal splits with shorter forks, beside the original texture variant.
 float split_crack_mask(vec2 p, float aa) {
 	vec2 q = vec2(dot(p, vec2(0.82, 0.57)), dot(p, vec2(-0.57, 0.82)));
@@ -135,8 +143,7 @@ float split_crack_mask(vec2 p, float aa) {
 	vec2 local = fract(q) - 0.5;
 	float seed = crack_choice(vec3(tile, 1.0), 0.31);
 	float along = abs(local.x);
-	float bend = 0.033 * sin(local.x * 24.0 + seed * TAU)
-		+ 0.018 * sin(local.x * 61.0);
+	float bend = 0.16 * angular_offset(local.x * 5.0 + 0.5, seed * 12.0);
 	float slope = crack_choice(vec3(tile, 1.0), 0.59) - 0.5;
 	float across = local.y - 0.52 * (seed - 0.5) - local.x * slope * 0.52 - bend;
 	float trunk = (1.0 - smoothstep(0.009, 0.009 + aa, abs(across)))
@@ -160,7 +167,8 @@ float impact_web(vec2 offset, float loss, float seed, float aa, int pattern) {
 	}
 	float radius = length(offset);
 	float angle = atan(offset.y, offset.x + 0.000001) + seed;
-	float warp = 0.018 * sin(radius * 37.0) + 0.011 * sin(radius * 91.0 + seed);
+	float phase = seed * 2.0;
+	float warp = 0.09 * (angular_offset(radius * 8.0, phase) - angular_offset(0.0, phase));
 	float spoke_count = dense ? 17.0 : (alternate ? 7.0 : 9.0);
 	float spacing = TAU / spoke_count;
 	float uneven = alternate ? 0.28 * sin(angle * 3.0 + seed) : 0.0;
@@ -183,17 +191,14 @@ float impact_web(vec2 offset, float loss, float seed, float aa, int pattern) {
 		float sector = mod(floor(sectors), spoke_count);
 		float arc = fract(sectors);
 		float link_growth = smoothstep(0.39 + i * 0.15, 0.62 + i * 0.15, loss);
-		float link_radius = 0.15 + i * 0.20
-			+ (0.027 + i * 0.008) * sin(angle * 3.0 + i * 1.7)
-			- (0.025 + i * 0.008) * (1.0 - abs(arc * 2.0 - 1.0))
-			+ 0.009 * sin(angle * 17.0 - i);
-		if (alternate) {
-			link_radius += 0.044 * sin(angle * 2.0 + i * 2.1)
-				+ 0.023 * sin(angle * 5.0 - i);
-		}
-		if (dense) {
-			link_radius *= 0.7 + 0.11 * sin(angle * 4.0 + i);
-		}
+		float ring_radius = (0.15 + i * 0.20) * (dense ? 0.7 : 1.0);
+		float variation = alternate ? 0.68 : 0.40;
+		float next_sector = mod(sector + 1.0, spoke_count);
+		float a = ring_radius * (1.0 + variation * angular_offset(sector, i + phase));
+		float b = ring_radius * (1.0 + variation * angular_offset(next_sector, i + phase));
+		// Intersect the ray with the straight chord between adjoining spokes.
+		float link_radius = a * b * sin(spacing)
+			/ (b * sin((1.0 - arc) * spacing) + a * sin(arc * spacing));
 		float link_width = width * 0.66;
 		float link = 1.0 - smoothstep(link_width, link_width + aa, abs(radius - link_radius));
 		float reveal = smoothstep(0.0, 0.18,
@@ -203,7 +208,10 @@ float impact_web(vec2 offset, float loss, float seed, float aa, int pattern) {
 	float center = 0.0;
 	if (dense) {
 		float growth_at_center = smoothstep(0.61, 0.98, loss);
-		float rim = 0.08 + 0.022 * sin(angle * 11.0) + 0.014 * cos(angle * 19.0);
+		float rim_sector = mod(angle, TAU) * (19.0 / TAU);
+		float rim_a = angular_offset(floor(rim_sector), phase);
+		float rim_b = angular_offset(mod(floor(rim_sector) + 1.0, 19.0), phase);
+		float rim = 0.075 + 0.055 * mix(rim_a, rim_b, fract(rim_sector));
 		center = growth_at_center * (1.0 - smoothstep(rim - 0.015, rim + aa, radius));
 	}
 	return max(max(radial * min(1.0, width / aa), links), center);
@@ -213,13 +221,12 @@ float impact_web(vec2 offset, float loss, float seed, float aa, int pattern) {
 float branching_impact(vec2 point, float loss, float aa) {
 	float growth = smoothstep(0.23, 0.93, loss);
 	float along = point.x;
-	float bend = 0.038 * sin(along * 17.0)
-		+ 0.023 * (abs(fract(along * 9.0 + 0.5) * 2.0 - 1.0) - 1.0);
+	float bend = 0.23 * (angular_offset(along * 6.0, 3.4) - angular_offset(0.0, 3.4));
 	float across = point.y - bend;
 	float reach = growth * (along > 0.0 ? 1.19 : 0.84);
 	float taper = 1.0 - smoothstep(reach * 0.35, reach + aa, abs(along));
 	float width = mix(0.006, 0.040, loss) * taper
-		* (0.66 + 0.34 * sin(along * 34.0 + 0.8));
+		* (0.76 + 0.44 * angular_offset(along * 12.0, 6.2));
 	float mask = crack_stroke(abs(across), width, aa) * growth;
 	for (int branch = 0; branch < 5; branch++) {
 		float i = float(branch);
@@ -229,7 +236,7 @@ float branching_impact(vec2 point, float loss, float aa) {
 		float length_limit = (0.30 + 0.21 * fract(i * 0.618))
 			* smoothstep(0.31 + i * 0.074, 0.66 + i * 0.067, loss);
 		float branch_x = root + outwards * (fract(i * 0.618 + 0.31) - 0.5) * 1.8
-			+ 0.018 * sin(outwards * 47.0) + 0.025 * sin(outwards * 19.0);
+			+ 0.12 * (angular_offset(outwards * 9.0, i) - angular_offset(0.0, i));
 		float branch_taper = smoothstep(-0.01, 0.04, outwards)
 			* (1.0 - smoothstep(length_limit * 0.55, length_limit + aa, outwards));
 		mask = max(mask, crack_stroke(abs(along - branch_x), 0.02 * branch_taper, aa)
@@ -244,8 +251,9 @@ float plate_impact(vec2 point, float loss, float aa) {
 	if (length(point) > growth * 1.24 + aa) {
 		return 0.0;
 	}
-	vec2 p = point * 3.3 + vec2(0.0, 0.5)
-		+ 0.060 * sin(point.yx * vec2(40.0, 31.0));
+	vec2 kink = vec2(angular_offset(point.y * 9.0, 0.1) - angular_offset(0.0, 0.1),
+		angular_offset(point.x * 9.0, 1.4) - angular_offset(0.0, 1.4));
+	vec2 p = point * 3.3 + vec2(0.0, 0.5) + 0.11 * kink;
 	vec2 tile = floor(p);
 	float closest = 100.0;
 	float second = 100.0;
