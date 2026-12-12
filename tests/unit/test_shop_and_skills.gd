@@ -36,6 +36,27 @@ func test_massive_breaker_is_resource_side_weapon() -> void:
 	assert_true((mb["harvest"] as Array).has("rebar"), "철근 채취")
 
 
+func test_equipped_weapons_have_smaller_radius_and_longer_swing_cycle() -> void:
+	GameState.skills.assign(["actuator_stability", "fabrication"])
+	GameState.add_resource(Res.AGGREGATE, 10000)
+	GameState.add_resource(Res.REBAR, 100)
+	var original_speeds := {
+		"sledgehammer": 1.2, "morningstar": 1.1, "warhammer": 1.4,
+		"hammer_drill": 1.4, "massive_breaker": 1.05,
+	}
+	var radii := {
+		"sledgehammer": 0.2, "morningstar": 0.2, "warhammer": 0.3,
+		"hammer_drill": 0.3, "massive_breaker": 0.3,
+	}
+	for id: String in WeaponDB.ORDER:
+		if id != WeaponDB.DEFAULT_WEAPON:
+			assert_true(GameState.craft_weapon(id), id)
+		assert_eq(GameState.equipped_weapon, id)
+		assert_almost_eq(Combat.attack_radius(GameState.stats, false), float(radii[id]), 0.0001, id)
+		var cycle := Balance.swing_cycle(GameState.stat("attack_speed"))
+		assert_almost_eq(cycle, 1.5 / float(original_speeds[id]), 0.0001, id)
+
+
 func test_weapon_crafting() -> void:
 	GameState.skills.assign(["actuator_stability", "fabrication"])
 	GameState.recalc_stats()

@@ -1,6 +1,6 @@
 class_name StatBlock
 extends RefCounted
-## 스탯 계산기. 최종값 = (base + Σadd) * (1 + Σmul), 이후 Balance.STAT_MIN 하한 적용.
+## 스탯 계산기. (base + Σadd) * (1 + Σmul)에 하한을 적용한 뒤 최종 배율을 곱한다.
 ## 모디파이어 형식: {"add": {"damage": 4}, "mul": {"attack_speed": 0.1}}
 
 var _base: Dictionary
@@ -38,7 +38,7 @@ func recompute() -> void:
 		var v: float = (float(_base[k]) + float(_add.get(k, 0.0))) * (1.0 + float(_mul.get(k, 0.0)))
 		if Balance.STAT_MIN.has(k):
 			v = maxf(v, Balance.STAT_MIN[k])
-		values[k] = v
+		values[k] = v * float(Balance.STAT_SCALE.get(k, 1.0))
 
 
 func get_value(key: String) -> float:

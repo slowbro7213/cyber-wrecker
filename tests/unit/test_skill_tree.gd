@@ -212,7 +212,7 @@ func test_attack_speed_and_move_speed_nodes() -> void:
 			assert_eq(got, want, "%s 선행" % id)
 			s.add_modifiers(SkillTreeDB.get_node_def(id)["mods"])
 	s.recompute()
-	assert_almost_eq(s.get_value("attack_speed") - Balance.BASE_STATS["attack_speed"], 0.55, 0.0001, "공속 +0.1/+0.2/+0.25")
+	assert_almost_eq(s.get_value("attack_speed"), 1.75 / 1.5, 0.0001, "공속 가산 후 최종 배율 적용")
 	assert_almost_eq(s.get_value("move_speed"), speed0 * 1.4, 0.0001, "이동 속도 +10/+15/+15%")
 
 
@@ -251,8 +251,7 @@ func test_attack_radius_nodes() -> void:
 	for id in ["load_path_strike", "fusion_impact_field", "plasma_shock_shell"]:
 		s.add_modifiers(SkillTreeDB.get_node_def(id)["mods"])
 	s.recompute()
-	assert_almost_eq(s.get_value("attack_radius") - Balance.BASE_STATS["attack_radius"], 0.45, 0.0001,
-		"공격 반경 +0.1 / +0.15 / +0.2")
+	assert_almost_eq(s.get_value("attack_radius"), 0.425, 0.0001, "공격 반경 가산 후 최종 배율 적용")
 
 
 func test_execute_chain_level_8_to_10() -> void:
