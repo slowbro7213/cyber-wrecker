@@ -6,6 +6,8 @@ const MOTION := preload("res://assets/shader/concrete_grit.gdshader")
 const MAX_GRAINS_PER_CELL := 96
 const CRITICAL_GRAIN_BONUS := 24
 const GRAINS_PER_TICK := 192
+const MIN_GRAINS_PER_SPILL := 4
+const MAX_SPILLS_PER_TICK := floori(float(GRAINS_PER_TICK) / MIN_GRAINS_PER_SPILL)
 const CAPACITY := 768
 const MIN_GRAIN_SIZE := 0.006
 const MAX_GRAIN_SIZE := 0.019
@@ -22,13 +24,21 @@ const SECOND_POUR_DELAY := 0.20
 
 var _colors := DebrisSurfaceColor.new()
 var _rng := RandomNumberGenerator.new()
-var _last_tick := -1
-var _emitted := 0
+class Spill:
+	var point: Vector3
+	var normal: Vector3
+	var ground_y: float
+	var material: Material
+	var fallback: Color
+	var count: int
+
+var _pending: Array[Spill] = []
 
 
 ## Configure the small opaque mesh shared by all grains.
 func setup(bounds: AABB) -> void:
 	process_mode = Node.PROCESS_MODE_PAUSABLE
+	set_physics_process(false)
 	emitting = false
 	amount = CAPACITY
 	lifetime = 1.4
@@ -51,6 +61,8 @@ func setup(bounds: AABB) -> void:
 
 ## Move the culling box with the working floor and clear grains from the previous floor.
 func begin_floor(bounds: AABB) -> void:
+	_pending.clear()
+	set_physics_process(false)
 	visibility_aabb = bounds.grow(1.0)
 	restart()
 	emitting = false
@@ -64,21 +76,63 @@ static func grains_for_damage(hp_lost: int, crit := false) -> int:
 	return count + (CRITICAL_GRAIN_BONUS if crit else 0)
 
 
-## Emit downwards from a damaged concrete cell, coloring grains from the hit face.
+## Queue a spill so simultaneous damage can share the available grains.
 func spill(point: Vector3, normal: Vector3, ground_y: float, material: Material,
 		fallback: Color, hp_lost: int, crit: bool) -> void:
-	if DisplayServer.get_name() == "headless":
+	if hp_lost <= 0 or DisplayServer.get_name() == "headless":
 		return
-	var tick := Engine.get_physics_frames()
-	if tick != _last_tick:
-		_last_tick = tick
-		_emitted = 0
-	var count := mini(grains_for_damage(hp_lost, crit), GRAINS_PER_TICK - _emitted)
-	if count == 0:
-		return
-	_emitted += count
+	var request := Spill.new()
+	request.point = point
+	request.normal = normal
+	request.ground_y = ground_y
+	request.material = material
+	request.fallback = fallback
+	request.count = grains_for_damage(hp_lost, crit)
+	_pending.append(request)
+	set_physics_process(true)
 
-	var color := _colors.sample(material, point, normal, fallback)
+
+## Share the grain budget among requests from grains_for_damage() for positive damage.
+## A shorter result leaves the remaining requests for the next physics tick.
+static func batch_counts(requested: Array[int]) -> Array[int]:
+	var size := _batch_size(requested.size())
+	var counts: Array[int] = []
+	var extra_requested := 0
+	for i in size:
+		extra_requested += requested[i] - MIN_GRAINS_PER_SPILL
+	var extra_budget := GRAINS_PER_TICK - size * MIN_GRAINS_PER_SPILL
+	for i in size:
+		var extra := requested[i] - MIN_GRAINS_PER_SPILL
+		var granted := extra
+		if extra_requested > extra_budget:
+			granted = floori(float(extra) * extra_budget / extra_requested)
+		counts.append(MIN_GRAINS_PER_SPILL + granted)
+		extra_budget -= granted
+		extra_requested -= extra
+	return counts
+
+
+static func _batch_size(pending_count: int) -> int:
+	var ticks := maxi(1, ceili(float(pending_count) / MAX_SPILLS_PER_TICK))
+	return ceili(float(pending_count) / ticks)
+
+
+func _physics_process(_delta: float) -> void:
+	var requested: Array[int] = []
+	for i in _batch_size(_pending.size()):
+		requested.append(_pending[i].count)
+	var counts := batch_counts(requested)
+	for i in counts.size():
+		_emit_spill(_pending[i], counts[i])
+	_pending = _pending.slice(counts.size())
+	set_physics_process(not _pending.is_empty())
+
+
+func _emit_spill(request: Spill, count: int) -> void:
+	var point := request.point
+	var normal := request.normal
+	var ground_y := request.ground_y
+	var color := _colors.sample(request.material, point, normal, request.fallback)
 	var pattern_index := _rng.randi_range(0, PATTERNS.size() - 1)
 	var pattern := PATTERNS[pattern_index]
 	var tangent := Vector3.UP.cross(normal).normalized() if absf(normal.y) < 0.5 else Vector3.RIGHT

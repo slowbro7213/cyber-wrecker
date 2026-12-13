@@ -102,6 +102,25 @@ func test_wall_reports_actual_damage_before_and_on_break() -> void:
 	assert_gt(ConcreteGrit.grains_for_damage(1, true), ConcreteGrit.grains_for_damage(7))
 
 
+func test_grit_budget_reaches_all_cells_across_ticks() -> void:
+	assert_eq(ConcreteGrit.batch_counts([18, 42]), [18, 42])
+	var same_tick := ConcreteGrit.batch_counts([120, 120, 42, 18])
+	assert_gt(same_tick[0], same_tick[2])
+	assert_gt(same_tick[2], same_tick[3])
+	assert_gte(same_tick[3], ConcreteGrit.MIN_GRAINS_PER_SPILL)
+	var requested: Array[int] = []
+	requested.resize(55)
+	requested.fill(42)
+	var first := ConcreteGrit.batch_counts(requested)
+	var next := ConcreteGrit.batch_counts(requested.slice(first.size()))
+	assert_eq(first.size() + next.size(), 55)
+	assert_eq(first.size(), 28)
+	assert_gte(first.min(), ConcreteGrit.MIN_GRAINS_PER_SPILL)
+	assert_lte(int(next.max()) - int(first.min()), 2)
+	assert_lte(int(next.max()) - int(next.min()), 1)
+	assert_gt(next.min(), ConcreteGrit.MIN_GRAINS_PER_SPILL)
+
+
 func test_crack_centers_survive_repeat_hits_and_save_round_trip() -> void:
 	var piece := _make_piece("wall", Vector3.BACK)
 	var first := Vector3(-0.25, 0.125, 0.05)
