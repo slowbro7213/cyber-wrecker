@@ -77,6 +77,26 @@ func test_wall_cell_hp_and_saved_hole() -> void:
 	assert_false(space.intersect_ray(ray).is_empty(), "남은 셀은 계속 충돌")
 
 
+func test_wall_reports_actual_damage_before_and_on_break() -> void:
+	var piece := _make_piece("wall_grit", Vector3.BACK)
+	var hit := Vector3(0.2, 0.2, 0.05)
+	watch_signals(piece)
+	piece.take_hit(7, false, hit, true, false, false, {}, 0)
+	var first: Array = get_signal_parameters(piece, "cell_damaged")
+	assert_eq(first[1], hit)
+	assert_eq(first[2], Vector3.BACK)
+	assert_eq(first[3], 7)
+	assert_signal_not_emitted(piece, "cell_broken")
+	piece.take_hit(19, false, hit, true, false, false, {}, 0)
+	var last: Array = get_signal_parameters(piece, "cell_damaged")
+	assert_eq(last[3], 13)
+	assert_signal_emit_count(piece, "cell_damaged", 2)
+	assert_signal_emit_count(piece, "cell_broken", 1)
+	assert_eq(ConcreteGrit.grains_for_damage(0), 0)
+	assert_lt(ConcreteGrit.grains_for_damage(7), ConcreteGrit.grains_for_damage(13))
+	assert_eq(ConcreteGrit.grains_for_damage(999), ConcreteGrit.MAX_GRAINS_PER_CELL)
+
+
 func test_crack_centers_survive_repeat_hits_and_save_round_trip() -> void:
 	var piece := _make_piece("wall", Vector3.BACK)
 	var first := Vector3(-0.25, 0.125, 0.05)

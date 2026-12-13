@@ -1,0 +1,95 @@
+class_name ConcreteGrit
+extends GPUParticles3D
+## Short-lived concrete grains that share one emitter for the working floor.
+
+const MOTION := preload("res://assets/shader/concrete_grit.gdshader")
+const MAX_GRAINS_PER_CELL := 64
+const GRAINS_PER_TICK := 144
+const CAPACITY := 768
+const EMIT_FLAGS := (EMIT_FLAG_POSITION | EMIT_FLAG_ROTATION_SCALE | EMIT_FLAG_VELOCITY
+	| EMIT_FLAG_COLOR | EMIT_FLAG_CUSTOM)
+## Start radius in meters, lateral speed in meters/s, and delay span in seconds.
+const PATTERNS: Array[Vector3] = [
+	Vector3(0.030, 0.08, 0.23),  # Narrow stream.
+	Vector3(0.070, 0.65, 0.10),  # Wide fan.
+	Vector3(0.055, 0.24, 0.07),  # Two successive pours.
+]
+const TWO_POUR_PATTERN := 2
+const SECOND_POUR_DELAY := 0.20
+
+var _colors := DebrisSurfaceColor.new()
+var _rng := RandomNumberGenerator.new()
+var _last_tick := -1
+var _emitted := 0
+
+
+## Configure the small opaque mesh shared by all grains.
+func setup(bounds: AABB) -> void:
+	process_mode = Node.PROCESS_MODE_PAUSABLE
+	emitting = false
+	amount = CAPACITY
+	lifetime = 1.4
+	local_coords = false
+	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	visibility_aabb = bounds.grow(1.0)
+	var motion := ShaderMaterial.new()
+	motion.shader = MOTION
+	process_material = motion
+
+	var material := StandardMaterial3D.new()
+	material.vertex_color_use_as_albedo = true
+	material.vertex_color_is_srgb = true
+	material.roughness = 1.0
+	var grain := PrismMesh.new()
+	grain.material = material
+	grain.size = Vector3(0.88, 0.70, 1.0)
+	draw_pass_1 = grain
+
+
+## Move the culling box with the working floor and clear grains from the previous floor.
+func begin_floor(bounds: AABB) -> void:
+	visibility_aabb = bounds.grow(1.0)
+	restart()
+	emitting = false
+
+
+## Scale the requested grain count by the actual HP removed from a cell.
+static func grains_for_damage(hp_lost: int) -> int:
+	return mini(4 + 2 * hp_lost, MAX_GRAINS_PER_CELL) if hp_lost > 0 else 0
+
+
+## Emit downwards from a damaged concrete cell, coloring grains from the hit face.
+func spill(point: Vector3, normal: Vector3, ground_y: float, material: Material,
+		fallback: Color, hp_lost: int) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var tick := Engine.get_physics_frames()
+	if tick != _last_tick:
+		_last_tick = tick
+		_emitted = 0
+	var count := mini(grains_for_damage(hp_lost), GRAINS_PER_TICK - _emitted)
+	if count == 0:
+		return
+	_emitted += count
+
+	var color := _colors.sample(material, point, normal, fallback)
+	var pattern_index := _rng.randi_range(0, PATTERNS.size() - 1)
+	var pattern := PATTERNS[pattern_index]
+	var tangent := Vector3.UP.cross(normal).normalized() if absf(normal.y) < 0.5 else Vector3.RIGHT
+	var bitangent := normal.cross(tangent)
+	for i in count:
+		var side := _rng.randf_range(-1.0, 1.0)
+		var spread := tangent * side + bitangent * _rng.randf_range(-0.45, 0.45)
+		var origin := point + spread * pattern.x + normal * _rng.randf_range(0.025, 0.065)
+		origin.y = maxf(ground_y + 0.024, origin.y)
+		var velocity := Vector3(spread.x * pattern.y, _rng.randf_range(-0.68, -0.08),
+			spread.z * pattern.y)
+		velocity += normal * _rng.randf_range(0.08, 0.28)
+		var tint := color * _rng.randf_range(0.72, 1.12)
+		tint.a = 1.0
+		var delay := _rng.randf_range(0.0, pattern.z)
+		if pattern_index == TWO_POUR_PATTERN and i % 2 == 1:
+			delay += SECOND_POUR_DELAY
+		var custom := Color(-delay, ground_y, _rng.randf_range(0.0025, 0.010), 0.0)
+		var rotation := Basis.from_euler(Vector3(_rng.randf() * TAU, _rng.randf() * TAU, 0.0))
+		emit_particle(Transform3D(rotation, origin), velocity, tint, custom, EMIT_FLAGS)

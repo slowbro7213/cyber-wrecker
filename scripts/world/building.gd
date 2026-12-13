@@ -60,6 +60,7 @@ var _collapsing := false
 var _shell: StaticBody3D
 var _facade: FacadeShell
 var _floor_debris: FloorDebris
+var _concrete_grit: ConcreteGrit
 var _shell_floor := -1          # 외피가 덮는 꼭대기 = 이 층 바닥면 (다 만들어진 가장 낮은 조각 층)
 var _ceiling_layout: Array = []
 var _wall_layout: Array = []
@@ -101,6 +102,9 @@ func build() -> void:
 		footprint.append_array(BuildingPlanDB.unit_footprint(unit))
 	_floor_debris.setup(footprint)
 	add_child(_floor_debris)
+	_concrete_grit = ConcreteGrit.new()
+	_concrete_grit.setup(_grit_bounds(GameState.current_floor))
+	add_child(_concrete_grit)
 	_stream_floors(true)
 	_restored_seams.clear()
 
@@ -518,6 +522,7 @@ func _add_piece(f: int, entry: Dictionary, pos: Vector3, box_size: Vector3, axis
 	if entry.has("cells"):
 		piece.enable_fracture(axis, GameState.saved_fracture(id), int(entry["cells"]))
 		piece.fracture_changed.connect(_on_piece_fracture_changed)
+		piece.cell_damaged.connect(_on_piece_cell_damaged)
 		piece.cell_broken.connect(_on_piece_cell_broken)
 		if f == GameState.current_floor:
 			for bounds: AABB in _restored_seams.get(mat_id, []):
@@ -565,11 +570,24 @@ func _on_piece_fracture_changed(piece: Destructible) -> void:
 		GameState.record_fracture(piece.piece_id, piece.fracture_state())
 
 
+func _on_piece_cell_damaged(piece: Destructible, point: Vector3, normal: Vector3,
+		hp_lost: int, material: Material) -> void:
+	var color: Color = MAT_COLORS[piece.material_id]
+	_concrete_grit.spill(point, normal, global_position.y + floor_surface_y(piece.floor_index),
+		material, color, hp_lost)
+
+
 func _on_piece_cell_broken(piece: Destructible, point: Vector3, shard: MeshInstance3D,
 		fragments: Array[PackedVector3Array], normal: Vector3) -> void:
 	var color: Color = MAT_COLORS[piece.material_id]
 	Fx.debris(_fx_parent(), point, color, 7)
 	_floor_debris.drop(shard, fragments, normal, color, floor_surface_y(piece.floor_index))
+
+
+func _grit_bounds(f: int) -> AABB:
+	var area := BuildingPlanDB.bounds()
+	return AABB(Vector3(area.position.x, floor_surface_y(f), area.position.y),
+		Vector3(area.size.x, Balance.FLOOR_HEIGHT, area.size.y))
 
 
 func _expose_fracture_seams(f: int, mat_id: String, bounds: AABB) -> void:
@@ -645,6 +663,7 @@ func _check_floor_clear(f: int) -> void:
 	if f == 0:
 		# 마지막 층 → 건물 철거 완료
 		_floor_debris.clear()
+		_concrete_grit.begin_floor(_grit_bounds(f))
 		GameState.advance_floor()
 		_stream_floors.call_deferred()
 	else:
@@ -674,6 +693,7 @@ func descend() -> void:
 	_break_core_with_bonus(f)
 	_floor_debris.clear()
 	GameState.advance_floor()
+	_concrete_grit.begin_floor(_grit_bounds(GameState.current_floor))
 	_stream_floors()   # 위층 코어를 걷어내고(코어 set_top_floor) 다음 아래층을 나눠 만든다
 	EventBus.floor_descended.emit(GameState.current_floor)
 
