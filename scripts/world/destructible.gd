@@ -14,7 +14,7 @@ signal stage_broken(piece: Destructible, stage: int)
 signal fracture_changed(piece: Destructible)
 ## A fracture cell lost HP, including the hit that broke it.
 signal cell_damaged(piece: Destructible, point: Vector3, normal: Vector3, hp_lost: int,
-		material: Material)
+		material: Material, crit: bool)
 ## 셀 하나가 떨어졌다. fragments = 착지 후 다시 쪼갤 파편별 삼각형 (shard 로컬 좌표, 합치면 셀 모양)
 signal cell_broken(piece: Destructible, point: Vector3, shard: MeshInstance3D,
 		fragments: Array[PackedVector3Array], normal: Vector3)
@@ -134,7 +134,7 @@ func take_hit(amount: int, crit: bool, hit_point: Vector3, primary: bool, from_d
 		return
 	EventBus.damage_dealt.emit(hit_point if primary or cell >= 0 else global_position, amount, crit, from_drone)
 	if _fracture != null:
-		if _apply_cell_damage(amount, hit_point, drop_bonus, cell, split_at):
+		if _apply_cell_damage(amount, hit_point, drop_bonus, cell, split_at, crit):
 			return
 	elif _apply_damage(amount, drop_bonus):
 		return
@@ -238,8 +238,8 @@ func _build_fracture(local: Vector3, state := {}) -> void:
 	_mesh.hide()
 
 
-func _apply_cell_damage(amount: int, point: Vector3, drop_bonus: Dictionary, cell := -1,
-		split_at := Vector3.INF) -> bool:
+func _apply_cell_damage(amount: int, point: Vector3, drop_bonus: Dictionary, cell: int,
+		split_at: Vector3, crit: bool) -> bool:
 	var local := to_local(point)
 	if _fracture.health.is_empty():
 		_build_fracture(local if split_at == Vector3.INF else to_local(split_at))
@@ -258,7 +258,7 @@ func _apply_cell_damage(amount: int, point: Vector3, drop_bonus: Dictionary, cel
 			face = Vector3.DOWN
 		elif (point - global_position).dot(face) <= 0.0:
 			face = -face
-		cell_damaged.emit(self, point, face, previous_hp - hp, _mesh.material_override)
+		cell_damaged.emit(self, point, face, previous_hp - hp, _mesh.material_override, crit)
 	if hp == 0:
 		var pierced := layers_behind(point)
 		if pierced.is_empty() and absf((point - global_position).dot(_stack_axis)) < 0.0001:
@@ -274,7 +274,7 @@ func _apply_cell_damage(amount: int, point: Vector3, drop_bonus: Dictionary, cel
 		if overflow > 0:
 			for next in pierced:
 				if next._fracture != null and next.has_solid_at(point):
-					next._apply_cell_damage(overflow, point, drop_bonus, -1, split_at)
+					next._apply_cell_damage(overflow, point, drop_bonus, -1, split_at, crit)
 					break
 		if _is_broken:
 			return true

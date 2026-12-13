@@ -86,15 +86,20 @@ func test_wall_reports_actual_damage_before_and_on_break() -> void:
 	assert_eq(first[1], hit)
 	assert_eq(first[2], Vector3.BACK)
 	assert_eq(first[3], 7)
+	assert_eq(first[5], false)
 	assert_signal_not_emitted(piece, "cell_broken")
-	piece.take_hit(19, false, hit, true, false, false, {}, 0)
+	piece.take_hit(19, true, hit, true, false, false, {}, 0)
 	var last: Array = get_signal_parameters(piece, "cell_damaged")
 	assert_eq(last[3], 13)
+	assert_eq(last[5], true)
 	assert_signal_emit_count(piece, "cell_damaged", 2)
 	assert_signal_emit_count(piece, "cell_broken", 1)
 	assert_eq(ConcreteGrit.grains_for_damage(0), 0)
 	assert_lt(ConcreteGrit.grains_for_damage(7), ConcreteGrit.grains_for_damage(13))
 	assert_eq(ConcreteGrit.grains_for_damage(999), ConcreteGrit.MAX_GRAINS_PER_CELL)
+	assert_eq(ConcreteGrit.grains_for_damage(0, true), 0)
+	assert_eq(ConcreteGrit.grains_for_damage(1, true), 42)
+	assert_gt(ConcreteGrit.grains_for_damage(1, true), ConcreteGrit.grains_for_damage(7))
 
 
 func test_crack_centers_survive_repeat_hits_and_save_round_trip() -> void:

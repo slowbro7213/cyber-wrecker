@@ -4,6 +4,7 @@ extends GPUParticles3D
 
 const MOTION := preload("res://assets/shader/concrete_grit.gdshader")
 const MAX_GRAINS_PER_CELL := 96
+const CRITICAL_GRAIN_BONUS := 24
 const GRAINS_PER_TICK := 192
 const CAPACITY := 768
 const MIN_GRAIN_SIZE := 0.006
@@ -56,20 +57,23 @@ func begin_floor(bounds: AABB) -> void:
 
 
 ## Scale the requested grain count by the actual HP removed from a cell.
-static func grains_for_damage(hp_lost: int) -> int:
-	return mini(15 + 3 * hp_lost, MAX_GRAINS_PER_CELL) if hp_lost > 0 else 0
+static func grains_for_damage(hp_lost: int, crit := false) -> int:
+	if hp_lost <= 0:
+		return 0
+	var count := mini(15 + 3 * hp_lost, MAX_GRAINS_PER_CELL)
+	return count + (CRITICAL_GRAIN_BONUS if crit else 0)
 
 
 ## Emit downwards from a damaged concrete cell, coloring grains from the hit face.
 func spill(point: Vector3, normal: Vector3, ground_y: float, material: Material,
-		fallback: Color, hp_lost: int) -> void:
+		fallback: Color, hp_lost: int, crit: bool) -> void:
 	if DisplayServer.get_name() == "headless":
 		return
 	var tick := Engine.get_physics_frames()
 	if tick != _last_tick:
 		_last_tick = tick
 		_emitted = 0
-	var count := mini(grains_for_damage(hp_lost), GRAINS_PER_TICK - _emitted)
+	var count := mini(grains_for_damage(hp_lost, crit), GRAINS_PER_TICK - _emitted)
 	if count == 0:
 		return
 	_emitted += count

@@ -571,10 +571,10 @@ func _on_piece_fracture_changed(piece: Destructible) -> void:
 
 
 func _on_piece_cell_damaged(piece: Destructible, point: Vector3, normal: Vector3,
-		hp_lost: int, material: Material) -> void:
+		hp_lost: int, material: Material, crit: bool) -> void:
 	var color: Color = MAT_COLORS[piece.material_id]
 	_concrete_grit.spill(point, normal, global_position.y + floor_surface_y(piece.floor_index),
-		material, color, hp_lost)
+		material, color, hp_lost, crit)
 
 
 func _on_piece_cell_broken(piece: Destructible, point: Vector3, shard: MeshInstance3D,
