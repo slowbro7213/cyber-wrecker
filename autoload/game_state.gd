@@ -335,7 +335,7 @@ func mark_destroyed(piece_id: String, material_id := "") -> void:
 		broken[material_id] = int(broken.get(material_id, 0)) + 1
 
 
-## 현재 층에서 부분 파괴된 벽·천장 겹의 상태를 기록한다.
+## 현재 층에서 부분 파괴된 벽·천장·창의 상태를 기록한다.
 func record_fracture(piece_id: String, state: Dictionary) -> void:
 	_fracture_states[piece_id] = state
 

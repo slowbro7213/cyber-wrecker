@@ -54,6 +54,13 @@ static func _sample(host: Node3D, pieces: Array, radius: float, samples: int,
 		var eye_local := eye - host.global_position
 		if not _in_rects(rooms, Vector2(eye_local.x, eye_local.z)) or not p.is_exposed_from(eye):
 			continue
+		if p.material_id == "window":
+			var ray := PhysicsRayQueryParameters3D.create(eye, point - n * 0.3,
+				Layers.WORLD | Layers.DESTRUCTIBLE)
+			var surface := host.get_world_3d().direct_space_state.intersect_ray(ray)
+			if surface.get("collider") != p:
+				continue
+			point = surface["position"]
 		var hit := AttackController.query_cell_hits(host, point, radius, eye).size()
 		total += hit
 		mx = maxi(mx, hit)

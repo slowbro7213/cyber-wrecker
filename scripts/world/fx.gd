@@ -155,6 +155,25 @@ static func _debris_emitter(parent: Node, pos: Vector3, kind: int, color: Color,
 	p.finished.connect(p.queue_free)
 
 
+## Toss a thin glass cell into a short, freely falling spin.
+static func falling_glass(parent: Node, shard: MeshInstance3D) -> void:
+	shard.reparent(parent)
+	shard.show()
+	shard.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var pivot := shard.get_aabb().get_center()
+	var origin := shard.to_global(pivot)
+	var drift := Vector3(randf_range(-0.35, 0.35), 0.0, randf_range(-0.35, 0.35))
+	var start_rotation := shard.rotation
+	var spin := Vector3(randf_range(-3.5, 3.5), randf_range(-2.5, 2.5), randf_range(-3.0, 3.0))
+	var fall := shard.create_tween()
+	fall.tween_method(func(t: float) -> void:
+		shard.rotation = start_rotation + spin * t
+		shard.global_position = origin + drift * t + Vector3.DOWN * (2.9 * t * t) \
+			- shard.global_basis * pivot
+	, 0.0, 1.0, 0.68)
+	fall.tween_callback(shard.queue_free)
+
+
 static func _debris_material(kind: int, mesh: Mesh, color: Color) -> Material:
 	var key := "%d|%s" % [kind, color.to_html()]
 	if not _debris_materials.has(key):

@@ -71,6 +71,53 @@ func test_window_piece_swaps_to_frame_mesh() -> void:
 	assert_not_null(shown, "유리가 깨지면 틀만 남은 메쉬로 바뀐다")
 
 
+func test_window_cells_open_a_ray_hole_and_restore_it() -> void:
+	var src := InteriorDressing.mesh(WINDOW_MESH)
+	var definitions := WindowGlass.pane_definitions(src, InteriorModelDB.STAGE_MATERIALS["glass"])
+	assert_eq(definitions.size(), Balance.WINDOW_PANES_PER_OPENING)
+	var bounds: AABB = definitions[0]["bounds"]
+	var point := bounds.get_center()
+	var window := _cell_window(definitions, {})
+	var cell := window.target_cell_at(point)
+	assert_gte(cell, 0)
+	watch_signals(window)
+	window.take_hit(1, false, point, true)
+	var shard: MeshInstance3D = get_signal_parameters(window, "glass_cell_broken")[0]
+	assert_gt((shard.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV] as PackedVector2Array).size(), 0)
+	assert_eq(window.cell_hp(cell), 0)
+	assert_eq(window.stage(), 0, "한 셀만 없어지고 유리 단계 유지")
+	assert_eq(window.target_cell_at(point), -1)
+	assert_eq(window.fracture_state()["glass_panes"][1], {}, "다른 유리판은 아직 분할하지 않음")
+	var restored := _cell_window(definitions, window.fracture_state())
+	restored.position.x = 4.0
+	point.x += 4.0
+	await wait_physics_frames(2)
+	assert_eq(restored.cell_hp(cell), 0)
+	var ray := PhysicsRayQueryParameters3D.create(point - Vector3.BACK, point + Vector3.BACK,
+		Layers.DESTRUCTIBLE)
+	assert_true(restored.get_world_3d().direct_space_state.intersect_ray(ray).is_empty())
+	var other_bounds: AABB = definitions[1]["bounds"]
+	var other_point := other_bounds.get_center() + Vector3.RIGHT * 4.0
+	ray.from = other_point - Vector3.BACK
+	ray.to = other_point + Vector3.BACK
+	assert_eq(restored.get_world_3d().direct_space_state.intersect_ray(ray).get("collider"), restored)
+	for index in Balance.WINDOW_PANE_CELLS * definitions.size():
+		restored.take_hit(1, false, point, false, false, false, {}, index)
+	assert_eq(restored.stage(), 1)
+	restored.take_hit(2, false, point, false)
+	assert_eq(restored.fracture_state(), {"frame_hp": 3})
+	assert_eq(_cell_window(definitions, restored.fracture_state()).hp, 3)
+
+
+func _cell_window(definitions: Array[Dictionary], state: Dictionary) -> Destructible:
+	var window := _make_window()
+	var stages := InteriorDressing.stage_meshes(WINDOW_MESH, "window")
+	window.use_model(InteriorDressing.mesh(WINDOW_MESH), Transform3D.IDENTITY,
+		InteriorDressing.damaged_swaps(), stages)
+	window.enable_window_glass(definitions, stages[0].create_trimesh_shape(), state)
+	return window
+
+
 func _res_of(table: Array) -> Array:
 	return table.map(func(e: Dictionary) -> String: return e["res"])
 

@@ -27,14 +27,14 @@ extends RefCounted
 ## 공격 반경(m) → 1타당 함께 맞는 셀 수 평균 (벽 조준). HitCalibrator 실측값.
 ## 평면(BuildingPlanDB/UnitPlanDB)이나 조각 분할 규칙을 바꾸면 `run_sim.gd -- --mode=calibrate` 로 다시 재서 갱신한다.
 const PIECES_PER_HIT := [
-	[0.1, 1.5], [0.15, 1.9], [0.2, 2.4], [0.3, 3.8], [0.5, 7.8],
-	[0.75, 13.1], [1.0, 19.2], [1.5, 38.8],
+	[0.1, 1.6], [0.15, 2.0], [0.2, 2.8], [0.3, 4.8], [0.5, 9.5],
+	[0.75, 17.1], [1.0, 26.8], [1.5, 49.6],
 ]
 
 ## 충격파 반지름(m) → 한 번에 맞는 셀 수 평균. HitCalibrator 실측값.
 const SHOCKWAVE_PIECES := [
-	[2.0, 64.2], [4.0, 229.4], [6.0, 460.0], [8.0, 695.4],
-	[12.0, 1136.2], [16.0, 1500.6], [24.0, 2034.1],
+	[2.0, 88.0], [4.0, 317.6], [6.0, 602.3], [8.0, 920.1],
+	[12.0, 1547.9], [16.0, 2095.3], [24.0, 2704.4],
 ]
 
 ## 일격이 터질 때 조각에 남아 있던 HP 비율 (평균 근사)
@@ -170,8 +170,14 @@ static func floor_model() -> Dictionary:
 			demo += float(Balance.DEMOLITION_PER_PIECE.get(m, 1.0)) * share
 			var cells := int(p.get("cells", 1))
 			var unit_hp := Balance.layer_hp(m, int(p["layer"]), layers)
-			hp += unit_hp * cells
-			target_hp += unit_hp
+			if m == "window":
+				var glass_hp := Balance.stage_hps(m)[0]
+				var glass_cells := Balance.WINDOW_PANES_PER_OPENING * Balance.WINDOW_PANE_CELLS
+				hp += unit_hp + glass_hp * (glass_cells - 1)
+				target_hp += glass_hp
+			else:
+				hp += unit_hp * cells
+				target_hp += unit_hp
 			# 겹 L개 묶음에서 앞 겹이 될 때 뒤에 남은 겹 수 = L-1, L-2, …, 0
 			# → d 번째 뒤 겹이 있는 경우는 L-1-d 번, 이 겹 몫은 (L-1-d) / L
 			for d in layers - 1:

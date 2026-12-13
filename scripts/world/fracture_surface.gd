@@ -16,6 +16,9 @@ var _outline := PackedVector2Array()
 var _polygons: Array[PackedVector2Array] = []
 var _meshes: Array[MeshInstance3D] = []
 var _shapes: Array[CollisionShape3D] = []
+var _use_mesh_uv := false
+var _uv_transform: Transform3D
+var _uv_tile: Vector2
 
 
 ## 겹의 두께 방향에 수직인 2D 평면을 설정한다.
@@ -26,6 +29,18 @@ func setup(size: Vector3, axis: Vector3, cell_count: int) -> void:
 	_height_axis = (_depth_axis + 2) % 3
 	_half = Vector2(size[_width_axis], size[_height_axis]) * 0.5
 	_depth = size[_depth_axis] * 0.5
+
+
+## Project generated faces onto a kit mesh's UV axes, independent of the cell layout.
+func use_mesh_uv(transform_to_kit: Transform3D, tile: Vector2) -> void:
+	_use_mesh_uv = true
+	_uv_transform = transform_to_kit
+	_uv_tile = tile
+
+
+## Render the intact bounds with the same projection as the individual cells.
+func whole_mesh() -> ArrayMesh:
+	return _make_mesh(_rectangle())
 
 
 ## 첫 타격 또는 저장 데이터에서 셀 메쉬와 볼록한 충돌체를 만든다.
@@ -59,10 +74,22 @@ func build(body: StaticBody3D, material: Material, max_hp: int, seed: int,
 		hull.points = points
 		var shape := CollisionShape3D.new()
 		shape.shape = hull
+		shape.position = position
 		shape.disabled = health[i] == 0
 		body.add_child(shape)
 		_shapes.append(shape)
 		refresh_cell(i, max_hp)
+
+
+## Resolve a point inside the pane without snapping through a hole to its nearest edge.
+func intact_cell_at(local: Vector3, polygons: Array[PackedVector2Array]) -> int:
+	if absf(local[_depth_axis]) > _depth + 0.002:
+		return -1
+	for i in polygons.size():
+		if (health.is_empty() or health[i] > 0) \
+				and Geometry2D.is_point_in_polygon(project(local), polygons[i]):
+			return i
+	return -1
 
 
 ## Update the rendered edge where an adjoining piece has been removed.
@@ -188,12 +215,15 @@ func shadows_on(eye: Vector3, offset: Vector3, depth: float) -> Array[PackedVect
 		return result
 	var eye_plane := project(eye)
 	var offset_plane := project(offset)
-	for index in health.size():
-		if health[index] <= 0:
+	var polygons := _polygons
+	if health.is_empty():
+		polygons = [_rectangle()]
+	for index in polygons.size():
+		if not health.is_empty() and health[index] <= 0:
 			continue
 		var projected := PackedVector2Array()
 		for fraction: float in [near, far]:
-			for point in _polygons[index]:
+			for point in polygons[index]:
 				projected.append(eye_plane + (point + offset_plane - eye_plane) / fraction)
 		if projected.size() >= 3:
 			var hull := Geometry2D.convex_hull(projected)
@@ -271,7 +301,16 @@ func _point(point: Vector2, depth: float) -> Vector3:
 
 
 func _make_mesh(polygon: PackedVector2Array) -> ArrayMesh:
-	return _render_surface(polygon).commit()
+	var tool := _render_surface(polygon)
+	if _use_mesh_uv:
+		tool.generate_tangents()
+	return tool.commit()
+
+
+func _rectangle() -> PackedVector2Array:
+	return PackedVector2Array([
+		-_half, Vector2(_half.x, -_half.y), _half, Vector2(-_half.x, _half.y),
+	])
 
 
 func _render_surface(polygon: PackedVector2Array) -> SurfaceTool:
@@ -319,6 +358,16 @@ func _append_surface(tool: SurfaceTool, polygon: PackedVector2Array,
 
 func _triangle(tool: SurfaceTool, a: Vector3, b: Vector3, c: Vector3) -> void:
 	var normal := (c - a).cross(b - a).normalized()
-	for vertex in [a, b, c]:
+	for vertex: Vector3 in [a, b, c]:
 		tool.set_normal(normal)
+		if _use_mesh_uv:
+			var kit_point := _uv_transform * vertex
+			var kit_normal := _uv_transform.basis * normal
+			var uv := Vector2(kit_point.x * signf(kit_normal.z), -kit_point.y)
+			match kit_normal.abs().max_axis_index():
+				Vector3.AXIS_X:
+					uv.x = -kit_point.z * signf(kit_normal.x)
+				Vector3.AXIS_Y:
+					uv = Vector2(kit_point.x, kit_point.z * signf(kit_normal.y))
+			tool.set_uv(uv / _uv_tile)
 		tool.add_vertex(vertex)

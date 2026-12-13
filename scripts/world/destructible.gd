@@ -18,6 +18,8 @@ signal cell_damaged(piece: Destructible, point: Vector3, normal: Vector3, hp_los
 ## 셀 하나가 떨어졌다. fragments = 착지 후 다시 쪼갤 파편별 삼각형 (shard 로컬 좌표, 합치면 셀 모양)
 signal cell_broken(piece: Destructible, point: Vector3, shard: MeshInstance3D,
 		fragments: Array[PackedVector3Array], normal: Vector3)
+## One glass cell released a thin shard.
+signal glass_cell_broken(shard: MeshInstance3D)
 
 var piece_id := ""
 var floor_index := 0
@@ -31,6 +33,7 @@ var share := 1.0
 var _mesh: MeshInstance3D
 var _box_collision: CollisionShape3D
 var _fracture: FractureSurface
+var _window_glass: WindowGlass
 var _damaged_material: Material
 var _flash_material: Material
 var _weak_spot: MeshInstance3D
@@ -132,12 +135,24 @@ func take_hit(amount: int, crit: bool, hit_point: Vector3, primary: bool, from_d
 		split_at := Vector3.INF) -> void:
 	if _is_broken or amount <= 0:
 		return
+	if _window_glass != null and _window_glass.is_empty() and cell >= 0:
+		return # The last glass cell already broke during this attack's target list.
+	if _has_glass():
+		if cell < 0:
+			cell = _window_glass.first_intact_cell() if from_drone else _window_glass.target_at(hit_point)
+		if _window_glass.cell_hp(cell) == 0:
+			return
 	EventBus.damage_dealt.emit(hit_point if primary or cell >= 0 else global_position, amount, crit, from_drone)
+	if _has_glass():
+		_damage_glass(cell, amount, drop_bonus)
+		return
 	if _fracture != null:
 		if _apply_cell_damage(amount, hit_point, drop_bonus, cell, split_at, crit):
 			return
 	elif _apply_damage(amount, drop_bonus):
 		return
+	if _window_glass != null:
+		fracture_changed.emit(self)
 	if primary and (_weak_spot.visible or reveal_weak):
 		_relocate_weak_spot(hit_point)
 
@@ -151,6 +166,8 @@ func take_cell_hit(amount: int, crit: bool, target: Dictionary, primary := false
 
 ## 첫 타격이면 씨앗이 놓인 셀이 주 타격 지점이다.
 func target_cell_at(point: Vector3) -> int:
+	if _has_glass():
+		return _window_glass.target_at(point)
 	if _fracture == null:
 		return -1
 	return 0 if _fracture.health.is_empty() else _fracture.closest_cell(to_local(point))
@@ -158,6 +175,10 @@ func target_cell_at(point: Vector3) -> int:
 
 ## 범위 판정과 같은 셀의 남은 HP를 반환한다.
 func cell_hp(index: int) -> int:
+	if _has_glass():
+		return _window_glass.cell_hp(index)
+	if _window_glass != null and index >= 0:
+		return 0
 	if index < 0:
 		return remaining_hp()
 	return max_hp if _fracture.health.is_empty() else _fracture.health[index]
@@ -165,6 +186,8 @@ func cell_hp(index: int) -> int:
 
 ## 타격 반경과 겹의 시야가 겹치는 셀을 각각 반환한다.
 func range_cells(center: Vector3, radius: float, viewpoint: Vector3) -> Array[Dictionary]:
+	if _has_glass():
+		return _window_glass.range_cells(center, radius, viewpoint)
 	var targets: Array[Dictionary] = []
 	if _fracture == null:
 		if is_exposed_from(viewpoint, center):
@@ -214,6 +237,11 @@ func expose_fracture_seam(removed: AABB) -> void:
 
 ## 현재 셀 배치 기준점과 HP를 저장한다.
 func fracture_state() -> Dictionary:
+	if _window_glass != null:
+		if _window_glass.is_empty():
+			return {"frame_hp": hp}
+		var panes := _window_glass.saved_panes()
+		return {} if panes.is_empty() else {"glass_panes": panes}
 	if _fracture == null or _fracture.health.is_empty():
 		return {}
 	return {"origin": [_fracture.origin.x, _fracture.origin.y],
@@ -318,6 +346,46 @@ func use_model(mesh: Mesh, xform: Transform3D, damaged_swaps: Dictionary,
 	_damaged_material = null
 	_damaged_swaps = damaged_swaps
 	_stage_meshes = stage_meshes
+
+
+## Set up the glass panes and a frame collider with actual openings.
+func enable_window_glass(definitions: Array[Dictionary], frame_shape: Shape3D, state: Dictionary) -> void:
+	_box_collision.disabled = true
+	var frame := CollisionShape3D.new()
+	frame.shape = frame_shape
+	frame.transform = _mesh.transform
+	add_child(frame)
+	_window_glass = WindowGlass.new()
+	add_child(_window_glass)
+	_window_glass.setup(self, definitions, _mesh.transform, max_hp, piece_id.hash(), state)
+	if _window_glass.is_split() or _window_glass.is_empty():
+		_mesh.mesh = _stage_meshes[0]
+	if _window_glass.is_empty():
+		_stage = 1
+		max_hp = _stage_hps[1]
+		hp = clampi(int(state.get("frame_hp", max_hp)), 1, max_hp)
+		if hp * 2 <= max_hp:
+			_show_damaged()
+
+
+func _has_glass() -> bool:
+	return _window_glass != null and not _window_glass.is_empty()
+
+
+func _damage_glass(cell: int, amount: int, drop_bonus: Dictionary) -> void:
+	var remaining := _window_glass.cell_hp(cell)
+	var shard := _window_glass.damage_cell(cell, amount)
+	_mesh.mesh = _stage_meshes[0]
+	if _highlight != null:
+		_highlight.mesh = _mesh.mesh
+	if shard != null:
+		glass_cell_broken.emit(shard)
+	if _window_glass.is_empty():
+		_kill_drop_bonus = drop_bonus
+		_advance_stage()
+		if amount > remaining and _apply_damage(amount - remaining, drop_bonus):
+			return
+	fracture_changed.emit(self)
 
 
 ## 조각이 부서질 때까지 남은 HP (지금 단계 + 뒤 단계). 일격이 쓴다.

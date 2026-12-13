@@ -215,6 +215,8 @@ const CEILING_TILE_MAX := 2.0 * PLAN_SCALE  # 천장 타일 최대 한 변
 const WALL_SEG_MAX := 2.0 * PLAN_SCALE      # 벽 조각 최대 폭
 const FULL_SURFACE_CELLS := 16    # 연속벽·천장 겹당 파쇄 셀
 const OPENING_WALL_CELLS := 4     # 개구부 위·아래의 벽 겹당 파쇄 셀
+const WINDOW_PANE_CELLS := 25    # 유리판 한 장의 파쇄 셀, 셀당 유리 단계 HP 적용
+const WINDOW_PANES_PER_OPENING := 2
 ## 떨어진 셀이 바닥에 닿으면 다시 쪼개는 파편 수 (연출 전용, 진행 속도와 무관). 사용자 결정 4~6
 const DEBRIS_FRAGMENTS_MIN := 4
 const DEBRIS_FRAGMENTS_MAX := 6

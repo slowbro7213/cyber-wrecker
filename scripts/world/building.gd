@@ -324,7 +324,7 @@ func _add_layout_piece(f: int, i: int, stacks: Dictionary) -> void:
 	var wall := _add_piece(f, entry, Vector3(c2.x, y0 + (entry["y0"] + entry["y1"]) * 0.5, c2.y), box,
 		Vector3(axis.x, 0.0, axis.y), stacks)
 	if wall != null:
-		InteriorDressing.dress_wall_piece(wall, entry)
+		InteriorDressing.dress_wall_piece(wall, entry, GameState.saved_fracture(wall.piece_id))
 
 
 ## 천장 슬래브 조각 목록 (층과 무관한 평면 정보, 건물 좌표). key = "세대_c_사각형_x_z_겹" (조각 id 접미사).
@@ -529,6 +529,8 @@ func _add_piece(f: int, entry: Dictionary, pos: Vector3, box_size: Vector3, axis
 				piece.expose_fracture_seam(bounds)
 	if Balance.PIECE_STAGES.has(mat_id):
 		piece.stage_broken.connect(_on_piece_stage_broken)
+		piece.fracture_changed.connect(_on_piece_fracture_changed)
+		piece.glass_cell_broken.connect(_on_piece_glass_cell_broken)
 	_alive[f].append(piece)
 	return piece
 
@@ -620,8 +622,11 @@ func _on_piece_broken(piece: Destructible, with_drops: bool) -> void:
 
 ## 단계 조각의 앞 단계(예: 창 유리)가 깨졌다. 파편과 그 단계 자원(Balance.drop_table)을 준다. 철거량은 조각이 부서질 때.
 func _on_piece_stage_broken(piece: Destructible, stage: int) -> void:
-	Fx.debris(_fx_parent(), piece.global_position, MAT_COLORS[piece.material_id], 4)
 	_drop_resources(piece, stage)
+
+
+func _on_piece_glass_cell_broken(shard: MeshInstance3D) -> void:
+	Fx.falling_glass(_fx_parent(), shard)
 
 
 ## 자원 굴림 + 픽업 생성 ('행운' 포함). stage: 깨진 단계 (단계 없는 조각은 0 = 드랍 표 전체)

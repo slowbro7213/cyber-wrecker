@@ -3,7 +3,7 @@ extends RefCounted
 ## 벽 조각(Destructible)에 내피 키트 메쉬를 입힌다. 어떤 메쉬를 쓸지는 InteriorModelDB 에 있다.
 ## - 문·창 조각: 상자 대신 문짝·창 메쉬로 보이고(Destructible.use_model), 문틀은 장식으로 붙는다.
 ## - 맨 윗줄 벽 조각: 실내 쪽 면마다 천장 몰딩을 붙인다.
-## 메쉬는 모두 조각의 자식이라 조각이 부서지면 같이 사라진다. 충돌·판정은 그대로 상자다.
+## 메쉬는 모두 조각의 자식이다. 창은 유리판과 창틀의 실제 형상으로 충돌한다.
 ## 키트 메쉬 좌표: 원점 = 바닥(창은 창대) + 벽 두께 중심면, +X = 벽 방향, +Z = 실내 쪽.
 
 const _ROOM_PROBE := 0.3  # 벽 중심선에서 이만큼 떨어진 점이 세대 안이면 그쪽이 실내
@@ -11,10 +11,12 @@ const _ROOM_PROBE := 0.3  # 벽 중심선에서 이만큼 떨어진 점이 세�
 static var _meshes: Dictionary = {}  # 메쉬 이름 -> Mesh
 static var _swaps: Dictionary = {}   # Material -> 손상 Material
 static var _stage_meshes: Dictionary = {}  # "메쉬 이름|재질" -> Array[Mesh]
+static var _window_panes: Dictionary[String, Array] = {}
+static var _window_frames: Dictionary[String, Shape3D] = {}
 
 
 ## 벽 조각 하나를 꾸민다. entry = Building.wall_layout() 항목.
-static func dress_wall_piece(piece: Destructible, entry: Dictionary) -> void:
+static func dress_wall_piece(piece: Destructible, entry: Dictionary, glass_state := {}) -> void:
 	var on_x: bool = entry["on_x"]
 	var sides := room_sides(entry["center"], on_x)
 	var h: float = entry["y1"] - entry["y0"]
@@ -24,7 +26,18 @@ static func dress_wall_piece(piece: Destructible, entry: Dictionary) -> void:
 		if not names.is_empty():
 			var facing: float = sides[0] if not sides.is_empty() else 1.0
 			var xf := Transform3D(facing_basis(on_x, facing), Vector3(0.0, -h * 0.5, 0.0))
-			piece.use_model(mesh(names[0]), xf, damaged_swaps(), stage_meshes(names[0], entry["mat"]))
+			var model := mesh(names[0])
+			var stages := stage_meshes(names[0], entry["mat"])
+			piece.use_model(model, xf, damaged_swaps(), stages)
+			if entry["mat"] == "window" and not stages.is_empty():
+				if not _window_panes.has(names[0]):
+					_window_panes[names[0]] = WindowGlass.pane_definitions(
+						model, InteriorModelDB.STAGE_MATERIALS["glass"])
+					_window_frames[names[0]] = stages[0].create_trimesh_shape()
+				var panes: Array[Dictionary] = []
+				panes.assign(_window_panes[names[0]])
+				if not panes.is_empty():
+					piece.enable_window_glass(panes, _window_frames[names[0]], glass_state)
 			for i in range(1, names.size()):
 				piece.add_decor(mesh(names[i]), xf)
 	if bool(entry.get("top_row", is_equal_approx(float(entry["y1"]), Balance.CEILING_HEIGHT))):
