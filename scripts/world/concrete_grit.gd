@@ -3,9 +3,11 @@ extends GPUParticles3D
 ## Short-lived concrete grains that share one emitter for the working floor.
 
 const MOTION := preload("res://assets/shader/concrete_grit.gdshader")
-const MAX_GRAINS_PER_CELL := 64
-const GRAINS_PER_TICK := 144
+const MAX_GRAINS_PER_CELL := 96
+const GRAINS_PER_TICK := 192
 const CAPACITY := 768
+const MIN_GRAIN_SIZE := 0.006
+const MAX_GRAIN_SIZE := 0.019
 const EMIT_FLAGS := (EMIT_FLAG_POSITION | EMIT_FLAG_ROTATION_SCALE | EMIT_FLAG_VELOCITY
 	| EMIT_FLAG_COLOR | EMIT_FLAG_CUSTOM)
 ## Start radius in meters, lateral speed in meters/s, and delay span in seconds.
@@ -55,7 +57,7 @@ func begin_floor(bounds: AABB) -> void:
 
 ## Scale the requested grain count by the actual HP removed from a cell.
 static func grains_for_damage(hp_lost: int) -> int:
-	return mini(4 + 2 * hp_lost, MAX_GRAINS_PER_CELL) if hp_lost > 0 else 0
+	return mini(15 + 3 * hp_lost, MAX_GRAINS_PER_CELL) if hp_lost > 0 else 0
 
 
 ## Emit downwards from a damaged concrete cell, coloring grains from the hit face.
@@ -80,16 +82,17 @@ func spill(point: Vector3, normal: Vector3, ground_y: float, material: Material,
 	for i in count:
 		var side := _rng.randf_range(-1.0, 1.0)
 		var spread := tangent * side + bitangent * _rng.randf_range(-0.45, 0.45)
-		var origin := point + spread * pattern.x + normal * _rng.randf_range(0.025, 0.065)
+		var origin := point + spread * pattern.x + normal * _rng.randf_range(0.075, 0.13)
 		origin.y = maxf(ground_y + 0.024, origin.y)
 		var velocity := Vector3(spread.x * pattern.y, _rng.randf_range(-0.68, -0.08),
 			spread.z * pattern.y)
 		velocity += normal * _rng.randf_range(0.08, 0.28)
-		var tint := color * _rng.randf_range(0.72, 1.12)
+		var tint := color * _rng.randf_range(0.55, 1.08)
 		tint.a = 1.0
-		var delay := _rng.randf_range(0.0, pattern.z)
+		var delay := _rng.randf_range(0.0, 0.035 if i % 4 == 0 else pattern.z)
 		if pattern_index == TWO_POUR_PATTERN and i % 2 == 1:
 			delay += SECOND_POUR_DELAY
-		var custom := Color(-delay, ground_y, _rng.randf_range(0.0025, 0.010), 0.0)
+		var grain_size := lerpf(MIN_GRAIN_SIZE, MAX_GRAIN_SIZE, pow(_rng.randf(), 1.6))
+		var custom := Color(-delay, ground_y, grain_size, 0.0)
 		var rotation := Basis.from_euler(Vector3(_rng.randf() * TAU, _rng.randf() * TAU, 0.0))
 		emit_particle(Transform3D(rotation, origin), velocity, tint, custom, EMIT_FLAGS)
