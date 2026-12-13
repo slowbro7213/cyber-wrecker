@@ -121,6 +121,14 @@ func test_grit_budget_reaches_all_cells_across_ticks() -> void:
 	assert_gt(next.min(), ConcreteGrit.MIN_GRAINS_PER_SPILL)
 
 
+func test_airborne_dust_scales_with_cell_damage_and_keeps_a_puff_under_load() -> void:
+	assert_eq(ConcreteDust.puffs_for_damage(0, 30), 0)
+	assert_eq(ConcreteDust.puffs_for_damage(1, 18), 3)
+	assert_eq(ConcreteDust.puffs_for_damage(18, 69), 8)
+	assert_eq(ConcreteDust.puffs_for_damage(30, 96), ConcreteDust.MAX_PUFFS_PER_HIT)
+	assert_gt(ConcreteDust.puffs_for_damage(30, ConcreteGrit.MIN_GRAINS_PER_SPILL), 0)
+
+
 func test_crack_centers_survive_repeat_hits_and_save_round_trip() -> void:
 	var piece := _make_piece("wall", Vector3.BACK)
 	var first := Vector3(-0.25, 0.125, 0.05)

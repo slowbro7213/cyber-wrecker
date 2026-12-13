@@ -24,6 +24,7 @@ const SECOND_POUR_DELAY := 0.20
 
 var _colors := DebrisSurfaceColor.new()
 var _rng := RandomNumberGenerator.new()
+var _dust: ConcreteDust
 class Spill:
 	var point: Vector3
 	var normal: Vector3
@@ -31,6 +32,7 @@ class Spill:
 	var material: Material
 	var fallback: Color
 	var count: int
+	var hp_lost: int
 
 var _pending: Array[Spill] = []
 
@@ -57,6 +59,9 @@ func setup(bounds: AABB) -> void:
 	grain.material = material
 	grain.size = Vector3(0.88, 0.70, 1.0)
 	draw_pass_1 = grain
+	_dust = ConcreteDust.new()
+	_dust.setup(bounds)
+	add_child(_dust)
 
 
 ## Move the culling box with the working floor and clear grains from the previous floor.
@@ -66,6 +71,7 @@ func begin_floor(bounds: AABB) -> void:
 	visibility_aabb = bounds.grow(1.0)
 	restart()
 	emitting = false
+	_dust.begin_floor(bounds)
 
 
 ## Scale the requested grain count by the actual HP removed from a cell.
@@ -88,6 +94,7 @@ func spill(point: Vector3, normal: Vector3, ground_y: float, material: Material,
 	request.material = material
 	request.fallback = fallback
 	request.count = grains_for_damage(hp_lost, crit)
+	request.hp_lost = hp_lost
 	_pending.append(request)
 	set_physics_process(true)
 
@@ -137,6 +144,7 @@ func _emit_spill(request: Spill, count: int) -> void:
 	var pattern := PATTERNS[pattern_index]
 	var tangent := Vector3.UP.cross(normal).normalized() if absf(normal.y) < 0.5 else Vector3.RIGHT
 	var bitangent := normal.cross(tangent)
+	_dust.scatter(point, normal, tangent, ConcreteDust.puffs_for_damage(request.hp_lost, count))
 	for i in count:
 		var side := _rng.randf_range(-1.0, 1.0)
 		var spread := tangent * side + bitangent * _rng.randf_range(-0.45, 0.45)
