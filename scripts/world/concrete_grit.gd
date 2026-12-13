@@ -140,11 +140,18 @@ func _emit_spill(request: Spill, count: int) -> void:
 	var normal := request.normal
 	var ground_y := request.ground_y
 	var color := _colors.sample(request.material, point, normal, request.fallback)
+	var is_exposed := DebrisSurfaceColor.is_exposed_concrete(request.material, normal)
+	var darkest_shade := 0.55
+	if is_exposed:
+		# Dark texels retain their hue without turning the tiny falling grains black.
+		color = Color(maxf(0.43, color.r), maxf(0.43, color.g), maxf(0.43, color.b))
+		darkest_shade = 0.86
 	var pattern_index := _rng.randi_range(0, PATTERNS.size() - 1)
 	var pattern := PATTERNS[pattern_index]
 	var tangent := Vector3.UP.cross(normal).normalized() if absf(normal.y) < 0.5 else Vector3.RIGHT
 	var bitangent := normal.cross(tangent)
-	_dust.scatter(point, normal, tangent, ConcreteDust.puffs_for_damage(request.hp_lost, count))
+	_dust.scatter(point, normal, tangent, ConcreteDust.puffs_for_damage(request.hp_lost, count),
+		is_exposed)
 	for i in count:
 		var side := _rng.randf_range(-1.0, 1.0)
 		var spread := tangent * side + bitangent * _rng.randf_range(-0.45, 0.45)
@@ -153,7 +160,7 @@ func _emit_spill(request: Spill, count: int) -> void:
 		var velocity := Vector3(spread.x * pattern.y, _rng.randf_range(-0.68, -0.08),
 			spread.z * pattern.y)
 		velocity += normal * _rng.randf_range(0.08, 0.28)
-		var tint := color * _rng.randf_range(0.55, 1.08)
+		var tint := color * _rng.randf_range(darkest_shade, 1.08)
 		tint.a = 1.0
 		var delay := _rng.randf_range(0.0, 0.035 if i % 4 == 0 else pattern.z)
 		if pattern_index == TWO_POUR_PATTERN and i % 2 == 1:

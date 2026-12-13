@@ -3,7 +3,6 @@ render_mode blend_mix, depth_draw_never, cull_disabled, specular_disabled;
 
 varying flat float phase;
 varying flat float age;
-uniform vec4 sand_color : source_color = vec4(0.81, 0.72, 0.57, 1.0);
 
 void vertex() {
 	float size = length(MODEL_MATRIX[0].xyz);
@@ -45,7 +44,7 @@ void fragment() {
 		* (1.0 - smoothstep(0.74, 0.99, length(p)));
 	float grain = dust_noise(q * 15.0 + seed * 1.17);
 	float density = falloff * clamp(0.78 + swell * 0.24 + wisps * 0.18 + grain * 0.13, 0.0, 1.0);
-	ALBEDO = sand_color.rgb * COLOR.rgb;
+	ALBEDO = COLOR.rgb;
 	ROUGHNESS = 1.0;
 	ALPHA = COLOR.a * density * 0.48;
 }

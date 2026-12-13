@@ -3,7 +3,22 @@ extends RefCounted
 ## Samples a small cached copy of the source albedo for falling concrete grit.
 
 const SAMPLE_SIZE := 64
+const EXPOSED_ALBEDOS: Array[Texture2D] = [
+	preload("res://assets/textures/interior/T_BareWall_BC.png"),
+	preload("res://assets/textures/interior/T_BareSoffit_BC.png"),
+	preload("res://assets/textures/interior/T_ExposedConcrete_BC.png"),
+	preload("res://assets/textures/interior/T_BareScreed_BC.png"),
+]
 var _images: Dictionary[Texture2D, Image] = {}
+
+
+## Check the struck face, including materials with different finishes on either side.
+static func is_exposed_concrete(source: Material, normal: Vector3) -> bool:
+	var material := source as ShaderMaterial
+	if material == null:
+		return false
+	var texture := material.get_shader_parameter(_surface_kind(material, normal) + "_albedo") as Texture2D
+	return EXPOSED_ALBEDOS.has(texture)
 
 
 ## Match the hit face's world projection and finish in interior_surface.gdshader.
@@ -15,19 +30,14 @@ func sample(source: Material, point: Vector3, normal: Vector3, fallback: Color) 
 		return fallback
 	var axis := normal.abs().max_axis_index()
 	var offset := _number(material, "floor_offset", 0.0)
-	var kind := "side"
+	var kind := _surface_kind(material, normal)
 	var projected := Vector2(point.x * signf(normal.z), point.y - offset)
 	match axis:
 		Vector3.AXIS_X:
 			projected.x = -point.z * signf(normal.x)
 		Vector3.AXIS_Y:
 			projected = Vector2(point.x, -point.z * signf(normal.y))
-			if material.get_shader_parameter("top_bottom_enabled") == true:
-				kind = "top" if normal.y > 0.0 else "bottom"
-	var face_dir: Variant = material.get_shader_parameter("face_dir")
 	var has_face: bool = material.get_shader_parameter("face_enabled") == true
-	if has_face and face_dir is Vector3 and normal.dot(face_dir) > 0.5:
-		kind = "face"
 	var texture := material.get_shader_parameter(kind + "_albedo") as Texture2D
 	var image := _image(texture)
 	if image == null:
@@ -53,6 +63,17 @@ func sample(source: Material, point: Vector3, normal: Vector3, fallback: Color) 
 				tint = _color(material, "dado_tint", Color(0.62, 0.64, 0.65))
 	var color := albedo.lerp(albedo * tint, albedo.a)
 	return Color(color.r, color.g, color.b)
+
+
+static func _surface_kind(material: ShaderMaterial, normal: Vector3) -> String:
+	var face_dir: Variant = material.get_shader_parameter("face_dir")
+	if material.get_shader_parameter("face_enabled") == true and face_dir is Vector3 \
+			and normal.dot(face_dir) > 0.5:
+		return "face"
+	if normal.abs().max_axis_index() == Vector3.AXIS_Y \
+			and material.get_shader_parameter("top_bottom_enabled") == true:
+		return "top" if normal.y > 0.0 else "bottom"
+	return "side"
 
 
 func _image(texture: Texture2D) -> Image:

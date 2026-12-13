@@ -6,6 +6,8 @@ const MOTION := preload("res://assets/shader/concrete_dust_motion.gdshader")
 const APPEARANCE := preload("res://assets/shader/concrete_dust.gdshader")
 const EMIT_FLAGS := EMIT_FLAG_POSITION | EMIT_FLAG_VELOCITY | EMIT_FLAG_COLOR | EMIT_FLAG_CUSTOM
 const MAX_PUFFS_PER_HIT := 11
+const SAND_COLOR := Color(0.81, 0.72, 0.57)
+const CONCRETE_COLOR := Color(0.53, 0.52, 0.50)
 
 var _rng := RandomNumberGenerator.new()
 
@@ -47,9 +49,11 @@ static func puffs_for_damage(hp_lost: int, granted_grains: int) -> int:
 
 
 ## Push dust away from the struck face and scatter it across the tangent plane.
-func scatter(point: Vector3, normal: Vector3, tangent: Vector3, count: int) -> void:
+func scatter(point: Vector3, normal: Vector3, tangent: Vector3, count: int,
+		is_exposed: bool) -> void:
 	var bitangent := normal.cross(tangent)
 	var drift := tangent * _rng.randf_range(-0.48, 0.48)
+	var color := (CONCRETE_COLOR if is_exposed else SAND_COLOR).srgb_to_linear()
 	for i in count:
 		var spread := tangent * _rng.randf_range(-1.0, 1.0) \
 			+ bitangent * _rng.randf_range(-1.0, 1.0)
@@ -57,7 +61,8 @@ func scatter(point: Vector3, normal: Vector3, tangent: Vector3, count: int) -> v
 		var velocity := normal * _rng.randf_range(0.58, 1.28) \
 			+ spread * _rng.randf_range(0.25, 0.7) + drift + Vector3.UP * 0.17
 		var shade := _rng.randf_range(0.82, 1.04)
-		var tint := Color(shade, shade, shade, 0.0)
+		var tint := color * shade
+		tint.a = 0.0
 		var custom := Color(-_rng.randf_range(0.0, 0.10), _rng.randf_range(0.53, 0.91),
 			_rng.randf_range(0.18, 0.36), _rng.randf() * TAU)
 		emit_particle(Transform3D(Basis.IDENTITY, origin), velocity, tint, custom, EMIT_FLAGS)

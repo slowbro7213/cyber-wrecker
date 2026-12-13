@@ -21,6 +21,16 @@ func test_samples_wall_finish_and_ceiling_underside() -> void:
 		.is_equal_approx(Color.LIGHT_SLATE_GRAY))
 
 
+func test_exposed_concrete_is_detected_on_the_hit_side() -> void:
+	var surfaces := SurfaceMaterials.new()
+	var wall := surfaces.get_material("finish", Vector3.BACK, false)
+	assert_false(DebrisSurfaceColor.is_exposed_concrete(wall, Vector3.BACK))
+	assert_true(DebrisSurfaceColor.is_exposed_concrete(wall, Vector3.FORWARD))
+	var ceiling := surfaces.get_material("slab_ceiling", Vector3.ZERO, false)
+	assert_false(DebrisSurfaceColor.is_exposed_concrete(ceiling, Vector3.DOWN))
+	assert_true(DebrisSurfaceColor.is_exposed_concrete(ceiling, Vector3.UP))
+
+
 func _texture(color: Color) -> ImageTexture:
 	var image := Image.create_empty(4, 4, false, Image.FORMAT_RGBAF)
 	image.fill(color)
