@@ -8,6 +8,7 @@ extends RefCounted
 ## 관통하고 한 겹 멀어질 때마다 비율 × pierce_falloff (스킬로 얻은 비율에도 적용, Combat.pierce_ratio).
 ## TODO(기획): 브레이커의 감쇠 배율 0.5(바로 뒤 20% → 맨 뒤 10%)는 임시값.
 ## model(선택) = 1인칭 표시 GLB 경로, model_scale = 모델 배율 (규약은 WeaponView). 없으면 color 상자로 그린다.
+## model_contact(선택) = 모델 좌표에서 타격 면의 중심. 기본값은 손잡이 위쪽 끝(Vector3.UP).
 ## attack_motion(선택) = 공격 동작 AttackMotion 리소스 경로 (휘두르기 SwingMotion / 찌르기 ThrustMotion).
 ## 없으면 세로 내려치기 (WeaponView.DEFAULT_MOTION).
 ## side = true 인 무기는 곁가지(같은 티어의 대안 장비)다. 주 진행 경로(upgrade_path)에서 빠지고, 제조 목록(ORDER)에는 있다.
@@ -25,6 +26,7 @@ const WEAPONS := {
 		"color": Color(0.45, 0.45, 0.48),
 		"model": "res://assets/models/weapons/SM_Sledgehammer.glb",
 		"model_scale": 0.6,
+		"model_contact": Vector3(-0.106, 0.959, 0.0),
 		"attack_motion": "res://resources/attack_motion/swing_horizontal.tres",
 	},
 	"morningstar": {
@@ -36,6 +38,7 @@ const WEAPONS := {
 		"color": Color(0.6, 0.55, 0.4),
 		"model": "res://assets/models/weapons/SM_Morningstar.glb",
 		"model_scale": 0.6,
+		"model_contact": Vector3(-0.142, 0.898, 0.0),
 		"attack_motion": "res://resources/attack_motion/swing_horizontal.tres",
 	},
 	"warhammer": {
@@ -46,6 +49,7 @@ const WEAPONS := {
 		"color": Color(0.35, 0.4, 0.6),
 		"model": "res://assets/models/weapons/SM_Warhammer.glb",
 		"model_scale": 0.6,
+		"model_contact": Vector3(-0.299, 0.789, 0.0),
 		"attack_motion": "res://resources/attack_motion/swing_horizontal.tres",
 	},
 	"hammer_drill": {
@@ -76,6 +80,7 @@ const WEAPONS := {
 		"color": Color(0.55, 0.3, 0.2),
 		"model": "res://assets/models/weapons/SM_MassiveBreaker.glb",
 		"model_scale": 0.6,
+		"model_contact": Vector3(0.010, 0.995, -0.014),
 		"attack_motion": "res://resources/attack_motion/thrust.tres",
 	},
 }

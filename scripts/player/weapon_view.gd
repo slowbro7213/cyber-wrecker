@@ -1,6 +1,6 @@
 class_name WeaponView
 extends Node3D
-## 1인칭 장착 무기 표시. 카메라 자식으로 붙고, 장착 무기가 바뀌면(progression_changed) 모양을 다시 만든다.
+## 1인칭 장착 무기 표시. Player.head에 붙고 장착 무기가 바뀌면 모양을 다시 만든다.
 ## WeaponDB 항목에 "model"(GLB 경로)이 있으면 그 메쉬를, 없으면 임시 상자를 그린다.
 ## 무기 모델 규약: 원점 = 손잡이 끝, 손잡이 = +Y, 머리 = 위쪽 끝, 머리 긴 축 = X, 길이 1 기준 ("model_scale"로 조정).
 
@@ -11,6 +11,8 @@ const GRIP := 0.12
 ## 공격 동작은 AttackMotion 리소스 (SwingMotion 휘두르기 / ThrustMotion 찌르기, WeaponDB "attack_motion",
 ## 없으면 세로 내려치기). 동작이 무엇이든 자세 목록(AttackMotion.poses)을 차례로 재생만 한다.
 const DEFAULT_MOTION := "res://resources/attack_motion/swing_vertical.tres"
+## 화면 오른쪽으로 옮기는 양 (공격 반경 기준).
+const CONTACT_RIGHT_RATIO := 1.5
 
 var _visual: Node3D = null
 var _bob: WeaponBob
@@ -21,10 +23,28 @@ var _rest_position := Vector3.ZERO
 var _motion: AttackMotion
 ## 앞 공격 동작이 아직 이어지는 중인지 (찌르기: 박힌 채). 이때 오는 공격은 AttackMotion.chain_poses 로 잇는다.
 var _is_engaged := false
+var _contact_rng := RandomNumberGenerator.new()
+var _contact_pose: AttackMotion.Pose
+var _contact_tip := Vector3.UP
+var _contact_sample := Vector2.ZERO
+## 박혀 있는 동안에는 첫 타격의 원과 표본을 사용한다.
+var _contact_scale := 0.0
+var _is_chained_contact := false
+var _previous_offset := Vector3.ZERO
+var _contact_offset := Vector3.ZERO
+var _pose_position := Vector3.ZERO:
+	set(value):
+		_pose_position = value
+		_apply_position()
+var _offset_mix := Vector2.ZERO:
+	set(value):
+		_offset_mix = value
+		_apply_position()
 
 
 func _ready() -> void:
 	_rest_position = position
+	_pose_position = position
 	_bob = WeaponBob.new()
 	add_child(_bob)
 	_pivot = Node3D.new()
@@ -51,28 +71,72 @@ func refresh() -> void:
 		scene = load(path) as PackedScene
 	if scene != null:
 		_visual = _make_model(scene, float(w.get("model_scale", 1.0)))
+		_contact_tip = w.get("model_contact", Vector3.UP)
 		_pivot.rotation_degrees = _motion.hold_rotation   # 쥐는 자세 (동작마다 다름)
 	else:
 		_visual = _make_box(int(w["tier"]), w["color"])
+		_contact_tip = Vector3.FORWARD * ((_visual as MeshInstance3D).mesh as BoxMesh).size.z * 0.5
 		_pivot.rotation = Vector3.ZERO
 	_roll.add_child(_visual)
 
 
 ## 공격 동작 1회 (cycle = 공격 주기, 초). 자세 목록의 치기 끝 = 피해 시점 (Balance.swing_impact_delay).
 ## 앞 공격 동작이 이어지는 중이면 chain_poses, 아니면 poses. 끝나면 release_poses 로 제자리 (다음 공격이 오면 끊긴다).
-func play_attack(cycle: float) -> void:
-	var poses := _motion.chain_poses(cycle) if _is_engaged else _motion.poses(cycle)
+func play_attack(cycle: float, radius := 0.0, distance := 1.0) -> void:
+	var is_chained := _is_engaged
+	var poses := _motion.chain_poses(cycle) if is_chained else _motion.poses(cycle)
 	var release := _motion.release_poses()
 	_kill_tween()
-	_tween = create_tween()
+	_previous_offset = position - _pose_position
+	_offset_mix = Vector2.RIGHT
+	_is_chained_contact = is_chained
+	if not is_chained:
+		_contact_sample = Vector2.from_angle(_contact_rng.randf() * TAU) * sqrt(_contact_rng.randf())
+		_contact_scale = radius / maxf(distance, 0.1)
 	for pose in poses:
-		_tween_pose(pose)
+		if pose.is_impact:
+			_contact_pose = pose
+			break
+	_contact_offset = _offset_at_contact(false)
+	_tween = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	var is_contact_phase := is_chained
+	for pose in poses:
+		is_contact_phase = is_contact_phase or pose.is_impact
+		var is_rest := pose.rotation.is_zero_approx() and pose.offset.is_zero_approx()
+		_tween_pose(pose, Vector2.DOWN if is_contact_phase and not is_rest else Vector2.ZERO)
 		if pose.is_impact and not release.is_empty():   # 마무리가 없으면(휘두르기) 매번 처음부터
 			_tween.tween_callback(_set_engaged.bind(true))
 	for i in release.size():
 		if i == release.size() - 1:   # 마지막 = 쉬는 자세로 빠지기 시작
 			_tween.tween_callback(_set_engaged.bind(false))
-		_tween_pose(release[i])
+		_tween_pose(release[i], Vector2.ZERO if i == release.size() - 1 else Vector2.DOWN)
+
+
+## 치명타 여부를 반영하고, 새 동작은 첫 타격 순간의 조준 거리로 원을 확정한다.
+func resolve_contact(is_crit: bool, radius: float, distance: float) -> void:
+	if _contact_pose == null or not is_attacking():
+		return
+	if not _is_chained_contact:
+		_contact_scale = radius / maxf(distance, 0.1)
+	_contact_offset = _offset_at_contact(is_crit)
+	rotation_degrees = _contact_pose.rotation
+	_pose_position = _rest_position + _contact_pose.offset
+	_offset_mix = Vector2.DOWN
+
+
+func _offset_at_contact(is_crit: bool) -> Vector3:
+	if _contact_scale <= 0.0:
+		return Vector3.ZERO
+	var tip := _pivot.transform * _roll.transform * _visual.transform * _contact_tip
+	var strike_basis := Basis.from_euler(_contact_pose.rotation * (PI / 180.0))
+	var contact := _rest_position + _contact_pose.offset + strike_basis * (_bob.transform * tip)
+	# 같은 화면 크기가 되도록 무기 끝과 조준점의 깊이 비율을 곱한다.
+	var projected_radius := _contact_scale * maxf(-contact.z, 0.0)
+	var sample := Vector2.RIGHT * CONTACT_RIGHT_RATIO
+	if not is_crit:
+		sample += _contact_sample
+	var target := sample * projected_radius
+	return Vector3(target.x - contact.x, target.y - contact.y, 0.0)
 
 
 ## 장착 무기의 공격 동작 (테스트용)
@@ -94,7 +158,9 @@ func set_motion(speed: float) -> void:
 func reset_pose() -> void:
 	_kill_tween()
 	rotation_degrees = Vector3.ZERO
-	position = _rest_position
+	_contact_pose = null
+	_offset_mix = Vector2.ZERO
+	_pose_position = _rest_position
 
 
 ## 쉬는 자세가 아닌지 (테스트용)
@@ -113,11 +179,17 @@ func is_engaged() -> bool:
 
 
 ## 자세 하나로 옮겨 간다.
-func _tween_pose(pose: AttackMotion.Pose) -> void:
+func _tween_pose(pose: AttackMotion.Pose, mix: Vector2) -> void:
 	_tween.tween_property(self, "rotation_degrees", pose.rotation, pose.time) \
 		.set_trans(pose.trans).set_ease(pose.ease_type)
-	_tween.parallel().tween_property(self, "position", _rest_position + pose.offset, pose.time) \
+	_tween.parallel().tween_property(self, "_pose_position", _rest_position + pose.offset, pose.time) \
 		.set_trans(pose.trans).set_ease(pose.ease_type)
+	_tween.parallel().tween_property(self, "_offset_mix", mix, pose.time) \
+		.set_trans(pose.trans).set_ease(pose.ease_type)
+
+
+func _apply_position() -> void:
+	position = _pose_position + _previous_offset * _offset_mix.x + _contact_offset * _offset_mix.y
 
 
 func _set_engaged(value: bool) -> void:

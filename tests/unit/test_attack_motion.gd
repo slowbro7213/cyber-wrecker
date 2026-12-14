@@ -202,3 +202,69 @@ func test_reset_pose_snaps_to_rest_mid_thrust() -> void:
 	assert_true(view.is_at_rest(), "즉시 쉬는 자세 (트윈 없이)")
 	assert_false(view.is_attacking())
 	assert_false(view.is_engaged(), "다음 공격은 찌르기부터")
+
+
+func test_crit_centers_weapon_during_contact() -> void:
+	GameState.equipped_weapon = "hammer_drill"
+	var view: WeaponView = autofree(WeaponView.new())
+	add_child(view)
+	view.play_attack(CYCLE, 0.1, 1.0)
+	view.resolve_contact(true, 0.1, 1.0)
+	assert_almost_eq(_projected_drill_tip(view), Vector2(0.15, 0.0), Vector2.ONE * 0.0001)
+	view.reset_pose()
+	assert_true(view.is_at_rest())
+
+
+func test_normal_contact_varies_within_shifted_circle() -> void:
+	GameState.equipped_weapon = "hammer_drill"
+	var view: WeaponView = autofree(WeaponView.new())
+	add_child(view)
+	var points: Array[Vector2] = []
+	for i in 20:
+		view.play_attack(CYCLE, 0.1, 2.0)
+		view.resolve_contact(false, 0.1, 2.0)
+		var point := _projected_drill_tip(view)
+		assert_lte(point.distance_to(Vector2(0.075, 0.0)), 0.0501)
+		if not points.has(point):
+			points.append(point)
+	assert_gt(points.size(), 1)
+
+
+func test_drill_keeps_contact_until_a_fresh_thrust() -> void:
+	GameState.equipped_weapon = "hammer_drill"
+	var view: WeaponView = autofree(WeaponView.new())
+	add_child(view)
+	var cycle := 0.2
+	var epsilon := Vector2.ONE * 0.0001
+	view.play_attack(cycle, 0.1, 1.0)
+	view.resolve_contact(false, 0.1, 1.0)
+	var first := _projected_drill_tip(view)
+	await get_tree().create_timer(0.22).timeout
+	assert_true(view.is_engaged(), "첫 찌르기 이후 박힌 상태")
+
+	view.play_attack(cycle, 0.1, 2.0)
+	view.resolve_contact(false, 0.1, 2.0)
+	assert_almost_eq(_projected_drill_tip(view), first, epsilon, "연속 타격은 같은 지점")
+	await get_tree().create_timer(0.22).timeout
+
+	view.play_attack(cycle, 0.1, 2.0)
+	view.resolve_contact(true, 0.1, 2.0)
+	assert_almost_eq(_projected_drill_tip(view), Vector2(0.15, 0.0), epsilon,
+		"연속 치명타는 처음 잡은 원의 중심")
+	await get_tree().create_timer(0.22).timeout
+
+	view.play_attack(cycle, 0.1, 2.0)
+	view.resolve_contact(false, 0.1, 2.0)
+	assert_almost_eq(_projected_drill_tip(view), first, epsilon, "일반 타격은 처음 지점으로")
+	await get_tree().create_timer(0.55).timeout
+	assert_true(view.is_at_rest(), "공격이 끊겨 무기를 뺀 상태")
+	view.play_attack(cycle, 0.1, 1.0)
+	view.resolve_contact(false, 0.1, 1.0)
+	assert_ne(_projected_drill_tip(view), first, "새로 찌를 때는 다시 고른다")
+
+
+func _projected_drill_tip(view: WeaponView) -> Vector2:
+	# 드릴 끝은 길이 0.6m 중 그립(12%) 너머에 있고, 6°씩 들고 돌린다.
+	var hold := Basis.from_euler(Vector3(6.0, 6.0, 0.0) * (PI / 180.0))
+	var tip := view.transform * (hold * Vector3(0.0, 0.0, -0.528))
+	return Vector2(tip.x, tip.y) / -tip.z

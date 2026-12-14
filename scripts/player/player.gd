@@ -64,6 +64,7 @@ func _ready() -> void:
 	attack = AttackController.new()
 	add_child(attack)
 	attack.setup(self, head)
+	attack.struck.connect(_on_attack_struck)
 
 	camera_shake = CameraShake.new()
 	add_child(camera_shake)
@@ -157,7 +158,11 @@ func _process(_delta: float) -> void:
 
 ## 공격 동작 시작 (cycle = 공격 1회 주기, 초). 피해는 AttackController 가 내려친 순간에 준다.
 func start_swing(cycle: float) -> void:
-	weapon_view.play_attack(cycle)
+	weapon_view.play_attack(cycle, GameState.stat("attack_radius"), attack.aim_distance)
+
+
+func _on_attack_struck(_point: Vector3, is_crit: bool) -> void:
+	weapon_view.resolve_contact(is_crit, GameState.stat("attack_radius"), attack.aim_distance)
 
 
 func _update_interactable() -> void:
